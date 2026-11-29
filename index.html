@@ -6496,7 +6496,7 @@ function mmOilSum() {
   });
   var t2 = mmKva('mmoo', 'Oil account - ' + lab, MM_OR.map(function (r) { return r[0]; }), function (k) { return MM_OR.filter(function (r) { return r[0] === k; })[0][1]; }, ['Oil movement'].concat(MM_OT.map(function (t) { return t[1]; })).concat(['Total (without B&C)']), [], function (k, c) { return mmCalcTd(c, c === 5 ? mmOilTot(rows, k) : mmR3(rows[MM_OT[c - 1][0]][k])); });
   var tc = '<div style="height:12px"></div>' + mmOilDetail(lab, a, b);
-  $('mmout').innerHTML = mmNote('Opening = opening of the <b>From</b> month, Closing = closing of the <b>To</b> month. Received, issued, repaired transformers, DTC and recovery of all months in between are added up.', true) + t1 + '<div style="height:12px"></div>' + t2 + '<div style="height:12px"></div>' + mmOilCalcHtml(sum(cf), sum(cr), mmR3(rows.fresh.trf), mmR3(rows.rc.trf)) + tc;
+  $('mmout').innerHTML = mmNote('Opening = opening of the <b>From</b> month, Closing = closing of the <b>To</b> month. Received, issued, repaired transformers, DTC and recovery of all months in between are added up.' + (seIsSE() ? (mmSeStdGet() ? ' <b>Your own oil STD is used for all divisions</b> (STD button). The divisions\' own STD is not changed.' : ' The STD of each division is used. Press <b>STD</b> to use your own oil STD for all divisions.') : ''), true) + t1 + (seIsSE() ? '' : '<div style="height:12px"></div>' + t2 + '<div style="height:12px"></div>' + mmOilCalcHtml(sum(cf), sum(cr), mmR3(rows.fresh.trf), mmR3(rows.rc.trf))) + tc;
   mmKvaTot('mmot', [1, 2, 3, 4, 5, 6]);
   var kb = $('mmkl'); if (kb) kb.classList.remove('hide'); mmApplyKl();
 }
@@ -6720,7 +6720,27 @@ function mmReqShow() {
 }
 
 /* ---- STD dialog (v2) ---- */
+/* ---- SE Workshop: the SE can keep his OWN oil STD (saved in this browser only). It is used for all divisions in the Oil Recovery summary and the Oil Found Below STD list; the STD of the divisions is not changed ---- */
+function mmSeKey() { return 'tt_se_oilstd_' + String((ME && (ME.login || ME.id || ME.uid || ME.name)) || ''); }
+function mmSeStdGet() { try { var j = JSON.parse(localStorage.getItem(mmSeKey()) || 'null'); return j && j.f ? j : null; } catch (e) { return null; } }
+function mmSeStdOpen() {
+  var o = $('mmstdo'), os = mmOstd({ g: { oilstd: mmSeStdGet() || {} } });
+  o.innerHTML = '<div class="mmbox"><div class="bar" style="justify-content:space-between"><b>STD - SE Workshop - Oil</b><button class="btn sec sm" type="button" id="mmstdx">Close</button></div><div id="mmstdm"></div>' +
+    '<p class="muted" style="font-size:12.5px;margin:0 0 8px">Your own oil STD, capacity wise (litre): <b>Fresh</b> and <b>Reclaim</b> = oil used for ONE repair, <b>Dirty</b> = oil recovered per ONE DTC. It is used for <b>all divisions</b> in your Oil Recovery summary. It is saved in this browser only, and the STD of the divisions is not changed.</p>' +
+    '<table class="mkt mmt" style="width:auto"><thead><tr><th>Capacity (KVA)</th>' + MM_OSK.map(function (t) { return '<th>' + t[1] + ' (L)</th>'; }).join('') + '</tr></thead><tbody>' +
+    MM_OC.map(function (k) { return '<tr><td class="l">' + esc(mmCapLab(k)) + '</td>' + MM_OSK.map(function (t) { return '<td class="in"><input class="mmn" type="text" inputmode="decimal" autocomplete="off" data-so="' + k + '" data-st="' + t[0] + '" value="' + (os[t[0]][k] || '') + '"></td>'; }).join('') + '</tr>'; }).join('') +
+    '</tbody></table><div class="bar" style="margin-top:10px;justify-content:flex-end"><button class="btn sec" type="button" id="mmstdr">Use the STD of each division</button><button class="btn" type="button" id="mmstds">Save my STD</button></div></div>';
+  o.classList.remove('hide');
+  $('mmstdx').onclick = function () { o.classList.add('hide'); };
+  $('mmstds').onclick = function () {
+    var nw = { f: {}, r: {}, d: {} }; o.querySelectorAll('input[data-so]').forEach(function (e) { nw[e.dataset.st][e.dataset.so] = Math.max(0, mmNum(e.value)); });
+    try { localStorage.setItem(mmSeKey(), JSON.stringify(nw)); } catch (e) { return msg('mmstdm', 'This browser cannot save the STD.', 'err'); }
+    o.classList.add('hide'); mmLoad();
+  };
+  $('mmstdr').onclick = function () { try { localStorage.removeItem(mmSeKey()); } catch (e) { } o.classList.add('hide'); mmLoad(); };
+}
 function mmStdOpen() {
+  if (seIsSE() && MM.kind === 'oil') return mmSeStdOpen();
   var P = MM.per && MM.per[MM.ws]; if (!P) return msg('mmmsg', 'Choose one workshop for the STD.', 'err');
   var ed = !!P.g.edit, ins = MM.kind === 'ins', wsc = MM.kind === 'wsc' || ins, o = $('mmstdo'), h = '', cols = ins ? MM_K : MMK_STD, items = ins ? MM_INS : MM_IT.map(function (x, i) { return { i: i, cat: x.cat, name: x.name, unit: x.unit }; });
   if (wsc) {
@@ -6767,6 +6787,7 @@ function mmLoad() {
     });
   })).then(function (arr) {
     if (seq !== MM.seq) return; msg('mmmsg', ''); MM.per = {}; MM.names = names; names.forEach(function (w, i) { MM.per[w] = arr[i]; });
+    if (seIsSE() && (k === 'oil' || k === 'low')) { var ssd = mmSeStdGet(); if (ssd) names.forEach(function (w) { MM.per[w].g = Object.assign({}, MM.per[w].g, { oilstd: ssd }); }); }
     var sf = MM.from, st2 = MM.to; if (!sum0) { MM.from = MM.month; MM.to = MM.month; }
     try { if (k === 'wsc') (sum ? mmWscSum() : mmWscEntry()); else if (k === 'ins') (sum ? mmInsSum() : mmInsEntry()); else if (k === 'req') mmReqShow(); else if (k === 'oil') (sum ? mmOilSum() : mmOilEntry()); else if (k === 'low') (sum ? mmLowSum() : mmLowEntry()); else (sum ? mmRcvSum() : mmRcvEntry()); } finally { MM.from = sf; MM.to = st2; }
   }).catch(function (e) { if (seq === MM.seq) msg('mmmsg', /mat_|function/i.test(e.message || '') ? 'Run the new setup.sql in Supabase once (Material Management is not switched on in your database yet).' : esc(e.message), 'err'); });
