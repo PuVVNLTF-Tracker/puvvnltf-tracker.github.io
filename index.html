@@ -2333,6 +2333,7 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 #mmout table.mkt tr.setog td{background:#eef2ff!important;color:#3b5bdb!important;text-align:left!important}
 #mmout .card.seoil{padding:0;box-shadow:none;background:transparent;margin:0}
 #mmout .card.seoil.seopen .sew{display:table-row}
+#mmds td.l,#mmds th:first-child{max-width:210px;min-width:90px;white-space:normal}
 #mmds tr.sp td{border:0!important;height:12px;background:transparent!important}#mmds td.tt{background:#fff6d6;font-weight:700}
 @media print{.sew{display:table-row!important}.sebody{display:block!important}.setog{display:none!important}}
 .ps .sew{display:table-row!important}.ps .sebody{display:block!important}.ps .setog{display:none!important}
@@ -6442,7 +6443,7 @@ function mmOilDetail(lab, a, b) {
   } else {
     h += '<tr><th colspan="' + W + '" class="ttl">DETAILED SUMMARY - WORKSHOP WISE - ' + esc(lab) + ' (L)</th></tr>' + sumHead('Workshop');
     names.forEach(function (w) { h += sumRow(w, agg([w])); });
-    h += sumRow('TOTAL', all, 't kgt');
+    if (names.length > 1) h += sumRow('TOTAL', all, 't kgt');
   }
   h += '<tr class="sp"><td colspan="' + W + '"></td></tr>';
   var C = (se ? divs.map(function (d) { return [d, agg(names.filter(function (w) { return seDivOf(w) === d; }))]; }) : names.map(function (w) { return [w, agg([w])]; })), N = C.length;
@@ -6460,10 +6461,9 @@ function mmOilDetail(lab, a, b) {
     t += '<tr class="t"><td class="l">TOTAL</td>' + sl.map(function (v) { return td(v, 0); }).join('') + sr.map(function (v) { return td(v, 1); }).join('') + '</tr>';
     return t + (extraRow || '');
   }
-  var blank = '<td colspan="' + (N + 1) + '"></td>';
   h += capTable('REPAIRED TRANSFORMERS AND OIL USED AS PER STD (FRESH + RECLAIMED)', 'REPAIRED (NOS)', 'OIL USE AS PER STD (FRESH + RECLAIMED) (L)',
     function (o, k) { return o.rep[k]; }, function (o, k) { return o.cf[k] + o.cr[k]; },
-    '<tr class="t"><td class="l">ACTUAL OIL USED = ISSUE FOR REPAIR (FRESH + RECLAIMED) (L)</td>' + blank + C.map(function (c) { return td(c[1].tf, 1); }).join('') + td(all.tf, 1) + '</tr>');
+    '<tr class="t"><td class="l">ACTUAL OIL USED (L)</td><td class="l" colspan="' + (N + 1) + '">= ISSUE FOR REPAIR (FRESH + RECLAIMED)</td>' + C.map(function (c) { return td(c[1].tf, 1); }).join('') + td(all.tf, 1) + '</tr>');
   h += '<tr class="sp"><td colspan="' + W + '"></td></tr>';
   h += capTable('DTC AND DIRTY OIL RECEIVE', 'DTC (NOS)', 'DIRTY OIL RECEIVE (L)', function (o, k) { return o.dtc[k]; }, function (o, k) { return o.rec[k]; });
   return h + '</tbody></table></div></div>';
@@ -6495,7 +6495,7 @@ function mmOilSum() {
     if (c === 5) return mmCalcTd(5, mmR3(dtc[k])); return mmCalcTd(6, mmR3(rec[k]));
   });
   var t2 = mmKva('mmoo', 'Oil account - ' + lab, MM_OR.map(function (r) { return r[0]; }), function (k) { return MM_OR.filter(function (r) { return r[0] === k; })[0][1]; }, ['Oil movement'].concat(MM_OT.map(function (t) { return t[1]; })).concat(['Total (without B&C)']), [], function (k, c) { return mmCalcTd(c, c === 5 ? mmOilTot(rows, k) : mmR3(rows[MM_OT[c - 1][0]][k])); });
-  var tc = one ? '' : '<div style="height:12px"></div>' + mmOilDetail(lab, a, b);
+  var tc = '<div style="height:12px"></div>' + mmOilDetail(lab, a, b);
   $('mmout').innerHTML = mmNote('Opening = opening of the <b>From</b> month, Closing = closing of the <b>To</b> month. Received, issued, repaired transformers, DTC and recovery of all months in between are added up.', true) + t1 + '<div style="height:12px"></div>' + t2 + '<div style="height:12px"></div>' + mmOilCalcHtml(sum(cf), sum(cr), mmR3(rows.fresh.trf), mmR3(rows.rc.trf)) + tc;
   mmKvaTot('mmot', [1, 2, 3, 4, 5, 6]);
   var kb = $('mmkl'); if (kb) kb.classList.remove('hide'); mmApplyKl();
