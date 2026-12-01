@@ -7022,12 +7022,13 @@ function mmWscSave() {
   MM_K.forEach(function (k) { if (Math.abs(C.rep[k] - C.auto[k]) > 0.0005) { rep[k] = C.rep[k]; any = true; } });
   var data = any ? { rows: rows, rep: rep } : null, g = C.P.g, month = C.month, w = C.P.w;
   $('mmsst').textContent = 'Saving...';
-  return rpc('mat_save', { p_ws: w, p_kind: 'ws', p_month: month, p_data: data, p_clear_open: !!(isStart && hasOpen) }).then(function () {
+  return (MM_SAVEP = rpc('mat_save', { p_ws: w, p_kind: 'ws', p_month: month, p_data: data, p_clear_open: !!(isStart && hasOpen) }).then(function () {
     g.ws = g.ws || {}; if (data) g.ws[month] = data; else delete g.ws[month];
     if (isStart && hasOpen) Object.keys(g.ws).forEach(function (m) { if (m !== month && g.ws[m].rows) for (var i in g.ws[m].rows) delete g.ws[m].rows[i].open; });
     C.start = mmStart(g.ws); var s = $('mmsst'); if (s) s.textContent = '✓ Saved ' + new Date().toTimeString().slice(0, 5);
-  }).catch(function (er) { var s = $('mmsst'); if (s) s.textContent = ''; msg('mmmsg', esc(er.message), 'err'); });
+  }).catch(function (er) { var s = $('mmsst'); if (s) s.textContent = ''; msg('mmmsg', esc(er.message), 'err'); }));
 }
+var MM_SAVEP = null;   // the last Wire & Strip save: the Scrap tab waits for it, so the scrap shows the new Consumed at once
 function mmWscRange(P, a, b) {
   var ws = P.g.ws || {}, st = mmStart(ws), ch = mmWsChain(ws, b), rows = {}, rep = {}, mstd = mmMstd(P), months = [];
   for (var m = a; m <= b; m = mmShift(m, 1)) months.push(m);
@@ -9186,7 +9187,7 @@ function mrScLoad(force) {
   if (force !== true && MR.sd && MR.sd.d === d && MR.sd.w === w) return;
   if (!validD(d)) return msg('msmsg', 'Enter the date in DD.MM.YYYY format.', 'err');
   msg('msmsg', ''); $('msout').innerHTML = '<div class="msg info">Loading...</div>'; var seq = MR.sseq = (MR.sseq || 0) + 1;
-  Promise.all([rpc('scrap_json', { p_day: mrIso(d) }), w ? rpc('scrap_cap_json', { p_ws: w, p_day: mrIso(d) }) : Promise.resolve(null)]).then(function (a) { if (seq !== MR.sseq) return; MR.sd = { r: a[0], c: a[1], d: d, w: w }; mrScDraw(); })
+  Promise.resolve(MM_SAVEP).then(function () { return Promise.all([rpc('scrap_json', { p_day: mrIso(d) }), w ? rpc('scrap_cap_json', { p_ws: w, p_day: mrIso(d) }) : Promise.resolve(null)]); }).then(function (a) { if (seq !== MR.sseq) return; MR.sd = { r: a[0], c: a[1], d: d, w: w }; mrScDraw(); })
     .catch(function (er) { if (seq !== MR.sseq) return; MR.sd = null; $('msout').innerHTML = ''; msg('msmsg', esc(er.message), 'err'); });
 }
 function mrScDraw() {
@@ -9200,7 +9201,7 @@ function mrScDraw() {
   });
   h += '<tr class="t" id="mstot"><td class="l">TOTAL</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>';
   if (r.nobase.length) h += '<div class="muted" style="font-size:12px;margin-top:6px">Opening scrap is not set for: ' + esc(r.nobase.join(', ')) + ' (it counts as 0; the Admin sets it once with "Opening scrap").</div>';
-  h += '<div class="bar" style="margin-top:10px"><span class="muted ins" style="font-size:12px;flex:1">Receive of a month = scrap % (97) of the wire &amp; strip <b>consumed</b> in that month (Material Management &gt; Wire &amp; Strip Consumption), added on the last day of the month. Remaining of a day becomes the opening scrap of the next day.</span>' +
+  h += '<div class="bar" style="margin-top:10px"><span class="muted ins" style="font-size:12px;flex:1">Receive of a month = scrap % (97) of the wire &amp; strip <b>consumed</b> in that month (Material Management &gt; Wire &amp; Strip Consumption), added <b>the day you type it</b> (the Receive of that day). Remaining of a day becomes the opening scrap of the next day.</span>' +
     (can ? '<button class="btn" id="mssave" type="button" disabled>Save</button>' : '') + (adm ? '<button class="btn sec" id="msbase" type="button">Opening scrap (Admin)</button>' : '') + '<button class="btn sec" id="msxl" type="button">&#11015; Excel</button></div></div>';
   $('msout').innerHTML = h; $('msbw').classList.add('hide'); $('msbw').innerHTML = '';
   mrScTotal();

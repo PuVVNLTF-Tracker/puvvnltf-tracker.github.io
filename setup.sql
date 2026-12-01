@@ -5697,7 +5697,7 @@ revoke all on function public.scrap_rcv(text, date, date) from public, anon, aut
 notify pgrst, 'reload schema';
 
 -- ================================================================================================================
--- STEP 120 : LOCK after 7 days - Oil Receive and Issue / Receive of transformers (the "1S" button of the Kitty)
+-- STEP 129 : LOCK after 7 days - Oil Receive and Issue / Receive of transformers (the "1S" button of the Kitty)
 -- A line whose DATE is 7 or more days old (Indian date) can be added, changed or deleted by the ADMIN only.  Everyone else: view only.
 -- Today and the 6 days before today stay open.  Safe to run again.
 -- ================================================================================================================
@@ -5784,12 +5784,81 @@ end $$;
 notify pgrst, 'reload schema';
 
 -- ================================================================================================================
--- STEP 121 : SCRAP - the "standard qty" sheet is not used any more.
+-- STEP 130 : SCRAP - the "standard qty" sheet is not used any more.
 -- Scrap receive = 97% of the CONSUMED qty of Wire & Strip Consumption (scrap_rcv, STEP above).  The Admin only types the OPENING scrap.
 -- ================================================================================================================
 create or replace function public.scrap_std_set(p_pct numeric, p_rows jsonb) returns text
 language plpgsql security definer set search_path = public as $$
 begin
   raise exception 'The scrap standard is not used any more: scrap receive is 97%% of the Wire & Strip consumed qty. Only the opening scrap is typed (Admin).';
+end $$;
+notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 131 : SCRAP receive at once.  Every time the Wire & Strip "Consumed" qty is saved, the CHANGE of the month's total is written
+-- to a small log with today's date; scrap receive of a day = 97% of the change logged on that day.  So scrap shows the same moment you consume.
+-- Old months are copied once (month end day, or today for the running month).  Safe to run again.
+-- ================================================================================================================
+create table if not exists public.scrap_cons_log (id bigserial primary key, workshop text not null, month text not null, day date not null, delta numeric not null, at timestamptz not null default now());
+create index if not exists scrap_cons_log_i on public.scrap_cons_log (workshop, day);
+alter table public.scrap_cons_log enable row level security;
+revoke all on public.scrap_cons_log from public, anon, authenticated;
+
+create or replace function public.mat_ws_cons(d jsonb) returns numeric
+language sql immutable as $$
+  select coalesce(sum((v.value->>'cons')::numeric), 0) from jsonb_each(case when jsonb_typeof(d->'rows') = 'object' then d->'rows' else '{}'::jsonb end) v
+$$;
+
+insert into public.scrap_cons_log(workshop, month, day, delta)
+select w.workshop, w.month, least(((w.month || '-01')::date + interval '1 month - 1 day')::date, (now() at time zone 'Asia/Kolkata')::date), public.mat_ws_cons(w.data)
+  from public.mat_ws w
+ where w.month ~ '^\d{4}-(0[1-9]|1[0-2])$' and public.mat_ws_cons(w.data) <> 0
+   and not exists (select 1 from public.scrap_cons_log l where l.workshop = w.workshop and l.month = w.month);
+
+create or replace function public.scrap_rcv(p_ws text, p_d1 date, p_d2 date) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(l.delta), 0) * (select pct from public.scrap_cfg) / 100 from public.scrap_cons_log l where l.workshop = p_ws and l.day between p_d1 and p_d2
+$$;
+revoke all on function public.scrap_rcv(text, date, date) from public, anon, authenticated;
+
+create or replace function public.mat_save(p_ws text, p_kind text, p_month text, p_data jsonb, p_clear_open boolean default false) returns text
+language plpgsql security definer set search_path = public as $$
+declare me text; oldc numeric := 0; newc numeric := 0;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the Material Management of this workshop.'; end if;
+  if p_kind not in ('ws', 'oil', 'ins') then raise exception 'Wrong kind.'; end if;
+  if p_month !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'Wrong month.'; end if;
+  if p_month > to_char((now() at time zone 'Asia/Kolkata')::date, 'YYYY-MM') then raise exception 'Entries for future months are not allowed.'; end if;
+  if p_data is not null and length(p_data::text) > 60000 then raise exception 'Too much data.'; end if;
+  select login_id into me from public.profiles where user_id = auth.uid();
+  if p_kind = 'ins' then
+    if p_data is null or p_data = '{}'::jsonb then delete from public.mat_ins where workshop = p_ws and month = p_month;
+    else insert into public.mat_ins(workshop, month, data, by_login, at) values (p_ws, p_month, p_data, me, now())
+         on conflict (workshop, month) do update set data = excluded.data, by_login = excluded.by_login, at = now(); end if;
+    if p_clear_open then
+      update public.mat_ins w set data = jsonb_set(w.data, '{rows}', coalesce((select jsonb_object_agg(k, v - 'open') from jsonb_each(w.data->'rows') e(k, v)), '{}'::jsonb))
+       where w.workshop = p_ws and w.month <> p_month and jsonb_typeof(w.data->'rows') = 'object';
+    end if;
+  elsif p_kind = 'ws' then
+    select public.mat_ws_cons(data) into oldc from public.mat_ws where workshop = p_ws and month = p_month; oldc := coalesce(oldc, 0);
+    if p_data is null or p_data = '{}'::jsonb then delete from public.mat_ws where workshop = p_ws and month = p_month;
+    else insert into public.mat_ws(workshop, month, data, by_login, at) values (p_ws, p_month, p_data, me, now())
+         on conflict (workshop, month) do update set data = excluded.data, by_login = excluded.by_login, at = now(); end if;
+    newc := case when p_data is null or p_data = '{}'::jsonb then 0 else public.mat_ws_cons(p_data) end;
+    if newc <> oldc then insert into public.scrap_cons_log(workshop, month, day, delta) values (p_ws, p_month, (now() at time zone 'Asia/Kolkata')::date, newc - oldc); end if;
+    if p_clear_open then
+      update public.mat_ws w set data = jsonb_set(w.data, '{rows}', coalesce((select jsonb_object_agg(k, v - 'open') from jsonb_each(w.data->'rows') e(k, v)), '{}'::jsonb))
+       where w.workshop = p_ws and w.month <> p_month and jsonb_typeof(w.data->'rows') = 'object';
+    end if;
+  else
+    if p_data is null or p_data = '{}'::jsonb then delete from public.mat_oil where workshop = p_ws and month = p_month;
+    else insert into public.mat_oil(workshop, month, data, by_login, at) values (p_ws, p_month, p_data, me, now())
+         on conflict (workshop, month) do update set data = excluded.data, by_login = excluded.by_login, at = now(); end if;
+    if p_clear_open then
+      update public.mat_oil w set data = jsonb_set(w.data, '{o}', coalesce((select jsonb_object_agg(k, v - 'open') from jsonb_each(w.data->'o') e(k, v)), '{}'::jsonb))
+       where w.workshop = p_ws and w.month <> p_month and jsonb_typeof(w.data->'o') = 'object';
+    end if;
+  end if;
+  return 'saved';
 end $$;
 notify pgrst, 'reload schema';
