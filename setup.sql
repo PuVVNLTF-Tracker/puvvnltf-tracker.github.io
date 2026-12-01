@@ -5436,3 +5436,262 @@ grant execute on function public.creport_list(), public.creport_add(text, text, 
 revoke all on function public.se_creport_add(text, text, text, text), public.se_creport_del(text, text) from public;
 grant execute on function public.se_creport_add(text, text, text, text), public.se_creport_del(text, text) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+
+-- STEP 127 : OIL - DAILY ENTRY and FROM DATE - TO DATE (Oil Recovery Sheet; Oil Receive and Oil Found Below STD only change in the app)
+--   Before: the Oil Recovery Sheet was entered once a month.  Now: one entry per DAY (Issue for TF repairing / to Dist division / for reclaim of each oil, and the repaired qty if you
+--   want to change it) and every summary asks FROM date - TO date.  The Opening Balance is typed ONCE (the stock at the start of a chosen day); the closing of each day becomes the opening of the next day.
+--   Received comes from Oil Receive (by its date), Repaired from the Repair tab (by day), DTC from the PRs (by PR date), Oil found below STD from its list (by PR date).
+--   The old monthly Oil Recovery entries are NOT deleted (they stay in mat_oil) but they are not used any more.
+--   Run once in the default project and in EVERY division's project.  Safe to run again.
+create table if not exists public.mat_oil_day (workshop text not null, day date not null, data jsonb not null, by_login text, at timestamptz not null default now(), primary key (workshop, day));
+create table if not exists public.mat_oil_open (workshop text primary key, day date not null, v jsonb not null, by_login text, at timestamptz not null default now());
+alter table public.mat_oil_day enable row level security; alter table public.mat_oil_open enable row level security;
+revoke all on public.mat_oil_day, public.mat_oil_open from public, anon, authenticated;
+
+-- the opening balance and every daily entry up to p_to:  {open:{day, v:{fresh,bc,rc,ou}} | null, days:{ "YYYY-MM-DD": {o:{fresh|bc|rc|ou:{trf,dist,other}}, rep:{capacity:qty}} }}
+create or replace function public.mat_oil_days(p_ws text, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare o public.mat_oil_open%rowtype; has boolean;
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_to is null then raise exception 'Wrong date.'; end if;
+  select * into o from public.mat_oil_open where workshop = p_ws; has := found;
+  return jsonb_build_object(
+    'open', case when has then jsonb_build_object('day', to_char(o.day, 'YYYY-MM-DD'), 'v', o.v) else null end,
+    'days', coalesce((select jsonb_object_agg(to_char(day, 'YYYY-MM-DD'), data) from public.mat_oil_day
+                       where workshop = p_ws and day <= p_to and (not has or day >= o.day)), '{}'::jsonb));
+end $$;
+
+-- save (or, with null / empty data, delete) the entry of one day
+create or replace function public.mat_oil_day_save(p_ws text, p_day date, p_data jsonb) returns text
+language plpgsql security definer set search_path = public as $$
+declare me text;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the Oil Recovery Sheet of this workshop.'; end if;
+  if p_day is null or p_day > (now() at time zone 'Asia/Kolkata')::date or p_day < date '2000-01-01' then raise exception 'Wrong date (a future date is not allowed).'; end if;
+  if p_data is not null and length(p_data::text) > 20000 then raise exception 'Too much data.'; end if;
+  select login_id into me from public.profiles where user_id = auth.uid();
+  if p_data is null or p_data = '{}'::jsonb then delete from public.mat_oil_day where workshop = p_ws and day = p_day;
+  else insert into public.mat_oil_day(workshop, day, data, by_login, at) values (p_ws, p_day, p_data, me, now())
+       on conflict (workshop, day) do update set data = excluded.data, by_login = excluded.by_login, at = now(); end if;
+  return 'ok';
+end $$;
+
+-- the Opening Balance (stock at the START of p_day).  p_v = {fresh, bc, rc, ou} in litre.  null deletes it.
+create or replace function public.mat_oil_open_save(p_ws text, p_day date, p_v jsonb) returns text
+language plpgsql security definer set search_path = public as $$
+declare me text;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the Oil Recovery Sheet of this workshop.'; end if;
+  select login_id into me from public.profiles where user_id = auth.uid();
+  if p_v is null then delete from public.mat_oil_open where workshop = p_ws; return 'ok'; end if;
+  if p_day is null or p_day > (now() at time zone 'Asia/Kolkata')::date or p_day < date '2000-01-01' then raise exception 'Wrong date (a future date is not allowed).'; end if;
+  insert into public.mat_oil_open(workshop, day, v, by_login, at) values (p_ws, p_day, p_v, me, now())
+  on conflict (workshop) do update set day = excluded.day, v = excluded.v, by_login = excluded.by_login, at = now();
+  return 'ok';
+end $$;
+
+-- transformers repaired per DAY and capacity (Repair tab, block REPAIR): [[day, capacity, qty], ...]
+create or replace function public.mat_rep_d(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
+  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(day, 'YYYY-MM-DD'), cap, q) order by day, cap)
+                     from (select day, cap, sum(qty)::int q from public.rr_entry
+                            where workshop = p_ws and block = 'REPAIR' and day >= p_from and day <= p_to group by 1, 2) x), '[]'::jsonb);
+end $$;
+
+-- transformer DTC (PRs by PR date) per DAY and capacity: [[day, capacity, n], ...]
+create or replace function public.mat_dtc_d(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
+  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n) order by d, cap)
+                     from (select x.pr_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n
+                             from public.data x
+                            where x.workshop = p_ws and not x.dup and x.pr_date >= p_from and x.pr_date <= p_to
+                            group by 1, 2) q), '[]'::jsonb);
+end $$;
+
+-- PRs of "Oil found below STD" per DAY (PR date) and capacity: [[day, capacity, n, oil found], ...]
+create or replace function public.mat_low_adj_d(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
+  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n, f) order by d, cap)
+                     from (select x.pr_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n, sum(l.oil_found) f
+                             from public.mat_low l join public.data x on x.workshop = l.workshop and upper(btrim(x.pr_no)) = upper(btrim(l.pr_no)) and not x.dup
+                            where l.workshop = p_ws and x.pr_date >= p_from and x.pr_date <= p_to
+                            group by 1, 2) q), '[]'::jsonb);
+end $$;
+
+revoke all on function public.mat_oil_days(text, date), public.mat_oil_day_save(text, date, jsonb), public.mat_oil_open_save(text, date, jsonb), public.mat_rep_d(text, date, date), public.mat_dtc_d(text, date, date), public.mat_low_adj_d(text, date, date) from public, anon;
+grant execute on function public.mat_oil_days(text, date), public.mat_oil_day_save(text, date, jsonb), public.mat_oil_open_save(text, date, jsonb), public.mat_rep_d(text, date, date), public.mat_dtc_d(text, date, date), public.mat_low_adj_d(text, date, date) to authenticated;
+
+-- the SE Workshop reads these through the divisions (same permission as the other oil reads)
+create or replace function public.se_perm_of(p_fn text) returns text[] language sql immutable as $$
+  select case p_fn
+    when 'summary_json' then array['sum'] when 'dashboard_json' then array['sum'] when 'test_std_json' then array['test'] when 'test_list_json' then array['test'] when 'test_report_json' then array['test'] when 'test_firms_json' then array['test'] when 'list_json' then array['sum'] when 'struct_json' then array['sum', 'cmp'] when 'rr_json' then array['rrs'] when 'mr_list_json' then array['mrs']
+    when 'rr_summary_json' then array['rrs']
+    when 'ch_report_json' then array['mrs'] when 'mr_summary_json' then array['mrs'] when 'mr_repair_json' then array['mrs'] when 'mr_pending_json' then array['mrs']
+    when 'kitty_range_json' then array['mrs'] when 'kitty_json' then array['mrs'] when 'kitty_cmp_json' then array['mrs'] when 'kitty_lyk_json' then array['mrs'] when 'kitty_need_json' then array['mrs']
+    when 'scrap_json' then array['scrap'] when 'scrap_range_json' then array['scrap'] when 'scrap_cap_json' then array['scrap']
+    when 'mat_get' then array['mat_ws', 'mat_oil', 'mat_ins', 'mat_rcv', 'mat_req']
+    when 'mat_rep' then array['mat_ws', 'mat_oil', 'mat_ins', 'mat_req']
+    when 'mat_dtc' then array['mat_oil'] when 'mat_low_adj' then array['mat_oil'] when 'mat_low_list' then array['mat_oil']
+    when 'mat_oil_days' then array['mat_oil'] when 'mat_rep_d' then array['mat_oil'] when 'mat_dtc_d' then array['mat_oil'] when 'mat_low_adj_d' then array['mat_oil']
+    when 'mat_recv_list' then array['mat_rcv'] when 'mat_req_pr' then array['mat_req']
+    when 'sir_prs_json' then array['sir'] when 'sir_cfg_get' then array['sir'] when 'sir_prs' then array['sir'] when 'sir_rows_json' then array['sir'] when 'sir_list_json' then array['sir']
+    when 'data_json' then array['data'] when 'dtc_map_json' then array['data'] when 'prot_map_json' then array['data']
+    when 'emg_json' then array['emg', 'emg_add'] when 'emg_open_prs' then array['emg', 'data']
+    when 'compare_all' then array['cmp'] when 'installed_all_json' then array['cmp']
+    when 'daywise_json' then array['day'] when 'plinth_json' then array['plinth']
+    else null end $$;
+revoke all on function public.se_perm_of(text) from public, anon, authenticated;
+notify pgrst, 'reload schema';
+
+
+-- STEP 128 : KITTY - issue / receive of damage, repaired and uneconomical T/F with other workshops  +  SCRAP = 97% of the wire & strip consumed
+--   Kitty tab: the two columns "Issue to other workshop" / "Receive from other W/S" are gone.  The M&R user opens the arrow below the table and writes one line for every transfer:
+--     issue / receive - name (to / from) - type of T/F (damage / repaired / uneconomical) - capacity - qty - remark.
+--   type REPAIRED  -> added to / taken out of the KITTY (net kitty) of that day (it goes into the existing to_other / from_other of the kitty, so every Kitty figure, Comparison and Summary stays the same)
+--   type DAMAGE    -> added to / taken out of the UNREPAIRED T/F (shown in the Chamber Assembly report)
+--   type UNECONOMICAL -> only recorded.
+--   Unrepaired T/F also gets every transformer that has a RETURN DATE in the Data Sheet (this was already so).
+--   SCRAP receive of a month = scrap % (97) of the wire & strip CONSUMED in that month (Material Management > Wire & Strip Consumption), counted on the last day of the month.
+--   Run once in the default project and in EVERY division's project.  Safe to run again.  No existing figure is deleted.
+create table if not exists public.kitty_xfer (
+  id bigserial primary key, workshop text not null, day date not null,
+  dir text not null check (dir in ('issue', 'receive')), party text not null check (length(btrim(party)) between 1 and 80),
+  ttype text not null check (ttype in ('damage', 'repaired', 'uneconomical')),
+  cap int not null check (cap in (10, 16, 25, 63, 100, 160, 250, 400, 630)), qty int not null check (qty > 0 and qty <= 100000),
+  remark text check (length(remark) <= 200), by_login text, at timestamptz not null default now());
+create index if not exists kitty_xfer_ws_day on public.kitty_xfer (workshop, day);
+alter table public.kitty_xfer enable row level security;
+revoke all on public.kitty_xfer from public, anon, authenticated;
+
+-- (helper) a REPAIRED transfer is added to (p_sign = 1) / taken back from (p_sign = -1) the kitty figures of its day
+create or replace function public.kitty_xfer_apply(p_ws text, p_day date, p_cap int, p_dir text, p_qty int, p_sign int) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.kitty_day(workshop, day, cap, repair, to_other, from_other, by_login, at)
+    values (p_ws, p_day, p_cap, public.rr_cap_n(p_ws, p_day, p_cap), 0, 0, null, now()) on conflict (workshop, day, cap) do nothing;
+  if p_dir = 'issue' then update public.kitty_day set to_other = greatest(0, to_other + p_sign * p_qty), at = now() where workshop = p_ws and day = p_day and cap = p_cap;
+  else update public.kitty_day set from_other = greatest(0, from_other + p_sign * p_qty), at = now() where workshop = p_ws and day = p_day and cap = p_cap; end if;
+end $$;
+revoke all on function public.kitty_xfer_apply(text, date, int, text, int, int) from public, anon, authenticated;
+
+-- the transfers of one day: {rows:[[id, dir, party, ttype, cap, qty, remark, by_login]], edit, base}
+create or replace function public.kitty_xfer_list(p_ws text, p_day date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_read_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  return jsonb_build_object('edit', public.mr_edit_ok(p_ws), 'base', (select max(day) from public.kitty_base where workshop = p_ws and day <= p_day),
+    'rows', coalesce((select jsonb_agg(jsonb_build_array(id, dir, party, ttype, cap, qty, coalesce(remark, ''), coalesce(by_login, '')) order by id)
+                        from public.kitty_xfer where workshop = p_ws and day = p_day), '[]'::jsonb));
+end $$;
+
+-- new line (p_id null) or change of a line
+create or replace function public.kitty_xfer_save(p_ws text, p_day date, p_id bigint, p_dir text, p_party text, p_type text, p_cap int, p_qty int, p_remark text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare o public.kitty_xfer%rowtype; c public.profiles := public.tf_caller(); nid bigint; pt text := btrim(coalesce(p_party, ''));
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the kitty of this workshop.'; end if;
+  if p_day is null or p_day > current_date + 1 then raise exception 'Choose today or an earlier date.'; end if;
+  if not exists (select 1 from public.kitty_base where workshop = p_ws and day <= p_day) then raise exception 'The Admin must first set the opening kitty and the unrepaired T/F (start date).'; end if;
+  if p_dir not in ('issue', 'receive') then raise exception 'Choose issue or receive.'; end if;
+  if p_type not in ('damage', 'repaired', 'uneconomical') then raise exception 'Choose the type of transformer.'; end if;
+  if p_cap is null or p_cap not in (10, 16, 25, 63, 100, 160, 250, 400, 630) then raise exception 'Choose the capacity.'; end if;
+  if p_qty is null or p_qty < 1 or p_qty > 100000 then raise exception 'Quantity must be 1 or more.'; end if;
+  if pt = '' or length(pt) > 80 then raise exception 'Write the name (from / to) - up to 80 letters.'; end if;
+  if length(coalesce(p_remark, '')) > 200 then raise exception 'Remark is too long (up to 200 letters).'; end if;
+  if p_id is not null then
+    select * into o from public.kitty_xfer where id = p_id and workshop = p_ws;
+    if not found then raise exception 'This line was not found.'; end if;
+    if o.ttype = 'repaired' then perform public.kitty_xfer_apply(p_ws, o.day, o.cap, o.dir, o.qty, -1); end if;
+    update public.kitty_xfer set dir = p_dir, party = pt, ttype = p_type, cap = p_cap, qty = p_qty, remark = nullif(btrim(coalesce(p_remark, '')), ''), by_login = c.login_id, at = now() where id = p_id;
+    nid := p_id; p_day := o.day;
+  else
+    insert into public.kitty_xfer(workshop, day, dir, party, ttype, cap, qty, remark, by_login) values (p_ws, p_day, p_dir, pt, p_type, p_cap, p_qty, nullif(btrim(coalesce(p_remark, '')), ''), c.login_id) returning id into nid;
+  end if;
+  if p_type = 'repaired' then perform public.kitty_xfer_apply(p_ws, p_day, p_cap, p_dir, p_qty, 1); end if;
+  return nid;
+end $$;
+
+create or replace function public.kitty_xfer_del(p_ws text, p_id bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare o public.kitty_xfer%rowtype;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the kitty of this workshop.'; end if;
+  select * into o from public.kitty_xfer where id = p_id and workshop = p_ws;
+  if not found then return 'gone'; end if;
+  if o.ttype = 'repaired' then perform public.kitty_xfer_apply(p_ws, o.day, o.cap, o.dir, o.qty, -1); end if;
+  delete from public.kitty_xfer where id = p_id;
+  return 'deleted';
+end $$;
+revoke all on function public.kitty_xfer_list(text, date), public.kitty_xfer_save(text, date, bigint, text, text, text, int, int, text), public.kitty_xfer_del(text, bigint) from public, anon;
+grant execute on function public.kitty_xfer_list(text, date), public.kitty_xfer_save(text, date, bigint, text, text, text, int, int, text), public.kitty_xfer_del(text, bigint) to authenticated;
+
+-- KITTY of one workshop and day: UNREPAIRED now also counts the DAMAGE transfers (receive +, issue -)
+create or replace function public.kitty_json(p_ws text, p_day date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb; base_day date;
+begin
+  if not public.mr_read_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  select max(day) into base_day from public.kitty_base where workshop = p_ws and day <= p_day;
+  if base_day is null then
+    return jsonb_build_object('base', null, 'first', (select min(day) from public.kitty_base where workshop = p_ws), 'rows', '[]'::jsonb, 'edit', public.mr_edit_ok(p_ws), 'admin', public.mr_admin_ok(p_ws));
+  end if;
+  with caps as (select unnest(array[10, 16, 25, 63, 100, 160, 250, 400, 630]) cap),
+  b as (select distinct on (k.cap) k.cap, k.day a, k.opening, k.unrep from public.kitty_base k where k.workshop = p_ws and k.day <= p_day order by k.cap, k.day desc),
+  days as (select b.cap, b.a, b.opening, b.unrep, g::date d from b, generate_series(b.a, p_day, interval '1 day') g),
+  iss as (select issue_date d, capacity cap, count(*) n from public.data where not dup and workshop = p_ws and issue_date between base_day and p_day group by 1, 2),
+  ret as (select return_date d, capacity cap, count(*) n from public.data where not dup and workshop = p_ws and return_date between base_day and p_day group by 1, 2),
+  dmg as (select day d, cap, sum(case when dir = 'receive' then qty else -qty end) n from public.kitty_xfer where workshop = p_ws and ttype = 'damage' and day between base_day and p_day group by 1, 2),
+  x as (select days.cap, days.a, days.opening, days.unrep, days.d,
+               coalesce(i.n, 0) issue, coalesce(t.n, 0) ret, coalesce(m.n, 0) dmg, coalesce(k.repair, 0) repair, coalesce(k.to_other, 0) to_other, coalesce(k.from_other, 0) from_other
+          from days left join iss i on i.d = days.d and i.cap = days.cap
+                    left join ret t on t.d = days.d and t.cap = days.cap
+                    left join dmg m on m.d = days.d and m.cap = days.cap
+                    left join public.kitty_day k on k.workshop = p_ws and k.day = days.d and k.cap = days.cap),
+  y as (select x.*,
+               sum(repair + from_other - issue - to_other) over (partition by cap order by d rows between unbounded preceding and 1 preceding) prev_delta,
+               sum(repair) over (partition by cap order by d rows between unbounded preceding and 1 preceding) prev_repair,
+               sum(case when d > a then ret + dmg else 0 end) over (partition by cap order by d rows between unbounded preceding and current row) cum_ret
+          from x),
+  z as (select cap, d, issue, repair, to_other, from_other,
+               opening + coalesce(prev_delta, 0) as opening_kitty,
+               unrep - coalesce(prev_repair, 0) + cum_ret as unrepaired,
+               opening + coalesce(prev_delta, 0) + repair + from_other - issue - to_other as net
+          from y where d = p_day)
+  select jsonb_build_object('base', base_day, 'first', (select min(day) from public.kitty_base where workshop = p_ws),
+    'rows', coalesce((select jsonb_agg(jsonb_build_array(cap, opening_kitty, unrepaired, issue, repair, to_other, from_other, net) order by cap) from z), '[]'),
+    'edit', public.mr_edit_ok(p_ws), 'admin', public.mr_admin_ok(p_ws))
+    into r;
+  return r;
+end $$;
+
+-- SCRAP receive between two days = scrap % of the wire & strip consumed in every month that ENDS inside the period
+create or replace function public.scrap_rcv(p_ws text, p_d1 date, p_d2 date) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(x.cons), 0) * (select pct from public.scrap_cfg) / 100
+    from (select (select coalesce(sum((v.value->>'cons')::numeric), 0) from jsonb_each(case when jsonb_typeof(w.data->'rows') = 'object' then w.data->'rows' else '{}'::jsonb end) v) cons
+            from public.mat_ws w
+           where w.workshop = p_ws and w.month ~ '^\d{4}-(0[1-9]|1[0-2])$'
+             and ((w.month || '-01')::date + interval '1 month - 1 day')::date between p_d1 and p_d2) x
+$$;
+revoke all on function public.scrap_rcv(text, date, date) from public, anon, authenticated;
+notify pgrst, 'reload schema';

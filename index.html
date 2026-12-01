@@ -2333,6 +2333,10 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 #mmout table.mkt tr.setog td{background:#eef2ff!important;color:#3b5bdb!important;text-align:left!important}
 #mmout .card.seoil{padding:0;box-shadow:none;background:transparent;margin:0}
 #mmout .card.seoil.seopen .sew{display:table-row}
+#mkxt.xfico{display:inline-flex;align-items:center;justify-content:center;position:relative;width:26px;height:26px;margin-left:6px;vertical-align:middle;border:0;border-radius:7px;background:#ea6b2a;color:#fff;font-size:15px;font-weight:700;line-height:1;cursor:pointer;padding:0;box-shadow:0 1px 3px #0003}
+#mkxt.xfico::before{content:"\21C5"}#mkxt.xfico.on{background:#7c2d12}#mkxt.xfico[data-n]::after{content:attr(data-n);position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:#1c3d7a;color:#fff;font-size:10.5px;display:flex;align-items:center;justify-content:center}
+.xfpanel{margin-top:10px;padding:10px 12px;border:1px solid #f1d2b3;border-radius:10px;background:#fffdf9}.xfform{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:8px}.xfform label{display:block;font-size:11.5px;font-weight:700;color:#555;margin-bottom:3px}
+.xfform input,.xfform select{border:1.5px solid #94a3b8;border-radius:7px;padding:6px 8px;font-size:13.5px;color:#000;background:#fff;min-width:0}.xfform .xfbtn{display:flex;gap:6px}
 #mmds td.l,#mmds th:first-child{max-width:210px;min-width:90px;white-space:normal}
 #mmds tr.sp td{border:0!important;height:12px;background:transparent!important}#mmds td.tt{background:#fff6d6;font-weight:700}
 @media print{.sew{display:table-row!important}.sebody{display:block!important}.setog{display:none!important}}
@@ -2852,7 +2856,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
     <section id="t-mrsc" class="hide">
       <div class="card">
         <div class="bar sbar">
-          <div class="ptitle"><b>Scrap</b><span>scrap received from repair, issue and auction (kg)</span></div>
+          <div class="ptitle"><b>Scrap</b><span>scrap received (97% of the wire &amp; strip consumed), issue and auction (kg)</span></div>
           <div><label>Workshop (for Admin settings)</label><select id="msw"></select></div>
           <div><label>Date</label><div class="tg"><button class="ib" id="msprev" title="Previous day">&#9664;</button><div class="dt"><input type="text" class="dtx" id="msd" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="msd"></span></div><button class="ib" id="msnext" title="Next day">&#9654;</button><button class="btn sec sm" id="mstoday" type="button">Today</button></div></div>
         </div>
@@ -6081,6 +6085,19 @@ function mmF0(n) { return Number(n || 0).toLocaleString('en-IN', { maximumFracti
 function mmNum(v) { var n = parseFloat(v); return isNaN(n) ? 0 : mmR3(n); }
 function mmMonthName(m) { return MM_MON[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
 function mmShift(m, n) { var y = +m.slice(0, 4), mo = +m.slice(5, 7) - 1 + n; y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12; return y + '-' + p2(mo + 1); }
+/* ---- Oil (Oil Recovery Sheet, Oil Receive, Oil Found Below STD): DAILY entry and From date - To date.  MM.day = the day of the daily entry, MM.fd / MM.td = From / To date of the summary.
+ *      MM.month / MM.from / MM.to are kept in step (the months that hold those days) so the monthly loaders keep working. ---- */
+function mmToday() { var t = new Date(); return t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()); }
+function mmDayShift(d, n) { var t = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n); return t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()); }
+function mmDaily() { return MM.kind === 'oil' || MM.kind === 'rcv' || MM.kind === 'low'; }
+function mmSyncD() { MM.month = MM.day.slice(0, 7); MM.from = MM.fd.slice(0, 7); MM.to = MM.td.slice(0, 7); }
+function mmDayCtl(m) {
+  var td = mmToday();
+  return m === 'entry'
+    ? '<div class="tg"><button class="ib" type="button" id="mmprev" title="Previous day">&#9664;</button><input type="date" id="mmd" value="' + MM.day + '" max="' + td + '"><button class="ib" type="button" id="mmnext" title="Next day">&#9654;</button><button class="btn sec sm" type="button" id="mmnow">Today</button></div>'
+    : '<div class="mmrng"><label>From <input type="date" id="mmf" value="' + MM.fd + '" max="' + td + '"></label><label>To <input type="date" id="mmt" value="' + MM.td + '" max="' + td + '"></label><button class="btn sm" type="button" id="mmgo">Show</button></div>';
+}
+function mmDayRange() { return mrDmy(MM.fd) + (MM.fd === MM.td ? '' : ' to ' + mrDmy(MM.td)); }
 function mmNow() { var t = new Date(); return t.getFullYear() + '-' + p2(t.getMonth() + 1); }
 function mmCapLab(k) { return k === '250' ? '250 (Al + Cu)' : k; }
 function mmEsc(x) { return esc(String(x)); }
@@ -6137,6 +6154,7 @@ function mmHome() {
 }
 function mmOpen(k) {
   MM.kind = k; if (!MM.month) MM.month = mmNow(); if (!MM.to) MM.to = mmNow(); if (!MM.from) MM.from = MM.to.slice(0, 4) + '-01';
+  if (!MM.day) { MM.day = mmToday(); MM.td = MM.day; MM.fd = MM.day.slice(0, 8) + '01'; } if (mmDaily()) mmSyncD();
   $('mmmenu').classList.add('hide'); $('mmpanel').classList.remove('hide'); $('mmkl').classList.add('hide');
   $('mmtt').textContent = MM_DEFS.filter(function (d) { return d.k === k; })[0].t;
   $('mmstd').classList.toggle('hide', k === 'rcv' || k === 'low' || k === 'req'); var mt = document.querySelector('[data-mmmode]'); if (mt) mt.parentNode.classList.toggle('hide', k === 'req'); if (k === 'req') MM.mode = 'entry'; $('mmreset') && 0;
@@ -6152,7 +6170,8 @@ function mmSetMode(m, noLoad) {
   if (cur && [].some.call($('mmw').options, function (x) { return x.value === cur; })) $('mmw').value = cur; else if (seIsSE()) { $('mmw').value = '__ALL__'; } else { var f1 = [].filter.call($('mmw').options, function (x) { return x.value !== '__ALL__'; })[0]; if (f1) $('mmw').value = f1.value; } MM.ws = $('mmw').value;
   document.querySelectorAll('[data-mmmode]').forEach(function (b) { b.classList.toggle('on', b.dataset.mmmode === m); });
   var cm = mmNow();
-  $('mmper').innerHTML = MM.kind === 'req' ? mmReqCtl() : m === 'entry'
+  var eb = document.querySelector('[data-mmmode="entry"]'); if (eb) eb.textContent = mmDaily() ? 'Daily entry' : 'Monthly entry';
+  $('mmper').innerHTML = MM.kind === 'req' ? mmReqCtl() : mmDaily() ? mmDayCtl(m) : m === 'entry'
     ? '<div class="tg"><button class="ib" type="button" id="mmprev" title="Previous month">&#9664;</button><input type="month" id="mmm" value="' + MM.month + '" max="' + cm + '"><button class="ib" type="button" id="mmnext" title="Next month">&#9654;</button><button class="btn sec sm" type="button" id="mmnow">This month</button></div>'
     : '<div class="mmrng"><label>From <input type="month" id="mmf" value="' + MM.from + '" max="' + cm + '"></label><label>To <input type="month" id="mmt" value="' + MM.to + '" max="' + cm + '"></label><button class="btn sm" type="button" id="mmgo">Show</button></div>';
   mmLoad();   /* always load (mmOpen passes noLoad but relies on this) */
@@ -6162,22 +6181,33 @@ document.addEventListener('click', function (e) {
   var b = t.closest('[data-mmk]'); if (b && $('mmchips').contains(b)) return mmOpen(b.dataset.mmk);
   if (t.closest('[data-mmback]')) { asFlushAll(); return mmHome(); }
   b = t.closest('[data-mmmode]'); if (b) return mmSetMode(b.dataset.mmmode);
-  if (t.closest('#mmprev')) return mmGo(mmShift(MM.month, -1)); if (t.closest('#mmnext')) return mmGo(mmShift(MM.month, 1)); if (t.closest('#mmnow')) return mmGo(mmNow());
+  if (t.closest('#mmprev')) return mmGo(mmDaily() ? mmDayShift(MM.day, -1) : mmShift(MM.month, -1)); if (t.closest('#mmnext')) return mmGo(mmDaily() ? mmDayShift(MM.day, 1) : mmShift(MM.month, 1)); if (t.closest('#mmnow')) return mmGo(mmDaily() ? mmToday() : mmNow());
   if (t.closest('#mmqgo')) return mmReqGo();
-  if (t.closest('#mmgo')) { MM.from = $('mmf').value; MM.to = $('mmt').value; return mmLoad(); }
+  if (t.closest('#mmgo')) { if (mmDaily()) return mmGoRange(); MM.from = $('mmf').value; MM.to = $('mmt').value; return mmLoad(); }
   if (t.closest('#mmstd')) return mmStdOpen();
   if (t.closest('#mmxl')) return mmExcel();
   if (t.closest('#mmkl')) { MM.kl = !MM.kl; return mmApplyKl(); }
+  if (t.closest('#mmleg')) return mmOdLegacy();
   if (t.closest('#mmreset')) return mmReset();
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && /^mmq[dnp]$/.test(e.target.id || '')) mmReqGo(); });
 document.addEventListener('change', function (e) {
   var t0 = e.target; if (t0 && t0.dataset && t0.dataset.ins && MM.kind === 'ins') { mmInsRecalc(); }
   var t = e.target; if (!t || !t.id) return;
-  if (t.id === 'mmw') { asFlushAll(); MM.ws = t.value; mmLoad(); } else if (t.id === 'mmm') mmGo(t.value);
-  else if (t.id === 'mmf' || t.id === 'mmt') { MM.from = $('mmf').value; MM.to = $('mmt').value; mmLoad(); }
+  if (t.id === 'mmw') { asFlushAll(); MM.ws = t.value; mmLoad(); } else if (t.id === 'mmm' || t.id === 'mmd') mmGo(t.value);
+  else if (t.id === 'mmf' || t.id === 'mmt') { if (mmDaily()) return mmGoRange(); MM.from = $('mmf').value; MM.to = $('mmt').value; mmLoad(); }
 });
-function mmGo(m) { if (!/^\d{4}-\d{2}$/.test(m || '') || m > mmNow()) return; asFlushAll(); MM.month = m; $('mmm').value = m; mmLoad(); }
+function mmGo(m) {
+  if (mmDaily()) { if (!/^\d{4}-\d{2}-\d{2}$/.test(m || '') || m > mmToday()) return; asFlushAll(); MM.day = m; mmSyncD(); if ($('mmd')) $('mmd').value = m; return mmLoad(); }
+  if (!/^\d{4}-\d{2}$/.test(m || '') || m > mmNow()) return; asFlushAll(); MM.month = m; $('mmm').value = m; mmLoad();
+}
+function mmGoRange() {
+  var f = $('mmf').value, t = $('mmt').value, td = mmToday();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f || '') || !/^\d{4}-\d{2}-\d{2}$/.test(t || '')) return msg('mmmsg', 'Choose the From date and the To date.', 'err');
+  if (f > t) return msg('mmmsg', 'The "From" date cannot be after the "To" date.', 'err');
+  if (t > td) return msg('mmmsg', 'The "To" date cannot be a future date.', 'err');
+  MM.fd = f; MM.td = t; mmSyncD(); mmLoad();
+}
 
 /* ---- table builders ---- */
 function mmGrid(id, rows, std, ed, openEd, label, heads) {
@@ -6324,24 +6354,104 @@ function mmOilAccHtml(f, ed, openEd, lab) {
     return '<td class="in" data-c="' + c + '">' + mmInp('data-of', k, x[k], false, ' data-ot="' + t + '"') + '</td>';
   });
 }
+/* ---- Oil Recovery Sheet, DAILY.  The Opening Balance is typed once (stock at the START of a day: mat_oil_open); every day has its own entry (mat_oil_day: Issue for TF repairing / to Dist division /
+ *      for reclaim, and the repaired qty if it is changed); Received = Oil Receive (by its date), Repaired = Repair tab (by day), DTC = PRs (by PR date), Oil found below STD (by PR date).
+ *      The closing of a day is the opening of the next day.  The old monthly entries (mat_oil) are only used to suggest the first opening. ---- */
+function mmOdLoad(P, d0, d1) {
+  return rpc('mat_oil_days', { p_ws: P.w, p_to: d1 }).then(function (od) {
+    P.od = od || { open: null, days: {} }; P.ix = null;
+    var df = P.od.open && P.od.open.day < d0 ? P.od.open.day : d0, lim = mmShift(d1.slice(0, 7), -59) + '-01'; if (df < lim) df = lim;
+    return Promise.all([
+      rpc('mat_recv_list', { p_ws: P.w, p_from: df.slice(0, 7), p_to: d1.slice(0, 7) }).then(function (r) { P.list = r || { rows: [], srcs: [] }; }),
+      rpc('mat_rep_d', { p_ws: P.w, p_from: df, p_to: d1 }).then(function (r) { P.repd = r || []; }),
+      rpc('mat_dtc_d', { p_ws: P.w, p_from: df, p_to: d1 }).then(function (r) { P.dtcd = r || []; }),
+      rpc('mat_low_adj_d', { p_ws: P.w, p_from: df, p_to: d1 }).then(function (r) { P.adjd = r || []; })]);
+  });
+}
+function mmOdIdx(P) {         // receipts / repaired / DTC / oil found below STD of the loaded days, indexed by day
+  if (P.ix) return P.ix;
+  var ix = { recv: {}, rep: {}, dtc: {}, adj: {} }, c250 = function (c) { return (c === '250AL' || c === '250CU') ? '250' : String(c); };
+  ((P.list || {}).rows || []).forEach(function (r) { var o = ix.recv[r[1]] = ix.recv[r[1]] || {}; o[r[2]] = (o[r[2]] || 0) + (+r[4]); });
+  (P.repd || []).forEach(function (x) { var o = ix.rep[x[0]] = ix.rep[x[0]] || {}, k = c250(x[1]); o[k] = (o[k] || 0) + (+x[2]); });
+  (P.dtcd || []).forEach(function (x) { var o = ix.dtc[x[0]] = ix.dtc[x[0]] || {}, k = String(x[1]); o[k] = (o[k] || 0) + (+x[2]); });
+  (P.adjd || []).forEach(function (x) { var o = ix.adj[x[0]] = ix.adj[x[0]] || {}, k = String(x[1]); o[k] = { n: +x[2], f: +x[3] }; });
+  return (P.ix = ix);
+}
+function mmOdZero() { var b = {}; MM_OT.forEach(function (t) { b[t[0]] = 0; }); return b; }
+function mmOdOpenV(P) { var o = P.od && P.od.open, v = mmOdZero(); if (o) MM_OT.forEach(function (t) { v[t[0]] = mmNum((o.v || {})[t[0]]); }); return v; }
+function mmOdDay(P, d, prev) {          // one day: the account of every oil (opening = prev) and the repaired / DTC / recovered figures
+  var ix = mmOdIdx(P), rec = ix.recv[d] || {}, e = (P.od.days || {})[d] || {}, sv = e.o || {}, ov = e.rep || {}, std = mmOstd(P), dtc = {}, rep = {}, auto = {}, cf = {}, cr = {}, recK = {}, dirty = 0, rows = {};
+  MM_OC.forEach(function (k) {
+    dtc[k] = (ix.dtc[d] || {})[k] || 0; var a = (ix.adj[d] || {})[k] || { n: 0, f: 0 };
+    recK[k] = mmR3(Math.max(0, dtc[k] - a.n) * std.d[k] + a.f); dirty += recK[k];
+    auto[k] = (ix.rep[d] || {})[k] || 0; rep[k] = ov[k] !== undefined ? mmNum(ov[k]) : auto[k]; cf[k] = mmR3(rep[k] * std.f[k]); cr[k] = mmR3(rep[k] * std.r[k]);
+  });
+  dirty = mmR3(dirty);
+  var fr = mmNum(rec.fresh), rc0 = mmNum(rec.reclaim), rc = mmR3(rc0 + mmNum(rec.reclaim_ou)), ouR = mmNum(rec.ou), ouI = mmOu(mmNum(rec.reclaim_ou));
+  MM_OT.forEach(function (t) {
+    var id = t[0], x = sv[id] || {}, open = prev[id], recv = id === 'fresh' ? fr : id === 'rc' ? rc : id === 'bc' ? dirty : ouR, trf = mmNum(x.trf), dist = mmNum(x.dist), other = id === 'bc' ? mmDirty(rc0) : id === 'ou' ? ouI : mmNum(x.other);
+    rows[id] = { open: open, recv: recv, trf: trf, dist: dist, other: other, close: mmR3(open + recv - trf - dist - other) };
+  });
+  return { rows: rows, rep: rep, auto: auto, dtc: dtc, cf: cf, cr: cr, rec: recK, fr: fr, rc: rc, rc0: rc0, ouR: ouR, ouI: ouI };
+}
+function mmOdBefore(P, day) {            // stock of every oil at the START of `day`
+  var o = P.od && P.od.open; if (!o || day < o.day) return mmOdZero();
+  var bal = mmOdOpenV(P);
+  for (var d = o.day, n = 0; d < day && n < 4000; d = mmDayShift(d, 1), n++) { var r = mmOdDay(P, d, bal); MM_OT.forEach(function (t) { bal[t[0]] = r.rows[t[0]].close; }); }
+  return bal;
+}
+function mmOilFullD(P, day) {
+  var o = P.od && P.od.open, r = mmOdDay(P, day, mmOdBefore(P, day));
+  if (!o || day < o.day) { var bx = r.rows.bc; bx.recv = 0; bx.close = mmR3(bx.open - bx.trf - bx.dist - bx.other); }   // before the first day: nothing is recovered yet
+  return { rows: r.rows, rep: r.rep, auto: r.auto, dtc: r.dtc, cf: r.cf, cr: r.cr, rec: r.rec, std: mmOstd(P), fr: r.fr, rc: r.rc, rc0: r.rc0, ouR: r.ouR, ouI: r.ouI, start: o ? o.day : null };
+}
+function mmOilRange(P, a, b) {            // From date - To date (MM.fd / MM.td); the account is counted from the day of the Opening Balance
+  var d0 = MM.fd, d1 = MM.td, o = P.od && P.od.open, rows = {}, rep = {}, dtc = {}, cf = {}, cr = {}, rec = {}, bal = o ? mmOdOpenV(P) : mmOdZero(), s0 = o && o.day < d0 ? o.day : d0, first = null, n = 0;
+  MM_OT.forEach(function (t) { rows[t[0]] = { open: 0, recv: 0, trf: 0, dist: 0, other: 0, close: 0 }; }); MM_OC.forEach(function (k) { rep[k] = 0; dtc[k] = 0; cf[k] = 0; cr[k] = 0; rec[k] = 0; });
+  if (o && o.day > d0) s0 = o.day;
+  for (var d = s0; d <= d1 && n < 4000; d = mmDayShift(d, 1), n++) {
+    var r = mmOdDay(P, d, bal);
+    if (d >= d0 && d >= (o ? o.day : d0)) {
+      if (!first) { first = {}; MM_OT.forEach(function (t) { first[t[0]] = bal[t[0]]; }); }
+      MM_OT.forEach(function (t) { ['recv', 'trf', 'dist', 'other'].forEach(function (x) { rows[t[0]][x] += r.rows[t[0]][x]; }); });
+      MM_OC.forEach(function (k) { rep[k] += r.rep[k]; dtc[k] += r.dtc[k]; cf[k] += r.cf[k]; cr[k] += r.cr[k]; rec[k] += r.rec[k]; });
+    }
+    MM_OT.forEach(function (t) { bal[t[0]] = r.rows[t[0]].close; });
+  }
+  MM_OT.forEach(function (t) { var x = rows[t[0]]; x.open = first ? first[t[0]] : 0; x.close = first ? mmR3(bal[t[0]]) : 0; ['open', 'recv', 'trf', 'dist', 'other'].forEach(function (f) { x[f] = mmR3(x[f]); }); });
+  return { rows: rows, rep: rep, dtc: dtc, cf: cf, cr: cr, rec: rec };
+}
+/* the first Opening Balance can be taken from the closing of the last month of the old monthly sheet */
+function mmOdLegacy() {
+  var C = MM.cur; if (!C) return; var P = C.P, ms = Object.keys(P.g.oil || {}).sort(); if (!ms.length) return;
+  var last = ms[ms.length - 1], st = mmOilStartM(P), lim = mmShift(last, -59); if (st < lim) st = lim;
+  msg('mmmsg', '<span class="sp" style="border-color:#3b5bdb55;border-top-color:#3b5bdb"></span>Loading the old monthly sheet...', 'info');
+  Promise.all([rpc('mat_rep', { p_ws: P.w, p_from: st, p_to: last }), rpc('mat_dtc', { p_ws: P.w, p_from: st, p_to: last }), rpc('mat_low_adj', { p_ws: P.w, p_from: st, p_to: last })]).then(function (r) {
+    var ch = mmOilChain({ g: P.g, w: P.w, rep: r[0] || [], dtc: r[1] || [], adj: r[2] || [] }, last), c = ch[last]; if (!c) return msg('mmmsg', 'Nothing found in the old monthly sheet.', 'err');
+    var v = {}; MM_OT.forEach(function (t) { v[t[0]] = c.rows[t[0]].close; });
+    var nx = mmShift(last, 1) + '-01', td = mmToday(), day = nx > td ? td : nx;
+    MM.pre = { day: day, v: v }; msg('mmmsg', 'Opening Balance taken from the closing of ' + esc(mmMonthName(last)) + ' (old monthly sheet). Check it, it is saved by itself.', 'ok'); mmGo(day);
+  }).catch(function (e) { msg('mmmsg', esc(e.message), 'err'); });
+}
 function mmOilEntry() {
   var kb0 = $('mmkl'); if (kb0) kb0.classList.add('hide');
-  var P = MM.per[MM.ws], g = P.g, month = MM.month, f = mmOilFull(P, month), st = f.start, ed = !!g.edit, openEd = ed && (!st || month <= st), before = !!(st && month < st);
-  MM.cur = { P: P, month: month, start: st, openEd: openEd, before: before, ed: ed, auto: f.auto, std: f.std, fr: f.fr, rc: f.rc, rc0: f.rc0, ouR: f.ouR, ouI: f.ouI, recK: f.rec };
+  var P = MM.per[MM.ws], g = P.g, day = MM.day, f = mmOilFullD(P, day), st = f.start, ed = !!g.edit, openEd = ed && (!st || day <= st), before = !!(st && day < st);
+  if (openEd && MM.pre && MM.pre.day === day) MM_OT.forEach(function (t) { var x = f.rows[t[0]]; x.open = mmNum(MM.pre.v[t[0]]); x.close = mmR3(x.open + x.recv - x.trf - x.dist - x.other); });
+  MM.cur = { P: P, day: day, month: day, start: st, openEd: openEd, before: before, ed: ed, auto: f.auto, std: f.std, fr: f.fr, rc: f.rc, rc0: f.rc0, ouR: f.ouR, ouI: f.ouI, recK: f.rec };
   var note = '';
   if (ed) {
-    if (!st) note = mmNote('No oil entries yet. This is the first month: enter the <b>Opening Balance</b> of each oil (only once). After that the closing of a month becomes the opening of the next month by itself.');
-    else if (before) note = mmNote('This month is before the first oil month (<b>' + mmMonthName(st) + '</b>). The Opening you enter here makes it the new first month.');
-    else if (openEd) note = mmNote('This is the first oil month: you can change the Opening Balance here. Later months get it by themselves.', true);
+    if (!st) note = mmNote('No oil entries yet. Type the <b>Opening Balance</b> of each oil = the stock at the start of <b>' + mrDmy(day) + '</b> (only once). After that the closing of a day becomes the opening of the next day by itself.') + (Object.keys(g.oil || {}).length ? '<div class="bar" style="margin:0 0 8px"><button class="btn sec sm" type="button" id="mmleg">Take the Opening Balance from the old monthly sheet</button></div>' : '');
+    else if (before) note = mmNote('This day is before the first oil day (<b>' + mrDmy(st) + '</b>). The Opening you enter here makes it the new first day.');
+    else if (openEd) note = mmNote('This is the first oil day: you can change the Opening Balance here. Later days get it by themselves.', true);
   } else note = mmNote('View only: only the Admin (or a user with edit right) can fill this page.');
-  var t1 = mmKva('mmot', 'Transformer repaired / DTC and oil std - ' + mmMonthName(month), MM_OC, mmCapLab, MM_OTH, [1], function (k, c) {
+  var t1 = mmKva('mmot', 'Transformer repaired / DTC and oil std - ' + mrDmy(day), MM_OC, mmCapLab, MM_OTH, [1], function (k, c) {
     if (c === 1) return ed ? '<td class="in' + (Math.abs(f.rep[k] - f.auto[k]) > 0.0005 ? ' chg' : '') + '" data-c="1">' + mmInp('data-oq', k, f.rep[k]) + '</td>' : mmCalcTd(1, f.rep[k]);
     if (c === 2) return mmCalcTd(2, f.cf[k]); if (c === 3) return mmCalcTd(3, f.cr[k]); if (c === 4) return mmCalcTd(4, mmR3(f.cf[k] + f.cr[k]));
     if (c === 5) return mmCalcTd(5, f.dtc[k], ' au'); return mmCalcTd(6, f.rec[k]);
   });
-  $('mmout').innerHTML = note + mmNote('<b>Repaired</b> = from the Repair tab (250 KVA Al + Cu together), you can change it (orange). <b>Total transformer DTC</b> = PRs received in this month (PR date, same as <b>Total PR</b> of the M&amp;R Summary). <b>Fresh / Reclaim Received</b> come from <b>Oil Receive</b>; a Reclaim receipt issues B&amp;C (dirty) oil for reclaim = reclaim qty \u00F7 0.95 (reclaim oil is 5% less than the dirty oil); a Reclaimed (O&amp;U) receipt adds to Reclaim oil and issues O&amp;U oil for reclaim = qty \u00F7 0.97 (3% less); O&amp;U Oil received goes to the O&amp;U column; the <b>oil recovered as per std</b> is Received in B&amp;C (dirty) oil. Green cells are automatic.') +
+  $('mmout').innerHTML = note + mmNote('<b>Repaired</b> = from the Repair tab of this day (250 KVA Al + Cu together), you can change it (orange). <b>Total transformer DTC</b> = PRs received on this day (PR date). <b>Fresh / Reclaim Received</b> come from <b>Oil Receive</b> of this day; a Reclaim receipt issues B&amp;C (dirty) oil for reclaim = reclaim qty \u00F7 0.95; a Reclaimed (O&amp;U) receipt adds to Reclaim oil and issues O&amp;U oil for reclaim = qty \u00F7 0.97; O&amp;U Oil received goes to the O&amp;U column; the <b>oil recovered as per std</b> is Received in B&amp;C (dirty) oil. Green cells are automatic.') +
     '<div class="bar" style="margin:0 0 8px">' + (ed ? '<button class="btn sec sm" type="button" id="mmreset">Reset repaired qty to Repair tab</button>' : '') + '<span id="mmsst" class="muted" style="font-size:12.5px"></span></div>' +
-    t1 + '<div style="height:12px"></div>' + mmOilAccHtml(f, ed, openEd, mmMonthName(month)) + '<div style="height:12px"></div><div id="mmocalc"></div>';
+    t1 + '<div style="height:12px"></div>' + mmOilAccHtml(f, ed, openEd, mrDmy(day)) + '<div style="height:12px"></div><div id="mmocalc"></div>';
   mmOilRecalc();
 }
 function mmOilTot(vals, key) { var s = 0; MM_OT.forEach(function (x) { if (x[0] !== 'bc') s += vals[x[0]][key]; }); return mmR3(s); }
@@ -6373,29 +6483,23 @@ function mmOilRecalc() {
 }
 function mmOilSave() {
   var C = MM.cur; if (!C || !C.ed || !$('mmot')) return; mmOilRecalc();
-  var isStart = !C.start || C.month <= C.start, o = {}, any = false, hasOpen = false, ov = {};
-  MM_OT.forEach(function (t) { var x = {}, r = C.vals[t[0]]; ['open', 'recv', 'trf', 'dist', 'other'].forEach(function (f) {
-    if (f === 'open' && !isStart) return; if (f === 'recv') return; if (f === 'other' && (t[0] === 'bc' || t[0] === 'ou')) return;
-    if (r[f]) { x[f] = r[f]; any = true; if (f === 'open') hasOpen = true; } }); o[t[0]] = x; });
+  var isStart = !C.start || C.day <= C.start, o = {}, any = false, hasOpen = false, ov = {}, op = {};
+  MM_OT.forEach(function (t) {
+    var x = {}, r = C.vals[t[0]];
+    ['trf', 'dist', 'other'].forEach(function (f) { if (f === 'other' && (t[0] === 'bc' || t[0] === 'ou')) return; if (r[f]) { x[f] = r[f]; any = true; } });
+    if (Object.keys(x).length) o[t[0]] = x; op[t[0]] = r.open || 0; if (isStart && r.open) hasOpen = true;
+  });
   MM_OC.forEach(function (k) { if (Math.abs(C.rep[k] - C.auto[k]) > 0.0005) { ov[k] = C.rep[k]; any = true; } });
-  var rec = { o: o }; if (Object.keys(ov).length) rec.rep = ov;
-  var data = any ? rec : null, g = C.P.g, month = C.month, w = C.P.w; $('mmsst').textContent = 'Saving...';
-  return rpc('mat_save', { p_ws: w, p_kind: 'oil', p_month: month, p_data: data, p_clear_open: !!(isStart && hasOpen) }).then(function () {
-    g.oil = g.oil || {}; if (data) g.oil[month] = data; else delete g.oil[month];
-    if (isStart && hasOpen) Object.keys(g.oil).forEach(function (m) { if (m !== month && g.oil[m].o) for (var t in g.oil[m].o) delete g.oil[m].o[t].open; });
-    C.start = mmOilStartM(C.P); var s = $('mmsst'); if (s) s.textContent = '✓ Saved ' + new Date().toTimeString().slice(0, 5);
-  }).catch(function (er) { var s = $('mmsst'); if (s) s.textContent = ''; msg('mmmsg', esc(er.message), 'err'); });
-}
-function mmOilRange(P, a, b) {
-  var rows = {}, rep = {}, dtc = {}, cf = {}, cr = {}, rec = {}, first = null, last = null;
-  MM_OT.forEach(function (t) { rows[t[0]] = { open: 0, recv: 0, trf: 0, dist: 0, other: 0, close: 0 }; }); MM_OC.forEach(function (k) { rep[k] = 0; dtc[k] = 0; cf[k] = 0; cr[k] = 0; rec[k] = 0; });
-  for (var m = a; m <= b; m = mmShift(m, 1)) {
-    var f = mmOilFull(P, m); if (!first) first = f; last = f;
-    MM_OT.forEach(function (t) { ['recv', 'trf', 'dist', 'other'].forEach(function (x) { rows[t[0]][x] += f.rows[t[0]][x]; }); });
-    MM_OC.forEach(function (k) { rep[k] += f.rep[k]; dtc[k] += f.dtc[k]; cf[k] += f.cf[k]; cr[k] += f.cr[k]; rec[k] += f.rec[k]; });
-  }
-  MM_OT.forEach(function (t) { rows[t[0]].open = first.rows[t[0]].open; rows[t[0]].close = last.rows[t[0]].close; });
-  return { rows: rows, rep: rep, dtc: dtc, cf: cf, cr: cr, rec: rec };
+  var rec = {}; if (Object.keys(o).length) rec.o = o; if (Object.keys(ov).length) rec.rep = ov;
+  var data = any ? rec : null, P = C.P, day = C.day; $('mmsst').textContent = 'Saving...';
+  var ps = [rpc('mat_oil_day_save', { p_ws: P.w, p_day: day, p_data: data })];
+  if (isStart && (hasOpen || C.start)) ps.push(rpc('mat_oil_open_save', { p_ws: P.w, p_day: day, p_v: hasOpen ? op : null }));
+  return Promise.all(ps).then(function () {
+    P.od = P.od || { open: null, days: {} }; P.od.days = P.od.days || {}; if (data) P.od.days[day] = data; else delete P.od.days[day];
+    if (isStart && (hasOpen || C.start)) P.od.open = hasOpen ? { day: day, v: op } : null;
+    if (isStart && hasOpen) MM.pre = null;
+    C.start = P.od.open ? P.od.open.day : null; var s = $('mmsst'); if (s) s.textContent = '✓ Saved ' + new Date().toTimeString().slice(0, 5);
+  }).catch(function (er) { var s = $('mmsst'); if (s) s.textContent = ''; msg('mmmsg', /mat_oil|function/i.test(er.message || '') ? 'Run the new setup.sql in Supabase once (the daily Oil Recovery Sheet is not switched on in your database yet).' : esc(er.message), 'err'); });
 }
 /* ---- Oil Recovery: DETAILED SUMMARY (replaces the old "Closing balance" table).  SE Workshop: division wise (tap to open: workshop wise) and the capacity tables per division.
  *      Admin: only his own workshops.  Opening / Receive / Issue / Balance of Fresh, Reclaimed, (O&U) and B&C oil, repaired transformers, oil as per STD, DTC and dirty oil received. ---- */
@@ -6482,7 +6586,7 @@ function mmApplyKl() {
   var b = $('mmkl'); if (b) b.textContent = MM.kl ? 'Show in Litre' : 'Convert to KL';
 }
 function mmOilSum() {
-  MM.cur = null; var a = MM.from, b = MM.to, lab = mmMonthName(a) + (a === b ? '' : ' to ' + mmMonthName(b)), rows = {}, rep = {}, dtc = {}, cf = {}, cr = {}, rec = {}, per = {};
+  MM.cur = null; var a = MM.from, b = MM.to, lab = mmDayRange(), rows = {}, rep = {}, dtc = {}, cf = {}, cr = {}, rec = {}, per = {};
   MM_OT.forEach(function (t) { rows[t[0]] = { open: 0, recv: 0, trf: 0, dist: 0, other: 0, close: 0 }; }); MM_OC.forEach(function (k) { rep[k] = 0; dtc[k] = 0; cf[k] = 0; cr[k] = 0; rec[k] = 0; });
   MM.names.forEach(function (w) {
     var f = mmOilRange(MM.per[w], a, b); per[w] = {};
@@ -6496,7 +6600,7 @@ function mmOilSum() {
   });
   var t2 = mmKva('mmoo', 'Oil account - ' + lab, MM_OR.map(function (r) { return r[0]; }), function (k) { return MM_OR.filter(function (r) { return r[0] === k; })[0][1]; }, ['Oil movement'].concat(MM_OT.map(function (t) { return t[1]; })).concat(['Total (without B&C)']), [], function (k, c) { return mmCalcTd(c, c === 5 ? mmOilTot(rows, k) : mmR3(rows[MM_OT[c - 1][0]][k])); });
   var tc = '<div style="height:12px"></div>' + mmOilDetail(lab, a, b);
-  $('mmout').innerHTML = mmNote('Opening = opening of the <b>From</b> month, Closing = closing of the <b>To</b> month. Received, issued, repaired transformers, DTC and recovery of all months in between are added up.' + (seIsSE() ? (mmSeStdGet() ? ' <b>Your own oil STD is used for all divisions</b> (STD button). The divisions\' own STD is not changed.' : ' The STD of each division is used. Press <b>STD</b> to use your own oil STD for all divisions.') : ''), true) + t1 + (seIsSE() ? '' : '<div style="height:12px"></div>' + t2 + '<div style="height:12px"></div>' + mmOilCalcHtml(sum(cf), sum(cr), mmR3(rows.fresh.trf), mmR3(rows.rc.trf))) + tc;
+  $('mmout').innerHTML = mmNote('Opening = stock at the start of the <b>From</b> date, Closing = stock at the end of the <b>To</b> date. Received, issued, repaired transformers, DTC and recovery of all days in between are added up.' + (MM.names.some(function (w) { return !(MM.per[w].od && MM.per[w].od.open); }) ? ' <b>Opening Balance is not entered yet for: ' + esc(MM.names.filter(function (w) { return !(MM.per[w].od && MM.per[w].od.open); }).join(', ')) + '</b> (their balances start from 0). Enter it once in the Daily entry.' : '') + (MM.names.some(function (w) { var o = MM.per[w].od && MM.per[w].od.open; return o && o.day > MM.fd; }) ? ' The oil account of a workshop is counted from the day of its Opening Balance.' : '') + (seIsSE() ? (mmSeStdGet() ? ' <b>Your own oil STD is used for all divisions</b> (STD button). The divisions\' own STD is not changed.' : ' The STD of each division is used. Press <b>STD</b> to use your own oil STD for all divisions.') : ''), true) + t1 + (seIsSE() ? '' : '<div style="height:12px"></div>' + t2 + '<div style="height:12px"></div>' + mmOilCalcHtml(sum(cf), sum(cr), mmR3(rows.fresh.trf), mmR3(rows.rc.trf))) + tc;
   mmKvaTot('mmot', [1, 2, 3, 4, 5, 6]);
   var kb = $('mmkl'); if (kb) kb.classList.remove('hide'); mmApplyKl();
 }
@@ -6505,13 +6609,14 @@ function mmOilSum() {
 function mmOu(rc) { return mmR3(rc / 0.97); }   // reclaim oil made from O&U oil is 3% less: O&U oil issued for reclaim = Reclaimed(O&U) / 0.97
 function mmIss(kind, q) { return kind === 'reclaim' ? mmDirty(q) : kind === 'reclaim_ou' ? mmOu(q) : 0; }
 function mmDirty(rc) { return mmR3(rc / 0.95); }   // reclaim oil is 5% less than the dirty oil it comes from: dirty oil = reclaim / 0.95 (10000 L reclaim = 10526.316 L dirty)
-function mmRcvDef(month) { var cm = mmNow(); if (month === cm) { var t = new Date(); return t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()); } var d = new Date(+month.slice(0, 4), +month.slice(5, 7), 0); return month + '-' + p2(d.getDate()); }
-function mmRcvMax(month) { var d = new Date(+month.slice(0, 4), +month.slice(5, 7), 0), e = month + '-' + p2(d.getDate()), t = new Date(), td = t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()); return e < td ? e : td; }
+function mmRcvMin(month) { return mmDaily() ? MM.day : month + '-01'; }
+function mmRcvDef(month) { if (mmDaily()) return MM.day; var cm = mmNow(); if (month === cm) { var t = new Date(); return t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()); } var d = new Date(+month.slice(0, 4), +month.slice(5, 7), 0); return month + '-' + p2(d.getDate()); }
+function mmRcvMax(month) { if (mmDaily()) return MM.day; var d = new Date(+month.slice(0, 4), +month.slice(5, 7), 0), e = month + '-' + p2(d.getDate()), t = new Date(), td = t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()); return e < td ? e : td; }
 function mmRcvRow(r, ed, month) {
   var id = r ? r[0] : '', day = r ? r[1] : mmRcvDef(month), kind = r ? r[2] : 'fresh', src = r ? (r[3] || '') : '', qty = r ? r[4] : '', note = r ? (r[5] || '') : '';
   var b = qty ? mmIss(kind, qty) : 0, KO = Object.keys(MM_RK);
   if (!ed) return '<tr class="rv" data-kind="' + kind + '"><td class="c sl"></td><td class="c">' + esc(mrDmy(day)) + '</td><td class="l">' + esc(MM_RK[kind] || kind) + '</td><td class="nm">' + esc(src) + '</td><td class="c" data-c="4" data-v="' + qty + '">' + mmF(qty) + '</td><td class="c" data-c="5" data-v="' + b + '">' + mmF(b) + '</td><td class="nm wide">' + esc(note) + '</td></tr>';
-  return '<tr class="rv' + (r ? '' : ' blank') + '" data-id="' + id + '" data-kind="' + kind + '"><td class="c sl"></td><td class="in" data-c="1"><input type="date" class="mmr" data-rf="day" value="' + day + '" min="' + month + '-01" max="' + mmRcvMax(month) + '"></td>' +
+  return '<tr class="rv' + (r ? '' : ' blank') + '" data-id="' + id + '" data-kind="' + kind + '"><td class="c sl"></td><td class="in" data-c="1"><input type="date" class="mmr" data-rf="day" value="' + day + '" min="' + mmRcvMin(month) + '" max="' + mmRcvMax(month) + '"></td>' +
     '<td class="in" data-c="2"><select class="mmr" data-rf="kind">' + KO.map(function (x) { return '<option value="' + x + '"' + (kind === x ? ' selected' : '') + '>' + esc(MM_RK[x]) + '</option>'; }).join('') + '</select></td>' +
     '<td class="in" data-c="3"><input type="text" class="mmr" data-rf="src" list="mmsrcs" maxlength="120" value="' + mmEsc(src) + '" placeholder="From where"></td>' +
     '<td class="in" data-c="4"><input type="text" inputmode="decimal" autocomplete="off" class="mmr" data-rf="qty" value="' + qty + '"></td>' +
@@ -6532,7 +6637,7 @@ function mmRcvEntry() {
   var P = MM.per[MM.ws], ed = !!P.g.edit, month = MM.month, L = P.list || { rows: [], srcs: [] }, h;
   MM.cur = { P: P, ed: ed, month: month, kind: 'rcv' };
   h = mmNote(ed ? 'Type a line: <b>Date, Oil (Fresh / Reclaim / O&amp;U / Reclaimed (O&amp;U)), From where, Qty (litre)</b>. It is saved by itself and goes into the <b>Oil Recovery Sheet</b> (Received). A <b>Reclaim</b> entry issues B&amp;C (dirty) oil for reclaim = <b>reclaim qty \u00F7 0.95</b> (10000 L reclaim = 10526.316 L dirty). A <b>Reclaimed (O&amp;U)</b> entry is added to Reclaim oil and issues O&amp;U oil for reclaim = <b>qty \u00F7 0.97</b> (O&amp;U reclaim loses 3%; 10000 L = 10309.278 L O&amp;U).' : 'View only: only the Admin (or a user with edit right) can add entries.') + '<datalist id="mmsrcs">' + (L.srcs || []).map(function (s) { return '<option value="' + mmEsc(s) + '">'; }).join('') + '</datalist>';
-  h += '<div class="bar" style="margin:0 0 8px"><span id="mmsst" class="muted" style="font-size:12.5px"></span></div><div class="wrap"><table class="mkt mmt" id="mmrg" style="width:auto;min-width:720px"><thead><tr><th colspan="' + (ed ? 8 : 7) + '" class="ttl">Oil Receive - ' + esc(mmMonthName(month)) + ' - ' + esc(MM.ws) + '</th></tr><tr><th>Sl</th><th>Date</th><th>Oil received</th><th>From (where)</th><th>Qty (L)</th><th>Issue for reclaim (L) (Reclaim \u00F7 0.95 from B&amp;C, Reclaimed(O&amp;U) \u00F7 0.97 from O&amp;U)</th><th>Note</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
+  h += '<div class="bar" style="margin:0 0 8px"><span id="mmsst" class="muted" style="font-size:12.5px"></span></div><div class="wrap"><table class="mkt mmt" id="mmrg" style="width:auto;min-width:720px"><thead><tr><th colspan="' + (ed ? 8 : 7) + '" class="ttl">Oil Receive - ' + esc(mrDmy(MM.day)) + ' - ' + esc(MM.ws) + '</th></tr><tr><th>Sl</th><th>Date</th><th>Oil received</th><th>From (where)</th><th>Qty (L)</th><th>Issue for reclaim (L) (Reclaim \u00F7 0.95 from B&amp;C, Reclaimed(O&amp;U) \u00F7 0.97 from O&amp;U)</th><th>Note</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
   L.rows.forEach(function (r) { h += mmRcvRow(r, ed, month); }); if (ed) h += mmRcvRow(null, ed, month);
   h += '</tbody><tfoot><tr class="t" id="mmrt"></tr></tfoot></table></div>';
   $('mmout').innerHTML = h; mmRcvNum(); mmRcvTot(); mmAutoAll();
@@ -6542,7 +6647,7 @@ function mmRcvSave(tr) {
   var C = MM.cur; if (!C || !C.ed) return; var g = function (f) { return tr.querySelector('[data-rf="' + f + '"]').value; };
   var day = g('day'), kind = g('kind'), src = g('src').trim(), qty = parseFloat(g('qty')), note = g('note').trim(), id = tr.dataset.id ? +tr.dataset.id : null;
   mmRcvTot(); if (!day || !(qty > 0)) return;
-  if (day.slice(0, 7) !== C.month) return msg('mmmsg', 'The date must be in ' + esc(mmMonthName(C.month)) + '. Change the month on top to enter another month.', 'err');
+  if (day !== MM.day) return msg('mmmsg', 'The date must be ' + esc(mrDmy(MM.day)) + '. Change the date on top to enter another day.', 'err');
   $('mmsst').textContent = 'Saving...'; msg('mmmsg', '');
   rpc('mat_recv_save', { p_ws: C.P.w, p_id: id, p_day: day, p_kind: kind, p_src: src || null, p_qty: qty, p_note: note || null }).then(function (nid) {
     var wasBlank = tr.classList.contains('blank'); tr.dataset.id = nid; tr.classList.remove('blank');
@@ -6553,7 +6658,7 @@ function mmRcvSave(tr) {
   }).catch(function (er) { var s = $('mmsst'); if (s) s.textContent = ''; msg('mmmsg', esc(er.message), 'err'); });
 }
 function mmRcvSum() {
-  MM.cur = null; var a = MM.from, b = MM.to, lab = mmMonthName(a) + (a === b ? '' : ' to ' + mmMonthName(b)), all = MM.names.length > 1, byM = {}, byS = {}, reg = [], KO = Object.keys(MM_RK), z = function () { return { fresh: 0, reclaim: 0, ou: 0, reclaim_ou: 0 }; };
+  MM.cur = null; var a = MM.from, b = MM.to, lab = mmDayRange(), all = MM.names.length > 1, byM = {}, byS = {}, reg = [], KO = Object.keys(MM_RK), z = function () { return { fresh: 0, reclaim: 0, ou: 0, reclaim_ou: 0 }; };
   MM.names.forEach(function (w) { ((MM.per[w].list || {}).rows || []).forEach(function (r) { reg.push([w].concat(r)); }); });
   reg.sort(function (x, y) { return x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : x[1] - y[1]; });
   reg.forEach(function (r) { var m = r[2].slice(0, 7), s = (r[4] || '(not written)').trim(), q = +r[5], k = r[3];
@@ -6771,6 +6876,8 @@ function mmLoad() {
   var seq = ++MM.seq, sum0 = MM.mode === 'sum', all = MM.ws === '__ALL__' || /^DIV::/.test(MM.ws || ''), sum = sum0 || all, names = MM.ws === '__ALL__' ? mrWs() : /^DIV::/.test(MM.ws || '') ? seDivWs(MM.ws.slice(5)) : [MM.ws], k = MM.kind;   // All workshops = always the added-up view
   if (!names[0]) return;
   var a = sum0 ? MM.from : MM.month, b = sum0 ? MM.to : MM.month;
+  if (mmDaily() && sum0 && (!/^\d{4}-\d{2}-\d{2}$/.test(MM.fd || '') || !/^\d{4}-\d{2}-\d{2}$/.test(MM.td || '') || MM.fd > MM.td)) return msg('mmmsg', 'Choose the From date and the To date (From cannot be after To).', 'err');
+  if (mmDaily() && !sum0 && !/^\d{4}-\d{2}-\d{2}$/.test(MM.day || '')) return msg('mmmsg', 'Choose the date.', 'err');
   if (!/^\d{4}-\d{2}$/.test(a || '') || !/^\d{4}-\d{2}$/.test(b || '')) return msg('mmmsg', 'Choose the month.', 'err');
   if (a > b) return msg('mmmsg', 'The "From" month cannot be after the "To" month.', 'err');
   if (sum && mmShift(a, 36) <= b) return msg('mmmsg', 'Choose at most 36 months.', 'err');
@@ -6781,12 +6888,13 @@ function mmLoad() {
       if (k === 'low') ps.push(rpc('mat_low_list', { p_ws: w, p_from: a, p_to: b }).then(function (r) { P.low = r || []; }));
       else if (k === 'req') ps.push(rpc('mat_req_pr', { p_ws: w, p_day: MM.qd, p_days: MM.qn }).then(function (r) { P.q = r || { rows: [] }; }));
       else if (k === 'rcv') ps.push(rpc('mat_recv_list', { p_ws: w, p_from: a, p_to: b }).then(function (r) { P.list = r || { rows: [], srcs: [] }; }));
+      else if (k === 'oil') ps.push(mmOdLoad(P, sum0 ? MM.fd : MM.day, sum0 ? MM.td : MM.day));
       else ps.push(rpc('mat_rep', { p_ws: w, p_from: a, p_to: b }).then(function (r) { P.rep = r || []; }));
-      if (k === 'oil') { var st = mmOilStartM(P), df = st && st < a ? st : a, lim = mmShift(b, -119); if (df < lim) df = lim; ps.push(rpc('mat_dtc', { p_ws: w, p_from: df, p_to: b }).then(function (r) { P.dtc = r || []; })); ps.push(rpc('mat_low_adj', { p_ws: w, p_from: df, p_to: b }).then(function (r) { P.adj = r || []; })); }
       return Promise.all(ps).then(function () { return P; });
     });
   })).then(function (arr) {
     if (seq !== MM.seq) return; msg('mmmsg', ''); MM.per = {}; MM.names = names; names.forEach(function (w, i) { MM.per[w] = arr[i]; });
+    if (k === 'rcv' || k === 'low') names.forEach(function (w) { var Q = MM.per[w], fl = function (r) { var d = r[1]; return sum0 ? (d >= MM.fd && d <= MM.td) : d === MM.day; }; if (Q.list) Q.list.rows = (Q.list.rows || []).filter(fl); if (Q.low) Q.low = Q.low.filter(fl); });
     if (seIsSE() && (k === 'oil' || k === 'low')) { var ssd = mmSeStdGet(); if (ssd) names.forEach(function (w) { MM.per[w].g = Object.assign({}, MM.per[w].g, { oilstd: ssd }); }); }
     var sf = MM.from, st2 = MM.to; if (!sum0) { MM.from = MM.month; MM.to = MM.month; }
     try { if (k === 'wsc') (sum ? mmWscSum() : mmWscEntry()); else if (k === 'ins') (sum ? mmInsSum() : mmInsEntry()); else if (k === 'req') mmReqShow(); else if (k === 'oil') (sum ? mmOilSum() : mmOilEntry()); else if (k === 'low') (sum ? mmLowSum() : mmLowEntry()); else (sum ? mmRcvSum() : mmRcvEntry()); } finally { MM.from = sf; MM.to = st2; }
@@ -6797,7 +6905,7 @@ function mmExcel() {
   if (MM.kind === 'low') ids = MM.mode === 'sum' ? [['mmll', 'Oil found below STD']] : [['mmlg', 'Oil found below STD']];
   var sh = []; ids.forEach(function (x) { var t = $(x[0]); if (t) sh.push(mmSheet(t, x[1])); });
   if (!sh.length) return msg('mmmsg', 'Nothing to download yet.', 'err');
-  var per = MM.kind === 'req' ? MM.qd : MM.mode === 'sum' ? MM.from + '_to_' + MM.to : MM.month, nm = MM.kind === 'req' ? 'Material_Requirement_' : MM.kind === 'ins' ? 'Insulating_Material_' : MM.kind === 'wsc' ? 'Wire_Strip_Consumption_' : MM.kind === 'oil' ? 'Oil_Recovery_' : MM.kind === 'low' ? 'Oil_Found_Below_STD_' : 'Oil_Receive_';
+  var per = MM.kind === 'req' ? MM.qd : mmDaily() ? (MM.mode === 'sum' ? MM.fd + '_to_' + MM.td : MM.day) : MM.mode === 'sum' ? MM.from + '_to_' + MM.to : MM.month, nm = MM.kind === 'req' ? 'Material_Requirement_' : MM.kind === 'ins' ? 'Insulating_Material_' : MM.kind === 'wsc' ? 'Wire_Strip_Consumption_' : MM.kind === 'oil' ? 'Oil_Recovery_' : MM.kind === 'low' ? 'Oil_Found_Below_STD_' : 'Oil_Receive_';
   xlsxDownload(nm + mrFile(MM.ws === '__ALL__' ? 'All' : String(MM.ws).replace(/^DIV::/, '')) + '_' + per + '.xlsx', sh);
 }
 
@@ -6927,7 +7035,7 @@ function mmLowRow(r, ed, month, P) {
   var std = cap ? mmOstd(P).d[String(cap)] : '';
   function au(c, v) { return '<td class="nm au" data-c="' + c + '">' + esc(v) + '</td>'; }
   if (!ed) return '<tr class="lw"><td class="c sl"></td><td class="c">' + esc(mrDmy(day)) + '</td><td class="nm">' + esc(pr) + '</td>' + au(3, vill) + au(4, sub) + au(5, je) + au(6, dv) + '<td class="c" data-c="7">' + esc(cap) + '</td><td class="c" data-c="8" data-v="' + fnd + '">' + mmF(fnd) + '</td><td class="c" data-c="9" data-v="' + (std || 0) + '">' + mmF(std) + '</td><td class="nm wide">' + esc(rs) + '</td><td class="nm wide">' + esc(rm) + '</td></tr>';
-  return '<tr class="lw' + (r ? '' : ' blank') + '" data-id="' + id + '"><td class="c sl"></td><td class="in" data-c="1"><input type="date" class="mmr" data-rf="day" value="' + day + '" min="' + month + '-01" max="' + mmRcvMax(month) + '"></td>' +
+  return '<tr class="lw' + (r ? '' : ' blank') + '" data-id="' + id + '"><td class="c sl"></td><td class="in" data-c="1"><input type="date" class="mmr" data-rf="day" value="' + day + '" min="' + mmRcvMin(month) + '" max="' + mmRcvMax(month) + '"></td>' +
     '<td class="in" data-c="2"><input type="text" class="mmr" data-rf="pr" maxlength="60" value="' + mmEsc(pr) + '" placeholder="PR no"></td>' + au(3, vill) + au(4, sub) + au(5, je) + au(6, dv) +
     '<td class="c au" data-c="7">' + esc(cap) + '</td><td class="in" data-c="8"><input type="text" inputmode="decimal" autocomplete="off" class="mmr" data-rf="found" value="' + fnd + '"></td><td class="c" data-c="9" data-v="' + (std || 0) + '">' + mmF(std) + '</td>' +
     '<td class="in wide" data-c="10"><textarea rows="1" class="mmr" data-rf="reason" maxlength="300">' + esc(rs) + '</textarea></td><td class="in wide" data-c="11"><textarea rows="1" class="mmr" data-rf="remark" maxlength="300">' + esc(rm) + '</textarea></td>' +
@@ -6943,7 +7051,7 @@ function mmLowEntry() {
   var P = MM.per[MM.ws], ed = !!P.g.edit, month = MM.month, rows = P.low || [], h;
   MM.cur = { P: P, ed: ed, month: month, kind: 'low' };
   h = mmNote(ed ? 'Type the <b>PR no</b>: Vill, Substation, JE name, Division and Capacity come from the Data Sheet. Then type the <b>Oil found (L)</b>, the <b>reason of low oil</b> and a remark. It saves by itself. In the <b>Oil Recovery Sheet</b>, for this PR (PR date in the month) the <b>oil found</b> is taken as the recovered oil in place of the Dirty std.' : 'View only: only the Admin (or a user with edit right) can add entries.');
-  h += '<div class="bar" style="margin:0 0 8px"><span id="mmsst" class="muted" style="font-size:12.5px"></span></div><div class="wrap"><table class="mkt mmt" id="mmlg" style="width:auto;min-width:900px"><thead><tr><th colspan="' + (ed ? 13 : 12) + '" class="ttl">Oil found below STD - ' + esc(mmMonthName(month)) + ' - ' + esc(MM.ws) + '</th></tr><tr><th>Sl</th><th>Date</th><th>PR No</th><th>Vill name</th><th>Substation</th><th>JE name</th><th>Division</th><th>Capacity (KVA)</th><th>Oil found (L)</th><th>Dirty oil std (L)</th><th>Reason of low oil</th><th>Remark</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
+  h += '<div class="bar" style="margin:0 0 8px"><span id="mmsst" class="muted" style="font-size:12.5px"></span></div><div class="wrap"><table class="mkt mmt" id="mmlg" style="width:auto;min-width:900px"><thead><tr><th colspan="' + (ed ? 13 : 12) + '" class="ttl">Oil found below STD - ' + esc(mrDmy(MM.day)) + ' - ' + esc(MM.ws) + '</th></tr><tr><th>Sl</th><th>Date</th><th>PR No</th><th>Vill name</th><th>Substation</th><th>JE name</th><th>Division</th><th>Capacity (KVA)</th><th>Oil found (L)</th><th>Dirty oil std (L)</th><th>Reason of low oil</th><th>Remark</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
   rows.forEach(function (r) { h += mmLowRow(r, ed, month, P); }); if (ed) h += mmLowRow(null, ed, month, P);
   h += '</tbody><tfoot><tr class="t" id="mmlt"></tr></tfoot></table></div>';
   $('mmout').innerHTML = h; mmLowNum(); mmLowTot(); mmAutoAll();
@@ -6956,7 +7064,7 @@ function mmLowSave(tr, prChanged) {
   var C = MM.cur; if (!C || !C.ed) return; var g = function (f) { return tr.querySelector('[data-rf="' + f + '"]').value; };
   var pr = g('pr').trim(), day = g('day'), fnd = g('found').trim(), id = tr.dataset.id ? +tr.dataset.id : null;
   mmLowTot(); if (!pr) return;
-  if (day && day.slice(0, 7) !== C.month) return msg('mmmsg', 'The date must be in ' + esc(mmMonthName(C.month)) + '. Change the month on top to enter another month.', 'err');
+  if (day && day !== MM.day) return msg('mmmsg', 'The date must be ' + esc(mrDmy(MM.day)) + '. Change the date on top to enter another day.', 'err');
   msg('mmmsg', '');
   if (prChanged || fnd === '') {
     rpc('mat_pr_lookup', { p_ws: C.P.w, p_pr: pr }).then(function (d) { mmLowFill(tr, d); if (fnd !== '') mmLowSave(tr, false); else { var s = $('mmsst'); if (s) s.textContent = 'PR found. Now type the oil found (L).'; } })
@@ -6973,7 +7081,7 @@ function mmLowSave(tr, prChanged) {
   }).catch(function (er) { var s = $('mmsst'); if (s) s.textContent = ''; msg('mmmsg', esc(er.message), 'err'); });
 }
 function mmLowSum() {
-  MM.cur = null; var a = MM.from, b = MM.to, lab = mmMonthName(a) + (a === b ? '' : ' to ' + mmMonthName(b)), all = MM.names.length > 1, reg = [], n = 0, s = 0, sd = 0;
+  MM.cur = null; var a = MM.from, b = MM.to, lab = mmDayRange(), all = MM.names.length > 1, reg = [], n = 0, s = 0, sd = 0;
   MM.names.forEach(function (w) { (MM.per[w].low || []).forEach(function (r) { reg.push([w].concat(r)); }); });
   reg.sort(function (x, y) { return x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : x[1] - y[1]; });
   var body = reg.map(function (r, i) {
@@ -8112,10 +8220,10 @@ function mrKitFetch(ws, day) {
 /* All workshops: below the total, every workshop has its own table (view only) */
 function mrKitPerHtml(per) {
   return per.map(function (pw) {
-    var tot = [0, 0, 0, 0, 0, 0], h = '<div class="card"><h3 style="margin:0 0 8px"' + wsAttr(pw.ws) + '>' + esc(pw.ws) + '</h3><div class="wrap"><table class="mkt"><thead><tr><th class="l">CAPACITY IN KVA</th><th>OPENING KITTY</th><th>ISSUE</th><th>REPAIR</th><th class="ed">ISSUE TO OTHER WORKSHOP</th><th class="ed">RECEIVE FROM OTHER W/S</th><th>NET KITTY</th></tr></thead><tbody>';
+    var tot = [0, 0, 0, 0, 0, 0], h = '<div class="card"><h3 style="margin:0 0 8px"' + wsAttr(pw.ws) + '>' + esc(pw.ws) + '</h3><div class="wrap"><table class="mkt"><thead><tr><th class="l">CAPACITY IN KVA</th><th>OPENING KITTY</th><th>ISSUE</th><th>REPAIR</th><th>NET KITTY</th></tr></thead><tbody>';
     pw.rows.forEach(function (x) {
-      var v = [x[1], x[3], x[4], x[5], x[6], x[7]]; v.forEach(function (q, i) { tot[i] += q; });
-      h += '<tr><td class="l">' + x[0] + '</td><td>' + v[0] + '</td><td>' + v[1] + '</td><td>' + v[2] + '</td><td class="ed">' + v[3] + '</td><td class="ed">' + v[4] + '</td><td class="n' + (v[5] < 0 ? ' neg' : '') + '"><b>' + v[5] + '</b></td></tr>';
+      var v = [x[1], x[3], x[4], x[7]]; v.forEach(function (q, i) { tot[i] += q; });
+      h += '<tr><td class="l">' + x[0] + '</td><td>' + v[0] + '</td><td>' + v[1] + '</td><td>' + v[2] + '</td><td class="n' + (v[3] < 0 ? ' neg' : '') + '"><b>' + v[3] + '</b></td></tr>';
     });
     return h + '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (q) { return '<td><b>' + q + '</b></td>'; }).join('') + '</tr></tbody></table></div></div>';
   }).join('');
@@ -8130,28 +8238,86 @@ function mrKitDraw() {
   }
   var R = {}; r.rows.forEach(function (x) { R[x[0]] = x; });
   h += '<div class="rrk kk4" id="mkkpi">' + [['OPENING KITTY', 'kk-o', 'ASSEMBLY'], ['ISSUE', 'kk-i', 'OVEN'], ['REPAIR', 'kk-r', 'REPAIR'], ['NET KITTY', 'kk-n', 'PURPLE']].map(function (k) { return '<div class="rrkc rrk-' + k[2] + '"><i>' + k[0] + '</i><b id="' + k[1] + '">0</b></div>'; }).join('') + '</div>';
-  h += '<div class="card"><div class="wrap"><table class="mkt xg"><thead><tr><th class="l">CAPACITY IN KVA</th><th>OPENING KITTY</th><th>ISSUE</th><th>REPAIR</th><th class="ed">ISSUE TO OTHER WORKSHOP</th><th class="ed">RECEIVE FROM OTHER W/S</th><th>NET KITTY</th></tr></thead><tbody>';
+  h += '<div class="card"><div class="wrap"><table class="mkt xg"><thead><tr><th class="l">CAPACITY IN KVA</th><th>OPENING KITTY</th><th>ISSUE' + (isAll ? '' : ' <button type="button" class="xfico' + (MR.xfOpen ? ' on' : '') + '" id="mkxt" title="Issue / Receive of damage, repaired and uneconomical T/F with other workshops"></button>') + '</th><th>REPAIR</th><th>NET KITTY</th></tr></thead><tbody>';
   KCAPS.forEach(function (c) {
     var x = R[c] || [c, 0, 0, 0, 0, 0, 0, 0];
-    h += '<tr data-c="' + c + '"><td class="l" data-h="CAPACITY KVA">' + c + '</td><td class="o" data-h="OPENING">' + x[1] + '</td><td class="i" data-h="ISSUE">' + x[3] + '</td><td class="repair" data-h="REPAIR"><b>' + x[4] + '</b></td><td class="ed to_other" data-h="ISSUE TO OTHER W/S">' + mrKitInp(c, 'to_other', x[5], can) + '</td><td class="ed from_other" data-h="RECEIVE FROM OTHER W/S">' + mrKitInp(c, 'from_other', x[6], can) + '</td><td class="n" data-h="NET KITTY"><b>' + x[7] + '</b></td></tr>';
+    h += '<tr data-c="' + c + '" data-to="' + x[5] + '" data-fo="' + x[6] + '"><td class="l" data-h="CAPACITY KVA">' + c + '</td><td class="o" data-h="OPENING">' + x[1] + '</td><td class="i" data-h="ISSUE">' + x[3] + '</td><td class="repair" data-h="REPAIR"><b>' + x[4] + '</b></td><td class="n" data-h="NET KITTY"><b>' + x[7] + '</b></td></tr>';
   });
-  h += '<tr class="t" id="mktot"><td class="l">TOTAL</td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>';
-  h += '<div class="bar" style="margin-top:10px"><span class="muted ins" style="font-size:12px;flex:1">Issue comes from the Data Sheet. <b>Repair comes from the Repair tab</b> (all firms, every day); here type only the issue to / receive from other workshop. Unrepaired T/F is shown only in the Chamber Assembly report. Typing is saved by itself. Net kitty = opening + repair + receive &minus; issue &minus; issue to other workshop.</span>' +
-    (can ? '<button class="btn" id="mksave" type="button" disabled>Save kitty</button>' : '') + (adm ? '<button class="btn sec" id="mkbase" type="button">Start figures (Admin)</button>' : '') + '<button class="btn sec" id="mkpr" type="button">&#128424; Print</button><button class="btn sec" id="mkxl" type="button">&#11015; Excel</button></div></div>';
+  h += '<tr class="t" id="mktot"><td class="l">TOTAL</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>' + (isAll ? '' : mrXferShell(r, can));
+  h += '<div class="bar" style="margin-top:10px"><span class="muted ins" style="font-size:12px;flex:1">Issue comes from the Data Sheet. <b>Repair comes from the Repair tab</b> (all firms, every day); issue to / receive from other workshops is written in the arrow panel below the table. Unrepaired T/F is shown only in the Chamber Assembly report. Net kitty = opening + repair + repaired T/F received from other workshops &minus; issue &minus; repaired T/F issued to other workshops (open the arrow above).</span>' +
+    (adm ? '<button class="btn sec" id="mkbase" type="button">Start figures (Admin)</button>' : '') + '<button class="btn sec" id="mkpr" type="button">&#128424; Print</button><button class="btn sec" id="mkxl" type="button">&#11015; Excel</button></div></div>';
   if (isAll && r.per) h += mrKitPerHtml(r.per);
   h += mrLykHtml();
   h += (isAll ? '<div class="muted ins" style="font-size:12.5px">The first table is all workshops together; below it every workshop is shown separately (view only). Choose one workshop to type, save or check the need.</div>' : mrNeedHtml());
-  $('mkout').innerHTML = h + (adm ? '<div id="mkbw" class="hide"></div>' : ''); mrKitTotal(); if (MR.lkOn !== false) mrLykLoad();
+  $('mkout').innerHTML = h + (adm ? '<div id="mkbw" class="hide"></div>' : ''); mrKitTotal(); if (MR.lkOn !== false) mrLykLoad(); if (!isAll) mrXferLoad();
 }
+/* ---- KITTY: issue / receive of damage, repaired and uneconomical T/F with other workshops (the arrow under the table) ---- */
+var XF_TYPES = [['damage', 'Damage'], ['repaired', 'Repaired'], ['uneconomical', 'Uneconomical']];
+function mrXferShell(r, can) {
+  return '<div id="mkxp" class="xfpanel' + (MR.xfOpen ? '' : ' hide') + '"></div>';
+}
+function mrXferLoad() {
+  var K = MR.kd; if (!K || K.ws === '__ALL__' || !$('mkxp')) return;
+  var ws = K.ws, d = mrIso(K.d);
+  rpc('kitty_xfer_list', { p_ws: ws, p_day: d }).then(function (r) {
+    if (!MR.kd || MR.kd.ws !== ws || mrIso(MR.kd.d) !== d || !$('mkxp')) return;
+    MR.xf = r; var n = (r.rows || []).length, ic = $('mkxt'); if (ic) { if (n) ic.setAttribute('data-n', n); else ic.removeAttribute('data-n'); }
+    mrXferDraw();
+  }).catch(function (e) { if ($('mkxp')) $('mkxp').innerHTML = '<div class="msg err">' + esc(/kitty_xfer|function/i.test(e.message || '') ? 'Run the new setup.sql in Supabase once (the transfers are not switched on in your database yet).' : e.message) + '</div>'; });
+}
+function mrXferDraw() {
+  var r = MR.xf || { rows: [] }, can = !!r.edit, ed = MR.xfEdit, e = ed ? (r.rows || []).filter(function (x) { return x[0] === ed; })[0] : null, h = '';
+  var cap = KCAPS.filter(function (c) { return c !== 1000; });
+  if (can) {
+    h += '<div class="xfform"><div><label>Issue / Receive</label><select id="xfd"><option value="issue"' + (e && e[1] === 'issue' ? ' selected' : '') + '>Issue</option><option value="receive"' + (e && e[1] === 'receive' ? ' selected' : '') + '>Receive</option></select></div>' +
+      '<div><label id="xfpl">' + (e && e[1] === 'receive' ? 'From (name)' : 'To (name)') + '</label><input type="text" id="xfp" maxlength="80" autocomplete="off" value="' + (e ? esc(e[2]) : '') + '"></div>' +
+      '<div><label>Transformer type</label><select id="xft">' + XF_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (e && e[3] === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Capacity (KVA)</label><select id="xfc">' + cap.map(function (c) { return '<option value="' + c + '"' + (e && e[4] === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Qty</label><input type="text" inputmode="numeric" id="xfq" autocomplete="off" style="width:80px" value="' + (e ? e[5] : '') + '"></div>' +
+      '<div style="flex:1 1 180px"><label>Remark</label><input type="text" id="xfr" maxlength="200" autocomplete="off" value="' + (e ? esc(e[6]) : '') + '"></div>' +
+      '<div class="xfbtn"><button class="btn" type="button" id="xfadd">' + (e ? 'Update' : 'Add') + '</button>' + (e ? '<button class="btn sec" type="button" id="xfcan">Cancel</button>' : '') + '</div></div><div id="xfmsg"></div>' +
+      '<div class="muted" style="font-size:12px;margin:2px 0 8px"><b>Repaired</b> T/F goes into / comes out of the Kitty of this day. <b>Damage</b> T/F goes into / comes out of the Unrepaired T/F. <b>Uneconomical</b> is only recorded.</div>';
+  }
+  var sum = { rep: 0, dmg: 0 };
+  h += '<div class="wrap"><table class="mkt"><thead><tr><th>Issue / Receive</th><th class="l">From / To (name)</th><th>Type</th><th>Capacity</th><th>Qty</th><th class="l">Remark</th>' + (can ? '<th></th>' : '') + '</tr></thead><tbody>';
+  if (!(r.rows || []).length) h += '<tr><td colspan="' + (can ? 7 : 6) + '" class="muted" style="text-align:center">No transfer entered for this day.</td></tr>';
+  (r.rows || []).forEach(function (x) {
+    var sg = x[1] === 'receive' ? 1 : -1; if (x[3] === 'repaired') sum.rep += sg * x[5]; if (x[3] === 'damage') sum.dmg += sg * x[5];
+    h += '<tr><td><b style="color:' + (x[1] === 'receive' ? '#087f5b' : '#c2410c') + '">' + (x[1] === 'receive' ? 'Receive' : 'Issue') + '</b></td><td class="l">' + esc(x[2]) + '</td><td>' + esc((XF_TYPES.filter(function (t) { return t[0] === x[3]; })[0] || [0, x[3]])[1]) + '</td><td>' + x[4] + '</td><td><b>' + x[5] + '</b></td><td class="l">' + esc(x[6]) + '</td>' +
+      (can ? '<td style="white-space:nowrap"><button class="btn sec sm" type="button" data-xe="' + x[0] + '">Edit</button> <button class="btn sec sm" type="button" data-xd="' + x[0] + '">Delete</button></td>' : '') + '</tr>';
+  });
+  h += '</tbody></table></div>';
+  if ((r.rows || []).length) h += '<div class="muted" style="font-size:12.5px;margin-top:6px">Today: Kitty <b>' + (sum.rep > 0 ? '+' : '') + sum.rep + '</b> (repaired received &minus; issued) &middot; Unrepaired T/F <b>' + (sum.dmg > 0 ? '+' : '') + sum.dmg + '</b> (damage received &minus; issued).</div>';
+  if (!r.base) h = '<div class="msg info">The kitty is not started for this day yet.</div>' + h;
+  $('mkxp').innerHTML = h;
+}
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t.closest) return; var b;
+  if ((b = t.closest('#mkxt'))) { MR.xfOpen = !MR.xfOpen; $('mkxp').classList.toggle('hide', !MR.xfOpen); b.classList.toggle('on', MR.xfOpen); if (MR.xfOpen) { if (!MR.xf) mrXferLoad(); $('mkxp').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return; }
+  if ((b = t.closest('[data-xe]'))) { MR.xfEdit = +b.dataset.xe; mrXferDraw(); return; }
+  if ((b = t.closest('#xfcan'))) { MR.xfEdit = null; mrXferDraw(); return; }
+  if ((b = t.closest('[data-xd]'))) {
+    if (!confirm('Delete this entry?')) return; busy(b, true, '...');
+    rpc('kitty_xfer_del', { p_ws: MR.kd.ws, p_id: +b.dataset.xd }).then(function () { MR.xfEdit = null; MR.xf = null; mrKitLoad(true); }).catch(function (er) { busy(b, false); msg('xfmsg', esc(er.message), 'err'); }); return;
+  }
+  if ((b = t.closest('#xfadd'))) {
+    var q = parseInt($('xfq').value, 10) || 0, nm = $('xfp').value.trim();
+    if (!nm) return msg('xfmsg', 'Write the name (' + ($('xfd').value === 'receive' ? 'from' : 'to') + ' which workshop / place).', 'err');
+    if (q < 1) return msg('xfmsg', 'Quantity must be 1 or more.', 'err');
+    busy(b, true, 'Saving...');
+    rpc('kitty_xfer_save', { p_ws: MR.kd.ws, p_day: mrIso(MR.kd.d), p_id: MR.xfEdit || null, p_dir: $('xfd').value, p_party: nm, p_type: $('xft').value, p_cap: +$('xfc').value, p_qty: q, p_remark: $('xfr').value.trim() })
+      .then(function () { MR.xfEdit = null; MR.xf = null; mrKitLoad(true); }).catch(function (er) { busy(b, false); msg('xfmsg', esc(er.message), 'err'); });
+  }
+});
+document.addEventListener('change', function (e) { if (e.target && e.target.id === 'xfd') { var l = $('xfpl'); if (l) l.textContent = e.target.value === 'receive' ? 'From (name)' : 'To (name)'; } });
 function mrKitTotal() {
   var tot = [0, 0, 0, 0, 0, 0];
   document.querySelectorAll('#mkout .mkt tbody tr[data-c]').forEach(function (tr) {
-    var g = function (k) { var i = tr.querySelector('[data-k="' + k + '"]'); return i ? Math.max(0, parseInt(i.value, 10) || 0) : (+tr.querySelector('td.' + k).textContent || 0); };
-    var o = +tr.querySelector('.o').textContent, is = +tr.querySelector('.i').textContent, rp = g('repair'), to = g('to_other'), fo = g('from_other');
+    var o = +tr.querySelector('.o').textContent, is = +tr.querySelector('.i').textContent, rp = +tr.querySelector('td.repair').textContent || 0, to = +tr.dataset.to || 0, fo = +tr.dataset.fo || 0;
     var net = o + rp + fo - is - to, n = tr.querySelector('.n'); n.innerHTML = '<b>' + net + '</b>'; n.classList.toggle('neg', net < 0);
     [o, is, rp, to, fo, net].forEach(function (v, i) { tot[i] += v; });
   });
-  var t = $('mktot'); if (t) [].forEach.call(t.children, function (td, i) { if (i) td.innerHTML = '<b>' + tot[i - 1] + '</b>'; });
+  var t = $('mktot'); if (t) { var tv = [tot[0], tot[1], tot[2], tot[5]]; [].forEach.call(t.children, function (td, i) { if (i) td.innerHTML = '<b>' + tv[i - 1] + '</b>'; }); }
   [['kk-o', 0], ['kk-i', 1], ['kk-r', 2], ['kk-n', 5]].forEach(function (k) { var e = $(k[0]); if (e && e.textContent !== String(tot[k[1]])) { e.textContent = tot[k[1]]; e.classList.add('bump'); setTimeout(function () { e.classList.remove('bump'); }, 250); } });
 }
 document.addEventListener('input', function (e) { var t = e.target; if (t.classList && t.classList.contains('mkn')) { mrKitTotal(); var b = $('mksave'); if (b) b.disabled = false; } });
@@ -8178,7 +8344,7 @@ document.addEventListener('click', function (e) {
   }
   if ((b = t.closest('#mkxl'))) {
     var rows2 = kitXlRows(document.querySelector('#mkout .mkt'), 1);
-    xlsxDownload('Kitty_' + mrFile(MR.kd.ws === '__ALL__' ? 'All' : MR.kd.ws) + '_' + mrFile(MR.kd.d) + '.xlsx', [{ name: 'Kitty', rows: rows2, cw: [16, 14, 10, 10, 16, 16, 12] }]);
+    xlsxDownload('Kitty_' + mrFile(MR.kd.ws === '__ALL__' ? 'All' : MR.kd.ws) + '_' + mrFile(MR.kd.d) + '.xlsx', [{ name: 'Kitty', rows: rows2, cw: [16, 14, 10, 10, 12] }]);
   }
 });
 function mrKitDay(n) { var v = $('mkd').value.trim(); if (!validD(v)) return; var d = parseD(v); d.setDate(d.getDate() + n); $('mkd').value = fmt(d); mrKitLoad(); }
@@ -8906,7 +9072,7 @@ function mrScDraw() {
   });
   h += '<tr class="t" id="mstot"><td class="l">TOTAL</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>';
   if (r.nobase.length) h += '<div class="muted" style="font-size:12px;margin-top:6px">Opening scrap is not set for: ' + esc(r.nobase.join(', ')) + ' (it counts as 0; the Admin sets it once with "Opening scrap / standard").</div>';
-  h += '<div class="bar" style="margin-top:10px"><span class="muted ins" style="font-size:12px;flex:1">Receive = repaired T/F of the Repair tab (10 to 250 aluminium) &times; standard recovery. Remaining of a day becomes the opening scrap of the next day.</span>' +
+  h += '<div class="bar" style="margin-top:10px"><span class="muted ins" style="font-size:12px;flex:1">Receive of a month = scrap % (97) of the wire &amp; strip <b>consumed</b> in that month (Material Management &gt; Wire &amp; Strip Consumption), added on the last day of the month. Remaining of a day becomes the opening scrap of the next day.</span>' +
     (can ? '<button class="btn" id="mssave" type="button" disabled>Save</button>' : '') + (adm ? '<button class="btn sec" id="msbase" type="button">Opening scrap / standard (Admin)</button>' : '') + '<button class="btn sec" id="msxl" type="button">&#11015; Excel</button></div></div>';
   $('msout').innerHTML = h; $('msbw').classList.add('hide'); $('msbw').innerHTML = '';
   mrScTotal();
@@ -8931,7 +9097,7 @@ function mrScRangeLoad() {
 }
 function mrScRangeDraw() {
   var r = MR.sr, o = $('msrout'); if (!o) return;
-  var h = '<div class="rrk"><div class="rrkc rrk-REPAIR"><i>SCRAP RECEIVED</i><b>' + scF(r.receive) + '</b><small>kg, repaired T/F x standard</small></div><div class="rrkc rrk-ASSEMBLY"><i>ISSUE FOR RECONDITIONING</i><b>' + scF(r.issue) + '</b><small>kg</small></div><div class="rrkc rrk-OVEN"><i>SCRAP AUCTIONED</i><b>' + scF(r.auction) + '</b><small>kg</small></div></div>';
+  var h = '<div class="rrk"><div class="rrkc rrk-REPAIR"><i>SCRAP RECEIVED</i><b>' + scF(r.receive) + '</b><small>kg, % of wire &amp; strip consumed</small></div><div class="rrkc rrk-ASSEMBLY"><i>ISSUE FOR RECONDITIONING</i><b>' + scF(r.issue) + '</b><small>kg</small></div><div class="rrkc rrk-OVEN"><i>SCRAP AUCTIONED</i><b>' + scF(r.auction) + '</b><small>kg</small></div></div>';
   h += '<div class="muted" style="font-size:12.5px;margin:4px 0 6px">' + esc(r.f) + ' to ' + esc(r.t) + ' &middot; ' + esc(r.w || 'All workshops') + ' &middot; dates on which scrap was issued or auctioned:</div>';
   if (!r.rows.length) h += '<div class="msg info">No scrap was issued for reconditioning or auctioned in this period.</div>';
   else {
@@ -9246,7 +9412,7 @@ var SE = { list: [], byId: {}, cl: {}, map: {}, warn: {} }, SEG = null, SE_NEW =
 var SE_PERMS = [['sum', 'R&R Summary (division wise, capacity wise, age wise)'], ['rrs', 'R&R Repair / Assembly / Oven daily report'], ['mrs', 'M&R Summary and Kitty'], ['scrap', 'Scrap'],
   ['mat_ws', 'Material Management: Wire & Strip consumption'], ['mat_oil', 'Material Management: Oil Recovery Sheet'], ['test', 'Testing Register (view and download only)'], ['mat_ins', 'Material Management: Insulating Material'], ['mat_rcv', 'Material Management: Oil Receive list'], ['mat_req', 'Material Management: Material Requirement'],
   ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
-var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
+var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_oil_days mat_rep_d mat_dtc_d mat_low_adj_d mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
 var _rpcBase = rpc;
 rpc = function (fn, args) { if (ME && ME.role === 'se' && fn === 'emg_workshops') return Promise.resolve([]); return (ME && ME.role === 'se' && SE_FED[fn]) ? seFed(fn, args || {}) : _rpcBase(fn, args); };
 var _wsSelBase = wsSelect;
