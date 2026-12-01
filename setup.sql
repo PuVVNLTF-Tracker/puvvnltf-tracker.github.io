@@ -5862,3 +5862,135 @@ begin
   return 'saved';
 end $$;
 notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 131 : KITTY - "UE" (Uneconomical T/F) button beside the "1S" button
+--   The M&R user writes the uneconomical transformers: TRANSFORMER TYPE (CORE TANK / ONLY TANK / ONLY CORE), CAPACITY, QTY, SERIAL NO OF T/F, REMARK.
+--   Every entry is TAKEN OUT of the UNREPAIRED T/F of that capacity (from its date on) and the qty can never be more than the UNREPAIRED T/F of that day.
+--   The Chamber Assembly report and the Kitty "need" read the unrepaired figure through kitty_json, so they follow by themselves.
+--   (The old type "uneconomical" of the 1S panel stays only a record, as before.)  Same 7-day lock as 1S.  Run once in the default project and in EVERY division's project.  Safe to run again.
+-- ================================================================================================================
+create table if not exists public.kitty_ue (
+  id bigserial primary key, workshop text not null, day date not null,
+  ttype text not null check (ttype in ('core_tank', 'only_tank', 'only_core')),
+  cap int not null check (cap in (10, 16, 25, 63, 100, 160, 250, 400, 630)), qty int not null check (qty > 0 and qty <= 100000),
+  serial text check (length(serial) <= 500), remark text check (length(remark) <= 200), by_login text, at timestamptz not null default now());
+create index if not exists kitty_ue_ws_day on public.kitty_ue (workshop, day);
+alter table public.kitty_ue enable row level security;
+revoke all on public.kitty_ue from public, anon, authenticated;
+
+-- KITTY of one workshop and day: UNREPAIRED also loses the UNECONOMICAL T/F (UE button)
+create or replace function public.kitty_json(p_ws text, p_day date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb; base_day date;
+begin
+  if not public.mr_read_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  select max(day) into base_day from public.kitty_base where workshop = p_ws and day <= p_day;
+  if base_day is null then
+    return jsonb_build_object('base', null, 'first', (select min(day) from public.kitty_base where workshop = p_ws), 'rows', '[]'::jsonb, 'edit', public.mr_edit_ok(p_ws), 'admin', public.mr_admin_ok(p_ws));
+  end if;
+  with caps as (select unnest(array[10, 16, 25, 63, 100, 160, 250, 400, 630]) cap),
+  b as (select distinct on (k.cap) k.cap, k.day a, k.opening, k.unrep from public.kitty_base k where k.workshop = p_ws and k.day <= p_day order by k.cap, k.day desc),
+  days as (select b.cap, b.a, b.opening, b.unrep, g::date d from b, generate_series(b.a, p_day, interval '1 day') g),
+  iss as (select issue_date d, capacity cap, count(*) n from public.data where not dup and workshop = p_ws and issue_date between base_day and p_day group by 1, 2),
+  ret as (select return_date d, capacity cap, count(*) n from public.data where not dup and workshop = p_ws and return_date between base_day and p_day group by 1, 2),
+  dmg as (select day d, cap, sum(case when dir = 'receive' then qty else -qty end) n from public.kitty_xfer where workshop = p_ws and ttype = 'damage' and day between base_day and p_day group by 1, 2),
+  ue as (select day d, cap, sum(qty) n from public.kitty_ue where workshop = p_ws and day between base_day and p_day group by 1, 2),
+  x as (select days.cap, days.a, days.opening, days.unrep, days.d,
+               coalesce(i.n, 0) issue, coalesce(t.n, 0) ret, coalesce(m.n, 0) dmg, coalesce(u.n, 0) ue, coalesce(k.repair, 0) repair, coalesce(k.to_other, 0) to_other, coalesce(k.from_other, 0) from_other
+          from days left join iss i on i.d = days.d and i.cap = days.cap
+                    left join ret t on t.d = days.d and t.cap = days.cap
+                    left join dmg m on m.d = days.d and m.cap = days.cap
+                    left join ue u on u.d = days.d and u.cap = days.cap
+                    left join public.kitty_day k on k.workshop = p_ws and k.day = days.d and k.cap = days.cap),
+  y as (select x.*,
+               sum(repair + from_other - issue - to_other) over (partition by cap order by d rows between unbounded preceding and 1 preceding) prev_delta,
+               sum(repair) over (partition by cap order by d rows between unbounded preceding and 1 preceding) prev_repair,
+               sum(case when d > a then ret + dmg - ue else 0 end) over (partition by cap order by d rows between unbounded preceding and current row) cum_ret
+          from x),
+  z as (select cap, d, issue, repair, to_other, from_other,
+               opening + coalesce(prev_delta, 0) as opening_kitty,
+               unrep - coalesce(prev_repair, 0) + cum_ret as unrepaired,
+               opening + coalesce(prev_delta, 0) + repair + from_other - issue - to_other as net
+          from y where d = p_day)
+  select jsonb_build_object('base', base_day, 'first', (select min(day) from public.kitty_base where workshop = p_ws),
+    'rows', coalesce((select jsonb_agg(jsonb_build_array(cap, opening_kitty, unrepaired, issue, repair, to_other, from_other, net) order by cap) from z), '[]'),
+    'edit', public.mr_edit_ok(p_ws), 'admin', public.mr_admin_ok(p_ws))
+    into r;
+  return r;
+end $$;
+
+-- the lines of one day: [id, type, cap, qty, serial, remark, by]
+create or replace function public.kitty_ue_list(p_ws text, p_day date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_read_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  return jsonb_build_object('edit', public.mr_edit_ok(p_ws), 'base', (select max(day) from public.kitty_base where workshop = p_ws and day <= p_day),
+    'rows', coalesce((select jsonb_agg(jsonb_build_array(id, ttype, cap, qty, coalesce(serial, ''), coalesce(remark, ''), coalesce(by_login, '')) order by id)
+                        from public.kitty_ue where workshop = p_ws and day = p_day), '[]'::jsonb));
+end $$;
+
+create or replace function public.kitty_ue_save(p_ws text, p_day date, p_id bigint, p_type text, p_cap int, p_qty int, p_serial text, p_remark text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare o public.kitty_ue%rowtype; c public.profiles := public.tf_caller(); nid bigint; av int; k jsonb; sr text := nullif(btrim(coalesce(p_serial, '')), '');
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the kitty of this workshop.'; end if;
+  if p_day is null or p_day > current_date + 1 then raise exception 'Choose today or an earlier date.'; end if;
+  if not exists (select 1 from public.kitty_base where workshop = p_ws and day <= p_day) then raise exception 'The Admin must first set the opening kitty and the unrepaired T/F (start date).'; end if;
+  if p_type not in ('core_tank', 'only_tank', 'only_core') then raise exception 'Choose the transformer type.'; end if;
+  if p_cap is null or p_cap not in (10, 16, 25, 63, 100, 160, 250, 400, 630) then raise exception 'Choose the capacity.'; end if;
+  if p_qty is null or p_qty < 1 or p_qty > 100000 then raise exception 'Quantity must be 1 or more.'; end if;
+  if length(coalesce(p_serial, '')) > 500 then raise exception 'Serial numbers are too long (up to 500 letters).'; end if;
+  if length(coalesce(p_remark, '')) > 200 then raise exception 'Remark is too long (up to 200 letters).'; end if;
+  if public.entry_locked(p_ws, p_day) then raise exception 'This date is older than 7 days: only the Admin can add or change it.'; end if;
+  if p_id is not null then
+    select * into o from public.kitty_ue where id = p_id and workshop = p_ws;
+    if not found then raise exception 'This line was not found.'; end if;
+    if public.entry_locked(p_ws, o.day) then raise exception 'This entry is locked (older than 7 days): only the Admin can change it.'; end if;
+    p_day := o.day;
+  end if;
+  k := public.kitty_json(p_ws, p_day);
+  select (e->>2)::int into av from jsonb_array_elements(coalesce(k->'rows', '[]'::jsonb)) e where (e->>0)::int = p_cap;
+  av := coalesce(av, 0) + case when p_id is not null and o.cap = p_cap then o.qty else 0 end;
+  if p_qty > av then raise exception 'Qty (%) is more than the UNREPAIRED T/F of % KVA on this date (%).', p_qty, p_cap, greatest(av, 0); end if;
+  if p_id is null then
+    insert into public.kitty_ue(workshop, day, ttype, cap, qty, serial, remark, by_login) values (p_ws, p_day, p_type, p_cap, p_qty, sr, nullif(btrim(coalesce(p_remark, '')), ''), c.login_id) returning id into nid;
+  else
+    update public.kitty_ue set ttype = p_type, cap = p_cap, qty = p_qty, serial = sr, remark = nullif(btrim(coalesce(p_remark, '')), ''), by_login = c.login_id, at = now() where id = p_id;
+    nid := p_id;
+  end if;
+  return nid;
+end $$;
+
+create or replace function public.kitty_ue_del(p_ws text, p_id bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare o public.kitty_ue%rowtype;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the kitty of this workshop.'; end if;
+  select * into o from public.kitty_ue where id = p_id and workshop = p_ws;
+  if not found then return 'gone'; end if;
+  if public.entry_locked(p_ws, o.day) then raise exception 'This entry is locked (older than 7 days): only the Admin can delete it.'; end if;
+  delete from public.kitty_ue where id = p_id;
+  return 'deleted';
+end $$;
+
+-- summary From - To: capacity wise [cap, core_tank, only_tank, only_core]  and the register [id, day, type, cap, qty, serial, remark]
+create or replace function public.kitty_ue_sum(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_read_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to or p_to - p_from > 800 then raise exception 'Choose From and To dates (up to 2 years).'; end if;
+  return jsonb_build_object(
+    'caps', coalesce((select jsonb_agg(jsonb_build_array(cap, ct, ot, oc) order by cap)
+                        from (select cap, sum(qty) filter (where ttype = 'core_tank') ct, sum(qty) filter (where ttype = 'only_tank') ot, sum(qty) filter (where ttype = 'only_core') oc
+                                from public.kitty_ue where workshop = p_ws and day between p_from and p_to group by cap) q), '[]'::jsonb),
+    'rows', coalesce((select jsonb_agg(jsonb_build_array(id, day, ttype, cap, qty, coalesce(serial, ''), coalesce(remark, '')) order by day, id)
+                        from public.kitty_ue where workshop = p_ws and day between p_from and p_to), '[]'::jsonb));
+end $$;
+
+revoke all on function public.kitty_ue_list(text, date), public.kitty_ue_save(text, date, bigint, text, int, int, text, text), public.kitty_ue_del(text, bigint), public.kitty_ue_sum(text, date, date) from public, anon;
+grant execute on function public.kitty_ue_list(text, date), public.kitty_ue_save(text, date, bigint, text, int, int, text, text), public.kitty_ue_del(text, bigint), public.kitty_ue_sum(text, date, date) to authenticated;
+notify pgrst, 'reload schema';

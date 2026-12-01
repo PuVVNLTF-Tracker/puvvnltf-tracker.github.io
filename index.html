@@ -2344,6 +2344,16 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 #mkxp input.xfi[data-f=party]{min-width:190px}#mkxp input.xfi[data-f=remark]{min-width:200px}
 #mkxp input.xfi:focus,#mkxp select.xfi:focus{outline:2px solid #217346;outline-offset:-2px;background:#fff}
 #mkxp .xfdel{border:0;background:transparent;color:#c00000;cursor:pointer;font-size:15px;padding:0 6px}
+#mkuo{font-family:Calibri,"Segoe UI",Arial,sans-serif}
+#mkuo table.xgx{border-collapse:collapse;background:#fff;font-size:13.5px;width:auto;min-width:760px}
+#mkuo table.xgx th,#mkuo table.xgx td{border:1px solid #d0d0d0;padding:3px 6px;color:#000;background:#fff;text-align:center;vertical-align:middle;height:26px}
+#mkuo table.xgx thead th{background:#e7e6e6;font-weight:700;font-size:13px}#mkuo table.xgx thead th.ttl{background:#c6e0b4;font-size:15px;font-weight:800}
+#mkuo table.xgx tr.t td{background:#c6e0b4;font-weight:800}#mkuo table.xgx td.dt1{white-space:nowrap;min-width:88px}#mkuo table.xgx td.nm{text-align:left}#mkuo table.xgx td.sl{width:34px;color:#555}
+#mkuo table.xgx td.in{background:#fffde7;padding:0;position:relative}
+#mkup input.uei,#mkup select.uei{display:block;width:100%;min-width:70px;height:100%;min-height:26px;margin:0;border:0;border-radius:0;background:transparent;padding:2px 6px;font:inherit;color:#000;box-sizing:border-box;box-shadow:none;outline:none;text-align:left}
+#mkup input.uei[data-f=serial]{min-width:190px}#mkup input.uei[data-f=remark]{min-width:200px}
+#mkup input.uei:focus,#mkup select.uei:focus{outline:2px solid #217346;outline-offset:-2px;background:#fff}
+#mkup .uedel{border:0;background:transparent;color:#c00000;cursor:pointer;font-size:15px;padding:0 6px}
 #mkxt.xfico{display:inline-flex;align-items:center;justify-content:center;position:relative;width:26px;height:26px;margin-left:6px;vertical-align:middle;border:0;border-radius:7px;background:#ea6b2a;color:#fff;font-size:15px;font-weight:700;line-height:1;cursor:pointer;padding:0;box-shadow:0 1px 3px #0003}
 #mkxt.xfico::before{content:"\21C5"}#mkxt.xfico.on{background:#7c2d12}#mkxt.xfico[data-n]::after{content:attr(data-n);position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:#1c3d7a;color:#fff;font-size:10.5px;display:flex;align-items:center;justify-content:center}
 .xfpanel{margin-top:10px;padding:10px 12px;border:1px solid #f1d2b3;border-radius:10px;background:#fffdf9}.xfform{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-bottom:8px}.xfform label{display:block;font-size:11.5px;font-weight:700;color:#555;margin-bottom:3px}
@@ -2924,7 +2934,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
       <div class="card">
         <div class="bar sbar">
           <div class="ptitle"><b>Kitty</b><span>daily stock of repaired transformers</span></div>
-          <div style="flex:1 1 auto;align-self:center;display:flex;justify-content:center"><button class="btn sm hide" id="mkxt" type="button" title="Issue / Receive of damage, repaired and uneconomical T/F with other workshops">&#8645; 1S</button></div>
+          <div style="flex:1 1 auto;align-self:center;display:flex;justify-content:center"><button class="btn sm hide" id="mkxt" type="button" title="Issue / Receive of damage, repaired and uneconomical T/F with other workshops">&#8645; 1S</button><button class="btn sm hide" id="mkue" type="button" style="margin-left:8px" title="Uneconomical T/F (core tank / only tank / only core) - taken out of the UNREPAIRED T/F">&#9888; UE</button></div>
           <div><label>Workshop</label><select id="mkw"></select></div>
           <div><label>Date</label><div class="tg"><button class="ib" id="mkprev" title="Previous day">&#9664;</button><div class="dt"><input type="text" class="dtx" id="mkd" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="mkd"></span></div><button class="ib" id="mknext" title="Next day">&#9654;</button><button class="btn sec sm" id="mktoday" type="button">Today</button></div></div>
           <div class="tg" style="align-self:flex-end"><button class="btn sec sm hide" id="mklyb" type="button" title="Admin: fill last year's kitty day by day">LY Kitty</button></div>
@@ -2938,6 +2948,14 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
         <div id="mkxs" style="margin-top:14px;padding-top:10px;border-top:2px solid #c6e0b4">
           <div class="bar" style="align-items:flex-end"><h3 style="margin:0 10px 0 0;color:#1c3d7a">SUMMARY</h3><div><label>From</label><div class="dt"><input type="text" class="dtx" id="xsf" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="xsf"></span></div></div><div><label>To</label><div class="dt"><input type="text" class="dtx" id="xst" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="xst"></span></div></div><button class="btn sm" id="xsshow" type="button">Show</button><button class="btn sec sm" id="xsxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="xspdf" type="button">&#11015; PDF</button></div>
           <div id="xsmsg"></div><div id="xsout" style="margin-top:8px"></div>
+        </div>
+      </div></div>
+      <div id="mkuo" class="ov hide" style="z-index:80"><div class="md" style="max-width:1000px">
+        <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">UE - Uneconomical T/F &amp; Summary</h2><button class="btn sec" id="mkux" type="button">Close &#10005;</button></div>
+        <div id="mkup" style="margin-top:8px"></div>
+        <div style="margin-top:14px;padding-top:10px;border-top:2px solid #c6e0b4">
+          <div class="bar" style="align-items:flex-end"><h3 style="margin:0 10px 0 0;color:#1c3d7a">SUMMARY</h3><div><label>From</label><div class="dt"><input type="text" class="dtx" id="uesf" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="uesf"></span></div></div><div><label>To</label><div class="dt"><input type="text" class="dtx" id="uest2" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="uest2"></span></div></div><button class="btn sm" id="uesshow" type="button">Show</button><button class="btn sec sm" id="uesxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="uespdf" type="button">&#11015; PDF</button></div>
+          <div id="uesmsg"></div><div id="ueout" style="margin-top:8px"></div>
         </div>
       </div></div>
       <div id="mklyo" class="ov hide" style="z-index:80"><div class="md" style="max-width:460px">
@@ -8275,7 +8293,7 @@ function mrKitDraw() {
   if (isAll && r.per) h += mrKitPerHtml(r.per);
   h += mrLykHtml();
   h += (isAll ? '<div class="muted ins" style="font-size:12.5px">The first table is all workshops together; below it every workshop is shown separately (view only). Choose one workshop to type, save or check the need.</div>' : mrNeedHtml());
-  $('mkout').innerHTML = h + (adm ? '<div id="mkbw" class="hide"></div>' : ''); mrKitTotal(); if (MR.lkOn !== false) mrLykLoad(); if (!isAll) mrXferLoad();
+  $('mkout').innerHTML = h + (adm ? '<div id="mkbw" class="hide"></div>' : ''); mrKitTotal(); if (MR.lkOn !== false) mrLykLoad(); if (!isAll) { mrXferLoad(); if (MR.ueOpen) mrUeLoad(); }
 }
 /* ---- KITTY: issue / receive of damage, repaired and uneconomical T/F with other workshops (the arrow under the table) ---- */
 var XF_TYPES = [['damage', 'Damage'], ['repaired', 'Repaired'], ['uneconomical', 'Uneconomical']];
@@ -8389,7 +8407,7 @@ function mrXferDraw() {
 /* the Kitty table refreshed in place (no redraw), so the grid keeps the cursor */
 function mrKitSilent() {
   var K = MR.kd; if (!K || K.ws === '__ALL__') return;
-  mrKitFetch(K.ws, mrIso(K.d)).then(function (r) {
+  return mrKitFetch(K.ws, mrIso(K.d)).then(function (r) {
     if (MR.kd !== K || !r || !r.base) return; K.r = r; var R = {}; r.rows.forEach(function (x) { R[x[0]] = x; });
     document.querySelectorAll('#mkout tr[data-c]').forEach(function (tr) {
       var x = R[+tr.dataset.c]; if (!x) return; tr.dataset.to = x[5]; tr.dataset.fo = x[6];
@@ -8437,6 +8455,120 @@ document.addEventListener('click', function (e) {
     if (!confirm('Delete this entry?')) return;
     rpc('kitty_xfer_del', { p_ws: MR.kd.ws, p_id: +tr.dataset.id }).then(function () { tr.parentNode.removeChild(tr); mrXferNum(); mrXferSum(); mrKitSilent(); mrXferSumLoad(); }).catch(function (er) { msg('xfmsg', esc(er.message), 'err'); });
   }
+});
+/* ---- KITTY: UE button = UNECONOMICAL T/F (core tank / only tank / only core). Every entry is taken out of the UNREPAIRED T/F ---- */
+var UE_TYPES = [['core_tank', 'CORE TANK'], ['only_tank', 'ONLY TANK'], ['only_core', 'ONLY CORE']], UE = null, UES = null, UEQ = 0, UETM = 0;
+function ueFY(dmy) { var d = parseD(dmy), y = d.getFullYear(); if (d.getMonth() < 3) y--; return y + '-' + p2((y + 1) % 100); }
+function ueTL(t) { return (UE_TYPES.filter(function (x) { return x[0] === t; })[0] || [0, t])[1]; }
+function mrUeRow(x, can) {
+  var e = x || [0, 'core_tank', 10, '', '', ''], caps = KCAPS.filter(function (c) { return c !== 1000; });
+  if (!can) return '<tr class="ur" data-id="' + e[0] + '"><td class="nm">' + esc(ueTL(e[1])) + '</td><td class="c">' + e[2] + '</td><td class="c"><b>' + e[3] + '</b></td><td class="nm">' + esc(e[4]) + '</td><td class="nm">' + esc(e[5]) + '</td></tr>';
+  return '<tr class="ur' + (x ? '' : ' blank') + '" data-id="' + (x ? e[0] : '') + '">' +
+    '<td class="in"><select class="uei" data-f="type">' + UE_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (e[1] === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></td>' +
+    '<td class="in"><select class="uei" data-f="cap">' + caps.map(function (c) { return '<option value="' + c + '"' + (e[2] === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></td>' +
+    '<td class="in"><input type="text" inputmode="numeric" class="uei" data-f="qty" autocomplete="off" value="' + (x ? e[3] : '') + '" style="text-align:right"></td>' +
+    '<td class="in"><input type="text" class="uei" data-f="serial" maxlength="500" autocomplete="off" value="' + esc(e[4]) + '"></td>' +
+    '<td class="in"><input type="text" class="uei" data-f="remark" maxlength="200" autocomplete="off" value="' + esc(e[5]) + '"></td>' +
+    '<td class="c x">' + (x ? '<button type="button" class="uedel" title="Delete this entry">&#10005;</button>' : '') + '</td></tr>';
+}
+function mrUeAvail() {
+  var K = MR.kd, el = $('ueav'); if (!el || !K || !K.r || !K.r.rows) return;
+  el.innerHTML = 'UNREPAIRED T/F on <b>' + esc(K.d) + '</b> (KVA: nos) &nbsp; ' + K.r.rows.filter(function (x) { return x[0] !== 1000; }).map(function (x) { return x[0] + ': <b>' + x[2] + '</b>'; }).join(' &middot; ');
+}
+function mrUeLoad() {
+  var K = MR.kd; if (!K || K.ws === '__ALL__' || !$('mkup')) return;
+  var ws = K.ws, d = mrIso(K.d);
+  rpc('kitty_ue_list', { p_ws: ws, p_day: d }).then(function (r) {
+    if (!MR.kd || MR.kd.ws !== ws || mrIso(MR.kd.d) !== d || !$('mkup')) return; UE = r; mrUeDraw();
+  }).catch(function (e) { if ($('mkup')) $('mkup').innerHTML = '<div class="msg err">' + esc(/kitty_ue|function/i.test(e.message || '') ? 'Run the new setup.sql in Supabase once (the Uneconomical sheet is not switched on in your database yet).' : e.message) + '</div>'; });
+}
+function mrUeDraw() {
+  var r = UE || { rows: [] }, K = MR.kd, lk = !!(r.edit && K && entLocked(mrIso(K.d))), can = !!r.edit && !lk, h = '', cols = can ? 6 : 5;
+  h += (lk ? '<div class="msg info" style="margin:0 0 8px">&#128274; ' + ENT_LOCK_TXT + '</div>' : '') + '<div class="muted" style="font-size:12px;margin:0 0 6px">' + (can ? 'Type a line: <b>Transformer type, Capacity, Qty</b>, Serial No and Remark. It is saved by itself. ' : 'View only. ') + 'Every entry is <b>taken out of the UNREPAIRED T/F</b> of that capacity, so the qty can not be more than the unrepaired T/F.</div><div id="uemsg"></div>';
+  h += '<div class="muted" id="ueav" style="font-size:12.5px;margin:0 0 6px"></div><div class="bar" style="margin:0 0 6px"><span id="uest" class="muted" style="font-size:12.5px"></span></div>';
+  h += '<div class="wrap"><table class="xgx" id="ueg"><thead><tr><th colspan="' + cols + '" class="ttl">FISCAL YEAR ' + esc(ueFY(K.d)) + '</th></tr><tr><th>TRANSFORMER TYPE</th><th>CAPACITY</th><th>QTY</th><th>SERIAL NO OF T/F</th><th>REMARK</th>' + (can ? '<th></th>' : '') + '</tr></thead><tbody>';
+  (r.rows || []).forEach(function (x) { h += mrUeRow(x, can); });
+  if (can) h += mrUeRow(null, true); else if (!(r.rows || []).length) h += '<tr><td colspan="5" class="muted">No uneconomical T/F entered for this day.</td></tr>';
+  h += '</tbody></table></div><div class="muted" style="font-size:12px;margin-top:4px">' + esc(K.ws) + ' &middot; ' + esc(K.d) + '</div>';
+  $('mkup').innerHTML = h; mrUeAvail();
+}
+function mrUeSave(tr) {
+  var K = MR.kd; if (!K || !UE || !UE.edit || entLocked(mrIso(K.d))) return;
+  var g = function (f) { return tr.querySelector('[data-f="' + f + '"]').value; }, q = parseInt(g('qty'), 10) || 0, isNew = !tr.dataset.id;
+  if (isNew && q < 1) return;
+  if (q < 1) return msg('uemsg', 'Quantity must be 1 or more.', 'err');
+  var st = $('uest'); if (st) st.textContent = 'Saving...'; msg('uemsg', '');
+  rpc('kitty_ue_save', { p_ws: K.ws, p_day: mrIso(K.d), p_id: tr.dataset.id ? +tr.dataset.id : null, p_type: g('type'), p_cap: +g('cap'), p_qty: q, p_serial: g('serial').trim(), p_remark: g('remark').trim() })
+    .then(function (nid) {
+      var wasBlank = tr.classList.contains('blank'); tr.dataset.id = nid; tr.classList.remove('blank');
+      var x = tr.querySelector('td.x'); if (x && !x.firstChild) x.innerHTML = '<button type="button" class="uedel" title="Delete this entry">&#10005;</button>';
+      if (wasBlank) tr.insertAdjacentHTML('afterend', mrUeRow(null, true));
+      Promise.resolve(mrKitSilent()).then(mrUeAvail); clearTimeout(UETM); UETM = setTimeout(mrUeSumLoad, 400); var s = $('uest'); if (s) s.textContent = '✓ Saved ' + new Date().toTimeString().slice(0, 5);
+    }).catch(function (er) { var s = $('uest'); if (s) s.textContent = ''; msg('uemsg', esc(er.message), 'err'); });
+}
+/* summary From - To (capacity wise + the lines) */
+function mrUeSumInit() { var K = MR.kd; if (!K) return; var d = parseD(K.d), y = d.getFullYear() - (d.getMonth() < 3 ? 1 : 0); $('uesf').value = '01.04.' + y; $('uest2').value = K.d; UES = null; mrUeSumLoad(); }
+function mrUeSumLoad() {
+  var K = MR.kd; if (!K || K.ws === '__ALL__' || !$('ueout')) return;
+  var f = $('uesf').value.trim(), t = $('uest2').value.trim(); msg('uesmsg', '');
+  if (!validD(f) || !validD(t)) { UES = null; $('ueout').innerHTML = ''; return msg('uesmsg', 'Enter From and To dates in DD.MM.YYYY format.', 'err'); }
+  var seq = ++UEQ, ws = K.ws;
+  rpc('kitty_ue_sum', { p_ws: ws, p_from: mrIso(f), p_to: mrIso(t) }).then(function (r) { if (seq !== UEQ) return; UES = { ws: ws, f: f, t: t, caps: r.caps || [], rows: r.rows || [] }; mrUeSumDraw(); })
+    .catch(function (er) { if (seq !== UEQ) return; UES = null; $('ueout').innerHTML = ''; msg('uesmsg', esc(er.message), 'err'); });
+}
+function mrUeSumHtml(cls) {
+  var T = [0, 0, 0], h = '<table class="' + cls + '"><thead><tr><th>CAPACITY IN KVA</th><th>CORE TANK</th><th>ONLY TANK</th><th>ONLY CORE</th><th>TOTAL</th></tr></thead><tbody>';
+  UES.caps.forEach(function (c) { var a = [c[1] || 0, c[2] || 0, c[3] || 0]; a.forEach(function (v, i) { T[i] += v; }); h += '<tr><td><b>' + c[0] + '</b></td>' + a.map(function (v) { return '<td>' + (v || '') + '</td>'; }).join('') + '<td><b>' + (a[0] + a[1] + a[2]) + '</b></td></tr>'; });
+  h += '<tr class="t"><td><b>TOTAL</b></td>' + T.map(function (v) { return '<td><b>' + v + '</b></td>'; }).join('') + '<td><b>' + (T[0] + T[1] + T[2]) + '</b></td></tr></tbody></table>';
+  var r = '<table class="' + cls + '"><thead><tr><th>Sl</th><th>Date</th><th>TRANSFORMER TYPE</th><th>CAPACITY</th><th>QTY</th><th>SERIAL NO OF T/F</th><th>REMARK</th></tr></thead><tbody>';
+  UES.rows.forEach(function (x, i) { r += '<tr><td>' + (i + 1) + '</td><td>' + esc(mrDmy(x[1])) + '</td><td>' + esc(ueTL(x[2])) + '</td><td>' + x[3] + '</td><td><b>' + x[4] + '</b></td><td class="l nm">' + esc(x[5]) + '</td><td class="l nm">' + esc(x[6]) + '</td></tr>'; });
+  return { sum: h, reg: r + '</tbody></table>', T: T };
+}
+function mrUeSumTitle() { return 'UNECONOMICAL T/F - ' + UES.ws + ' - ' + UES.f + ' to ' + UES.t; }
+function mrUeSumDraw() {
+  if (!UES || !$('ueout')) return;
+  if (!UES.rows.length) { $('ueout').innerHTML = '<div class="msg info">No uneconomical T/F entered from ' + esc(UES.f) + ' to ' + esc(UES.t) + '.</div>'; return; }
+  var H = mrUeSumHtml('xgx');
+  $('ueout').innerHTML = '<div class="muted" style="font-size:12.5px;margin:2px 0 4px"><b>' + esc(UES.ws) + '</b> &middot; ' + esc(UES.f) + ' to ' + esc(UES.t) + ' &middot; ' + UES.rows.length + ' entries</div><div class="wrap">' + H.sum + '</div><div style="height:10px"></div><div class="wrap">' + H.reg + '</div>';
+}
+document.addEventListener('change', function (e) {
+  var t = e.target; if (!t || !t.classList) return;
+  if (t.classList.contains('uei')) { var tr = t.closest('tr.ur'); if (tr) mrUeSave(tr); }
+  else if (t.id === 'uesf' || t.id === 'uest2' || (t.matches && t.matches('.calw input[data-c="uesf"],.calw input[data-c="uest2"]'))) setTimeout(mrUeSumLoad, 60);
+});
+document.addEventListener('focusin', function (e) { var t = e.target; if (t && t.tagName === 'INPUT' && t.classList.contains('uei')) setTimeout(function () { try { t.select(); } catch (x) { } }, 0); });
+document.addEventListener('keydown', function (e) {
+  var t = e.target; if (!t || !t.classList || !t.classList.contains('uei') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (t.tagName === 'SELECT' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) return;
+  var k = e.key, td = t.closest('td'), tr = td.parentNode, idx = [].indexOf.call(tr.children, td), n = null;
+  var at = function (row, i) { var c = row && row.children[i]; return c ? c.querySelector('.uei') : null; };
+  if (k === 'Enter' || k === 'ArrowDown') n = at(e.shiftKey && k === 'Enter' ? tr.previousElementSibling : tr.nextElementSibling, idx);
+  else if (k === 'ArrowUp') n = at(tr.previousElementSibling, idx);
+  else if (k === 'ArrowRight' && (t.tagName === 'SELECT' || t.selectionEnd === t.value.length)) n = at(tr, idx + 1);
+  else if (k === 'ArrowLeft' && (t.tagName === 'SELECT' || t.selectionStart === 0)) n = at(tr, idx - 1);
+  else return;
+  e.preventDefault(); if (t.tagName === 'INPUT') t.dispatchEvent(new Event('change', { bubbles: true }));
+  if (n) n.focus(); else if (k === 'Enter') t.blur();
+});
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t.closest) return; var b;
+  if ((b = t.closest('#mkue'))) { MR.ueOpen = true; $('mkuo').classList.remove('hide'); mrUeLoad(); mrUeSumInit(); return; }
+  if ((b = t.closest('#mkux')) || t.id === 'mkuo') { MR.ueOpen = false; $('mkuo').classList.add('hide'); return; }
+  if ((b = t.closest('.uedel'))) {
+    var tr = b.closest('tr.ur'); if (!tr || !tr.dataset.id) return; if (!confirm('Delete this entry?')) return;
+    rpc('kitty_ue_del', { p_ws: MR.kd.ws, p_id: +tr.dataset.id }).then(function () { tr.parentNode.removeChild(tr); Promise.resolve(mrKitSilent()).then(mrUeAvail); mrUeSumLoad(); }).catch(function (er) { msg('uemsg', esc(er.message), 'err'); });
+    return;
+  }
+  if ((b = t.closest('#uesshow'))) { mrUeSumLoad(); return; }
+  if ((b = t.closest('#uesxl'))) {
+    if (!UES) return mrUeSumLoad(); var H = mrUeSumHtml('x'), ttl = mrUeSumTitle(), hd = function (a) { return a.map(function (x) { return { v: x, s: 5 }; }); };
+    var r1 = [[{ v: ttl, s: 3 }], [], hd(['CAPACITY IN KVA', 'CORE TANK', 'ONLY TANK', 'ONLY CORE', 'TOTAL'])];
+    UES.caps.forEach(function (c) { var a = [c[1] || 0, c[2] || 0, c[3] || 0]; r1.push([c[0]].concat(a, [a[0] + a[1] + a[2]])); }); r1.push([{ v: 'TOTAL', s: 5 }].concat(H.T, [H.T[0] + H.T[1] + H.T[2]]));
+    var r2 = [[{ v: ttl, s: 3 }], [], hd(['Sl', 'Date', 'TRANSFORMER TYPE', 'CAPACITY', 'QTY', 'SERIAL NO OF T/F', 'REMARK'])];
+    UES.rows.forEach(function (x, i) { r2.push([i + 1, mrDmy(x[1]), ueTL(x[2]), x[3], x[4], x[5], x[6]]); });
+    xlsxDownload('Uneconomical_' + mrFile(UES.ws) + '_' + mrFile(UES.f) + '_to_' + mrFile(UES.t) + '.xlsx', [{ name: 'Summary', rows: r1, cw: [16, 14, 14, 14, 10] }, { name: 'Register', rows: r2, cw: [6, 12, 18, 12, 8, 36, 30] }]); return;
+  }
+  if ((b = t.closest('#uespdf'))) { if (!UES) return mrUeSumLoad(); var H2 = mrUeSumHtml('rpt'); mrRepPrint(mrUeSumTitle(), '<h3>Summary - capacity wise</h3>' + H2.sum + '<h3>Register</h3>' + H2.reg); }
 });
 function mrKitTotal() {
   var tot = [0, 0, 0, 0, 0, 0];
@@ -8490,7 +8622,8 @@ function mrKitTop(K, r) {
   var d = parseD(K.d), ly = (d.getFullYear() - 1) + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   var adm = !!ME && ME.role === 'admin' && !!r.base;                    // LY Kitty: the Admin only, users do not see it
   $('mklyb').classList.toggle('hide', !adm);
-  var xb = $('mkxt'); xb.classList.toggle('hide', K.ws === '__ALL__' || !r.base); if (K.ws === '__ALL__' || !r.base) { $('mkxo').classList.add('hide'); MR.xfOpen = false; }
+  var xb = $('mkxt'); xb.classList.toggle('hide', K.ws === '__ALL__' || !r.base); if (K.ws === '__ALL__' || !r.base) { $('mkxo').classList.add('hide'); MR.xfOpen = false; $('mkuo').classList.add('hide'); MR.ueOpen = false; }
+  $('mkue').classList.toggle('hide', K.ws === '__ALL__' || !r.base);
   if (!adm) $('mklyo').classList.add('hide');
 }
 function mrNeedHtml() {
