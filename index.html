@@ -2335,10 +2335,10 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 #mmout .card.seoil.seopen .sew{display:table-row}
 #mkxt{position:relative}#mkxt.on{background:#7c2d12;color:#fff}#mkxt[data-n]::after{content:attr(data-n);position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:#1c3d7a;color:#fff;font-size:10.5px;display:flex;align-items:center;justify-content:center}
 #mkxp{font-family:Calibri,"Segoe UI",Arial,sans-serif}
-#mkxp table.xgx{border-collapse:collapse;background:#fff;font-size:13.5px;width:auto;min-width:760px}
+#mkxp table.xgx{border-collapse:collapse;background:#fff;font-size:13.5px;width:auto;min-width:760px}#mkxp #xfsmt{min-width:420px}
 #mkxp table.xgx th,#mkxp table.xgx td{border:1px solid #d0d0d0;padding:3px 6px;color:#000;background:#fff;text-align:center;vertical-align:middle;height:26px}
 #mkxp table.xgx thead th{background:#e7e6e6;font-weight:700;font-size:13px}#mkxp table.xgx thead th.ttl{background:#c6e0b4;font-size:15px;font-weight:800}
-#mkxp table.xgx td.nm{text-align:left}#mkxp table.xgx td.sl{width:34px;color:#555}
+#mkxp table.xgx tr.t td{background:#c6e0b4;font-weight:800}#mkxp table.xgx td.nm{text-align:left}#mkxp table.xgx td.sl{width:34px;color:#555}
 #mkxp table.xgx td.in{background:#fffde7;padding:0;position:relative}
 #mkxp input.xfi,#mkxp select.xfi{display:block;width:100%;min-width:70px;height:100%;min-height:26px;margin:0;border:0;border-radius:0;background:transparent;padding:2px 6px;font:inherit;color:#000;box-sizing:border-box;box-shadow:none;outline:none;text-align:left}
 #mkxp input.xfi[data-f=party]{min-width:190px}#mkxp input.xfi[data-f=remark]{min-width:200px}
@@ -2924,13 +2924,18 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
       <div class="card">
         <div class="bar sbar">
           <div class="ptitle"><b>Kitty</b><span>daily stock of repaired transformers</span></div>
+          <div style="flex:1 1 auto;align-self:center;display:flex;justify-content:center"><button class="btn sm hide" id="mkxt" type="button" title="Issue / Receive of damage, repaired and uneconomical T/F with other workshops">&#8645; 1S</button></div>
           <div><label>Workshop</label><select id="mkw"></select></div>
           <div><label>Date</label><div class="tg"><button class="ib" id="mkprev" title="Previous day">&#9664;</button><div class="dt"><input type="text" class="dtx" id="mkd" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="mkd"></span></div><button class="ib" id="mknext" title="Next day">&#9654;</button><button class="btn sec sm" id="mktoday" type="button">Today</button></div></div>
-          <div class="tg" style="align-self:flex-end"><button class="btn sm hide" id="mkxt" type="button" title="Issue / Receive of damage, repaired and uneconomical T/F with other workshops">&#8645; 1S</button> <button class="btn sec sm hide" id="mklyb" type="button" title="Admin: fill last year's kitty day by day">LY Kitty</button></div>
+          <div class="tg" style="align-self:flex-end"><button class="btn sec sm hide" id="mklyb" type="button" title="Admin: fill last year's kitty day by day">LY Kitty</button></div>
         </div>
       </div>
       <div id="mkmsg"></div>
       <div id="mkout"></div>
+      <div id="mkxo" class="ov hide" style="z-index:80"><div class="md" style="max-width:1000px">
+        <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">1S - Issue / Receive &amp; Summary</h2><button class="btn sec" id="mkxx" type="button">Close &#10005;</button></div>
+        <div id="mkxp" style="margin-top:8px"></div>
+      </div></div>
       <div id="mklyo" class="ov hide" style="z-index:80"><div class="md" style="max-width:460px">
         <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Last year kitty</h2><button class="btn sec" id="mklyx" type="button">Close &#10005;</button></div>
         <div class="muted ins" style="font-size:12.5px;margin:6px 0">Only the Admin fills this. The kitty (stock of repaired transformers) of each day of last year, capacity wise. Type or paste from Excel (saved by itself). Used in <b>Kitty compared with last year</b>. Users do not see this.</div>
@@ -8265,7 +8270,7 @@ function mrKitDraw() {
 /* ---- KITTY: issue / receive of damage, repaired and uneconomical T/F with other workshops (the arrow under the table) ---- */
 var XF_TYPES = [['damage', 'Damage'], ['repaired', 'Repaired'], ['uneconomical', 'Uneconomical']];
 function mrXferShell(r, can) {
-  return '<div id="mkxp" class="xfpanel' + (MR.xfOpen ? '' : ' hide') + '"></div>';
+  return '';
 }
 function mrXferLoad() {
   var K = MR.kd; if (!K || K.ws === '__ALL__' || !$('mkxp')) return;
@@ -8289,6 +8294,18 @@ function mrXferRow(x, can) {
     '<td class="c x">' + (x ? '<button type="button" class="xfdel" title="Delete this entry">&#10005;</button>' : '') + '</td></tr>';
 }
 function mrXferNum() { document.querySelectorAll('#mkxp tr.xr').forEach(function (tr, i) { tr.querySelector('td.sl').textContent = i + 1; }); }
+/* summary: capacity wise, Issue / Receive of each type, from the lines of the grid */
+function mrXferSumTbl() {
+  var M = {}, any = false, T = [0, 0, 0, 0, 0, 0], col = { repaired: 0, damage: 2, uneconomical: 4 };
+  document.querySelectorAll('#mkxp tr.xr').forEach(function (tr) {
+    if (!tr.dataset.id) return; var g = function (f) { var i = tr.querySelector('[data-f="' + f + '"]'); return i ? i.value : ''; }, q = parseInt(g('qty'), 10) || 0, c = +g('cap'), k = col[g('type')] + (g('dir') === 'receive' ? 1 : 0);
+    if (!M[c]) M[c] = [0, 0, 0, 0, 0, 0]; M[c][k] += q; T[k] += q; any = true;
+  });
+  if (!any) return '';
+  var h = '<div style="margin:12px 0 4px;font-weight:800;color:#1c3d7a">SUMMARY - ' + esc(MR.kd ? MR.kd.d : '') + '</div><div class="wrap"><table class="xgx" id="xfsmt"><thead><tr><th rowspan="2">CAPACITY IN KVA</th><th colspan="2">REPAIRED</th><th colspan="2">DAMAGE</th><th colspan="2">UNECONOMICAL</th></tr><tr><th>ISSUE</th><th>RECEIVE</th><th>ISSUE</th><th>RECEIVE</th><th>ISSUE</th><th>RECEIVE</th></tr></thead><tbody>';
+  Object.keys(M).map(Number).sort(function (a, b) { return a - b; }).forEach(function (c) { h += '<tr><td><b>' + c + '</b></td>' + M[c].map(function (v) { return '<td>' + (v || '') + '</td>'; }).join('') + '</tr>'; });
+  return h + '<tr class="t"><td><b>TOTAL</b></td>' + T.map(function (v) { return '<td><b>' + v + '</b></td>'; }).join('') + '</tr></tbody></table></div><div style="height:8px"></div>';
+}
 function mrXferSum() {
   var sum = { rep: 0, dmg: 0 }, n = 0;
   document.querySelectorAll('#mkxp tr.xr').forEach(function (tr) {
@@ -8296,7 +8313,7 @@ function mrXferSum() {
     var g = function (f) { var i = tr.querySelector('[data-f="' + f + '"]'); return i ? i.value : ''; }, q = parseInt(g('qty'), 10) || 0, sg = g('dir') === 'receive' ? 1 : -1, ty = g('type');
     if (ty === 'repaired') sum.rep += sg * q; if (ty === 'damage') sum.dmg += sg * q;
   });
-  var el = $('xfsum'); if (el) el.innerHTML = n ? 'Today: Kitty <b>' + (sum.rep > 0 ? '+' : '') + sum.rep + '</b> (repaired received &minus; issued) &middot; Unrepaired T/F <b>' + (sum.dmg > 0 ? '+' : '') + sum.dmg + '</b> (damage received &minus; issued).' : '';
+  var el = $('xfsum'); if (el) el.innerHTML = mrXferSumTbl() + (n ? 'Today: Kitty <b>' + (sum.rep > 0 ? '+' : '') + sum.rep + '</b> (repaired received &minus; issued) &middot; Unrepaired T/F <b>' + (sum.dmg > 0 ? '+' : '') + sum.dmg + '</b> (damage received &minus; issued).' : '');
   var ic = $('mkxt'); if (ic) { if (n) ic.setAttribute('data-n', n); else ic.removeAttribute('data-n'); }
 }
 function mrXferDraw() {
@@ -8355,7 +8372,8 @@ document.addEventListener('keydown', function (e) {
 });
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t.closest) return; var b;
-  if ((b = t.closest('#mkxt'))) { MR.xfOpen = !MR.xfOpen; $('mkxp').classList.toggle('hide', !MR.xfOpen); b.classList.toggle('on', !!MR.xfOpen); if (MR.xfOpen) { if (!MR.xf) mrXferLoad(); $('mkxp').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } return; }
+  if ((b = t.closest('#mkxt'))) { MR.xfOpen = true; $('mkxo').classList.remove('hide'); mrXferLoad(); mrKitSilent(); return; }
+  if ((b = t.closest('#mkxx')) || (t.id === 'mkxo')) { MR.xfOpen = false; $('mkxo').classList.add('hide'); return; }
   if ((b = t.closest('.xfdel'))) {
     var tr = b.closest('tr.xr'); if (!tr || !tr.dataset.id) return;
     if (!confirm('Delete this entry?')) return;
@@ -8414,7 +8432,7 @@ function mrKitTop(K, r) {
   var d = parseD(K.d), ly = (d.getFullYear() - 1) + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   var adm = !!ME && ME.role === 'admin' && !!r.base;                    // LY Kitty: the Admin only, users do not see it
   $('mklyb').classList.toggle('hide', !adm);
-  var xb = $('mkxt'); xb.classList.toggle('hide', K.ws === '__ALL__' || !r.base); xb.classList.toggle('on', !!MR.xfOpen);
+  var xb = $('mkxt'); xb.classList.toggle('hide', K.ws === '__ALL__' || !r.base); if (K.ws === '__ALL__' || !r.base) { $('mkxo').classList.add('hide'); MR.xfOpen = false; }
   if (!adm) $('mklyo').classList.add('hide');
 }
 function mrNeedHtml() {
