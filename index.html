@@ -6040,6 +6040,11 @@ var MR_WORD = ['AZAMGARH', 'MAU', 'BALLIA'];
 function mrAccess() { return !!ME && (ME.role === 'admin' || ME.role === 'se' || (ME.tabs && ME.tabs.indexOf('mr') >= 0)); }
 function mrOnly() { return !!ME && ME.role !== 'admin' && !!ME.tabs && ME.tabs.indexOf('mr') >= 0 && ME.tabs.indexOf('sum') < 0; }
 function mrIso(s) { var m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : null; }
+function entLocked(iso) {
+  if (!iso || (ME && ME.role === 'admin')) return false; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso); if (!m) return false;
+  var t = new Date(); t = new Date(t.getFullYear(), t.getMonth(), t.getDate()); return Math.round((t - new Date(+m[1], +m[2] - 1, +m[3])) / 864e5) >= 7;
+}
+var ENT_LOCK_TXT = 'Locked: entries 7 days old or more can be added, changed or deleted by the Admin only.';
 function mrDmy(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; }
 function mrWs() { return WSL.slice().sort(function (a, b) { var i = MR_WORD.indexOf(a), j = MR_WORD.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || natural(a, b); }); }
 function mrDt(id, v) { return '<div class="dt"><input type="text" class="dtx" id="' + id + '" inputmode="numeric" placeholder="DD.MM.YYYY" value="' + esc(v || '') + '"><span class="calw">&#128197;<input type="date" data-c="' + id + '"></span></div>'; }
@@ -6634,8 +6639,8 @@ function mmRcvDef(month) { if (mmDaily()) return MM.day; var cm = mmNow(); if (m
 function mmRcvMax(month) { if (mmDaily()) return MM.day; var d = new Date(+month.slice(0, 4), +month.slice(5, 7), 0), e = month + '-' + p2(d.getDate()), t = new Date(), td = t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()); return e < td ? e : td; }
 function mmRcvRow(r, ed, month) {
   var id = r ? r[0] : '', day = r ? r[1] : mmRcvDef(month), kind = r ? r[2] : 'fresh', src = r ? (r[3] || '') : '', qty = r ? r[4] : '', note = r ? (r[5] || '') : '';
-  var b = qty ? mmIss(kind, qty) : 0, KO = Object.keys(MM_RK);
-  if (!ed) return '<tr class="rv" data-kind="' + kind + '"><td class="c sl"></td><td class="c">' + esc(mrDmy(day)) + '</td><td class="l">' + esc(MM_RK[kind] || kind) + '</td><td class="nm">' + esc(src) + '</td><td class="c" data-c="4" data-v="' + qty + '">' + mmF(qty) + '</td><td class="c" data-c="5" data-v="' + b + '">' + mmF(b) + '</td><td class="nm wide">' + esc(note) + '</td></tr>';
+  var b = qty ? mmIss(kind, qty) : 0, KO = Object.keys(MM_RK), hdEd = ed, lockd = !!(ed && r && entLocked(day)); if (lockd) ed = false;
+  if (!ed) return '<tr class="rv" data-kind="' + kind + '"><td class="c sl"></td><td class="c">' + esc(mrDmy(day)) + '</td><td class="l">' + esc(MM_RK[kind] || kind) + '</td><td class="nm">' + esc(src) + '</td><td class="c" data-c="4" data-v="' + qty + '">' + mmF(qty) + '</td><td class="c" data-c="5" data-v="' + b + '">' + mmF(b) + '</td><td class="nm wide">' + esc(note) + '</td>' + (hdEd ? '<td class="c x" title="' + (lockd ? ENT_LOCK_TXT : '') + '">' + (lockd ? '&#128274;' : '') + '</td>' : '') + '</tr>';
   return '<tr class="rv' + (r ? '' : ' blank') + '" data-id="' + id + '" data-kind="' + kind + '"><td class="c sl"></td><td class="in" data-c="1"><input type="date" class="mmr" data-rf="day" value="' + day + '" min="' + mmRcvMin(month) + '" max="' + mmRcvMax(month) + '"></td>' +
     '<td class="in" data-c="2"><select class="mmr" data-rf="kind">' + KO.map(function (x) { return '<option value="' + x + '"' + (kind === x ? ' selected' : '') + '>' + esc(MM_RK[x]) + '</option>'; }).join('') + '</select></td>' +
     '<td class="in" data-c="3"><input type="text" class="mmr" data-rf="src" list="mmsrcs" maxlength="120" value="' + mmEsc(src) + '" placeholder="From where"></td>' +
@@ -6658,7 +6663,7 @@ function mmRcvEntry() {
   MM.cur = { P: P, ed: ed, month: month, kind: 'rcv' };
   h = mmNote(ed ? 'Type a line: <b>Date, Oil (Fresh / Reclaim / O&amp;U / Reclaimed (O&amp;U)), From where, Qty (litre)</b>. It is saved by itself and goes into the <b>Oil Recovery Sheet</b> (Received). A <b>Reclaim</b> entry issues B&amp;C (dirty) oil for reclaim = <b>reclaim qty \u00F7 0.95</b> (10000 L reclaim = 10526.316 L dirty). A <b>Reclaimed (O&amp;U)</b> entry is added to Reclaim oil and issues O&amp;U oil for reclaim = <b>qty \u00F7 0.97</b> (O&amp;U reclaim loses 3%; 10000 L = 10309.278 L O&amp;U).' : 'View only: only the Admin (or a user with edit right) can add entries.') + '<datalist id="mmsrcs">' + (L.srcs || []).map(function (s) { return '<option value="' + mmEsc(s) + '">'; }).join('') + '</datalist>';
   h += '<div class="bar" style="margin:0 0 8px"><span id="mmsst" class="muted" style="font-size:12.5px"></span></div><div class="wrap"><table class="mkt mmt" id="mmrg" style="width:auto;min-width:720px"><thead><tr><th colspan="' + (ed ? 8 : 7) + '" class="ttl">Oil Receive - ' + esc(mrDmy(MM.day)) + ' - ' + esc(MM.ws) + '</th></tr><tr><th>Sl</th><th>Date</th><th>Oil received</th><th>From (where)</th><th>Qty (L)</th><th>Issue for reclaim (L) (Reclaim \u00F7 0.95 from B&amp;C, Reclaimed(O&amp;U) \u00F7 0.97 from O&amp;U)</th><th>Note</th>' + (ed ? '<th></th>' : '') + '</tr></thead><tbody>';
-  L.rows.forEach(function (r) { h += mmRcvRow(r, ed, month); }); if (ed) h += mmRcvRow(null, ed, month);
+  L.rows.forEach(function (r) { h += mmRcvRow(r, ed, month); }); if (ed && !entLocked(mmRcvDef(month))) h += mmRcvRow(null, ed, month);
   h += '</tbody><tfoot><tr class="t" id="mmrt"></tr></tfoot></table></div>';
   $('mmout').innerHTML = h; mmRcvNum(); mmRcvTot(); mmAutoAll();
 }
@@ -8288,7 +8293,7 @@ function mrXferLoad() {
 function mrXferRow(x, can) {
   var e = x || [0, 'receive', '', 'damage', 10, '', ''], cap = KCAPS.filter(function (c) { return c !== 1000; });
   var dd = esc(MR.kd ? MR.kd.d : '');
-  if (!can) return '<tr class="xr" data-id="' + e[0] + '"><td class="c sl"></td><td class="c">' + dd + '</td><td class="c"><b style="color:' + (e[1] === 'receive' ? '#087f5b' : '#c2410c') + '">' + (e[1] === 'receive' ? 'Receive' : 'Issue') + '</b></td><td class="nm">' + esc(e[2]) + '</td><td class="c">' + esc((XF_TYPES.filter(function (t) { return t[0] === e[3]; })[0] || [0, e[3]])[1]) + '</td><td class="c">' + e[4] + '</td><td class="c"><b>' + e[5] + '</b></td><td class="nm">' + esc(e[6]) + '</td></tr>';
+  if (!can) return '<tr class="xr" data-id="' + e[0] + '" data-dir="' + e[1] + '" data-type="' + e[3] + '" data-qty="' + e[5] + '"><td class="c sl"></td><td class="c">' + dd + '</td><td class="c"><b style="color:' + (e[1] === 'receive' ? '#087f5b' : '#c2410c') + '">' + (e[1] === 'receive' ? 'Receive' : 'Issue') + '</b></td><td class="nm">' + esc(e[2]) + '</td><td class="c">' + esc((XF_TYPES.filter(function (t) { return t[0] === e[3]; })[0] || [0, e[3]])[1]) + '</td><td class="c">' + e[4] + '</td><td class="c"><b>' + e[5] + '</b></td><td class="nm">' + esc(e[6]) + '</td></tr>';
   return '<tr class="xr' + (x ? '' : ' blank') + '" data-id="' + (x ? e[0] : '') + '"><td class="c sl"></td><td class="c dt1">' + dd + '</td>' +
     '<td class="in"><select class="xfi" data-f="dir"><option value="issue"' + (e[1] === 'issue' ? ' selected' : '') + '>Issue</option><option value="receive"' + (e[1] === 'receive' ? ' selected' : '') + '>Receive</option></select></td>' +
     '<td class="in"><input type="text" class="xfi" data-f="party" maxlength="80" autocomplete="off" value="' + esc(e[2]) + '" placeholder="Name"></td>' +
@@ -8309,11 +8314,11 @@ function mrXferSumLoad() {
   var f = $('xsf').value.trim(), t = $('xst').value.trim(); msg('xsmsg', '');
   if (!validD(f) || !validD(t)) { XS = null; $('xsout').innerHTML = ''; return msg('xsmsg', 'Enter From and To dates in DD.MM.YYYY format.', 'err'); }
   var df = parseD(f), dt = parseD(t); if (df > dt) { XS = null; $('xsout').innerHTML = ''; return msg('xsmsg', 'From date is after the To date.', 'err'); }
-  var days = []; for (var d = new Date(df); d <= dt; d.setDate(d.getDate() + 1)) days.push(fmt(d)); if (days.length > 93) { XS = null; $('xsout').innerHTML = ''; return msg('xsmsg', 'Choose up to 93 days.', 'err'); }
+  var days = []; for (var d = new Date(df); d <= dt; d.setDate(d.getDate() + 1)) days.push(fmt(d)); if (days.length > 366) { XS = null; $('xsout').innerHTML = ''; return msg('xsmsg', 'Choose up to 1 year (366 days).', 'err'); }
   var seq = ++XSQ, ws = K.ws, out = [], i = 0; $('xsout').innerHTML = '<div class="msg info">Loading summary...</div>';
   function next() {
-    var chunk = days.slice(i, i + 8); if (!chunk.length) return Promise.resolve();
-    i += 8; return Promise.all(chunk.map(function (dy) { return rpc('kitty_xfer_list', { p_ws: ws, p_day: mrIso(dy) }).then(function (r) { (r.rows || []).forEach(function (x) { out.push({ d: dy, x: x }); }); }); })).then(next);
+    var chunk = days.slice(i, i + 15); if (!chunk.length) return Promise.resolve();
+    i += 15; return Promise.all(chunk.map(function (dy) { return rpc('kitty_xfer_list', { p_ws: ws, p_day: mrIso(dy) }).then(function (r) { (r.rows || []).forEach(function (x) { out.push({ d: dy, x: x }); }); }); })).then(next);
   }
   next().then(function () {
     if (seq !== XSQ) return; out.sort(function (a, b) { return mrIso(a.d) < mrIso(b.d) ? -1 : mrIso(a.d) > mrIso(b.d) ? 1 : a.x[0] - b.x[0]; });
@@ -8362,16 +8367,16 @@ function mrXferSum() {
   var sum = { rep: 0, dmg: 0 }, n = 0;
   document.querySelectorAll('#mkxp tr.xr').forEach(function (tr) {
     if (!tr.dataset.id) return; n++;
-    var g = function (f) { var i = tr.querySelector('[data-f="' + f + '"]'); return i ? i.value : ''; }, q = parseInt(g('qty'), 10) || 0, sg = g('dir') === 'receive' ? 1 : -1, ty = g('type');
+    var g = function (f) { var i = tr.querySelector('[data-f="' + f + '"]'); return i ? i.value : (tr.dataset[f === 'type' ? 'type' : f] || ''); }, q = parseInt(g('qty'), 10) || 0, sg = g('dir') === 'receive' ? 1 : -1, ty = g('type');
     if (ty === 'repaired') sum.rep += sg * q; if (ty === 'damage') sum.dmg += sg * q;
   });
   var el = $('xfsum'); if (el) el.innerHTML = (n ? 'Today: Kitty <b>' + (sum.rep > 0 ? '+' : '') + sum.rep + '</b> (repaired received &minus; issued) &middot; Unrepaired T/F <b>' + (sum.dmg > 0 ? '+' : '') + sum.dmg + '</b> (damage received &minus; issued).' : '');
   var ic = $('mkxt'); if (ic) { if (n) ic.setAttribute('data-n', n); else ic.removeAttribute('data-n'); }
 }
 function mrXferDraw() {
-  var r = MR.xf || { rows: [] }, can = !!r.edit, K = MR.kd, h = '';
+  var r = MR.xf || { rows: [] }, K = MR.kd, lk = !!(r.edit && K && entLocked(mrIso(K.d))), can = !!r.edit && !lk, h = '';
   var cols = can ? 9 : 8;
-  h += '<div class="muted" style="font-size:12px;margin:0 0 8px">' + (can ? 'Type a line: <b>Issue / Receive, Name, Type, Capacity, Qty</b> and Remark. It is saved by itself. ' : 'View only. ') + '<b>Repaired</b> T/F goes into / comes out of the Kitty of this day. <b>Damage</b> T/F goes into / comes out of the Unrepaired T/F. <b>Uneconomical</b> is only recorded.</div><div id="xfmsg"></div>';
+  h += (lk ? '<div class="msg info" style="margin:0 0 8px">&#128274; ' + ENT_LOCK_TXT + '</div>' : '') + '<div class="muted" style="font-size:12px;margin:0 0 8px">' + (can ? 'Type a line: <b>Issue / Receive, Name, Type, Capacity, Qty</b> and Remark. It is saved by itself. ' : 'View only. ') + '<b>Repaired</b> T/F goes into / comes out of the Kitty of this day. <b>Damage</b> T/F goes into / comes out of the Unrepaired T/F. <b>Uneconomical</b> is only recorded.</div><div id="xfmsg"></div>';
   h += '<div class="bar" style="margin:0 0 6px"><span id="xfst" class="muted" style="font-size:12.5px"></span></div>';
   h += '<div class="wrap"><table class="xgx" id="xfg"><thead><tr><th colspan="' + cols + '" class="ttl">Issue / Receive - ' + esc(K ? K.d : '') + ' - ' + esc(K ? K.ws : '') + '</th></tr><tr><th>Sl</th><th>Date</th><th>Issue / Receive</th><th>From / To (name)</th><th>Type</th><th>Capacity (KVA)</th><th>Qty</th><th>Remark</th>' + (can ? '<th></th>' : '') + '</tr></thead><tbody>';
   (r.rows || []).forEach(function (x) { h += mrXferRow(x, can); });
@@ -8393,7 +8398,7 @@ function mrKitSilent() {
   });
 }
 function mrXferSave(tr) {
-  var K = MR.kd; if (!K || !MR.xf || !MR.xf.edit) return;
+  var K = MR.kd; if (!K || !MR.xf || !MR.xf.edit || entLocked(mrIso(K.d))) return;
   var g = function (f) { return tr.querySelector('[data-f="' + f + '"]').value; }, q = parseInt(g('qty'), 10) || 0, nm = g('party').trim(), isNew = !tr.dataset.id;
   mrXferSum(); if (isNew && (!nm || q < 1)) return;
   if (!nm) return msg('xfmsg', 'Write the name (from / to which workshop / place).', 'err');
@@ -9194,9 +9199,9 @@ function mrScDraw() {
     h += '<tr data-w="' + esc(w) + '"><td class="l">' + esc(w) + '</td><td class="o">' + scF(x[1]) + '</td><td class="rc">' + scF(x[2]) + '</td><td class="ed">' + inp('issue', x[3]) + '</td><td class="ed">' + inp('auction', x[4]) + '</td><td class="n"><b>' + scF(x[5]) + '</b></td></tr>';
   });
   h += '<tr class="t" id="mstot"><td class="l">TOTAL</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>';
-  if (r.nobase.length) h += '<div class="muted" style="font-size:12px;margin-top:6px">Opening scrap is not set for: ' + esc(r.nobase.join(', ')) + ' (it counts as 0; the Admin sets it once with "Opening scrap / standard").</div>';
+  if (r.nobase.length) h += '<div class="muted" style="font-size:12px;margin-top:6px">Opening scrap is not set for: ' + esc(r.nobase.join(', ')) + ' (it counts as 0; the Admin sets it once with "Opening scrap").</div>';
   h += '<div class="bar" style="margin-top:10px"><span class="muted ins" style="font-size:12px;flex:1">Receive of a month = scrap % (97) of the wire &amp; strip <b>consumed</b> in that month (Material Management &gt; Wire &amp; Strip Consumption), added on the last day of the month. Remaining of a day becomes the opening scrap of the next day.</span>' +
-    (can ? '<button class="btn" id="mssave" type="button" disabled>Save</button>' : '') + (adm ? '<button class="btn sec" id="msbase" type="button">Opening scrap / standard (Admin)</button>' : '') + '<button class="btn sec" id="msxl" type="button">&#11015; Excel</button></div></div>';
+    (can ? '<button class="btn" id="mssave" type="button" disabled>Save</button>' : '') + (adm ? '<button class="btn sec" id="msbase" type="button">Opening scrap (Admin)</button>' : '') + '<button class="btn sec" id="msxl" type="button">&#11015; Excel</button></div></div>';
   $('msout').innerHTML = h; $('msbw').classList.add('hide'); $('msbw').innerHTML = '';
   mrScTotal();
 }
@@ -9262,13 +9267,9 @@ $('msd').addEventListener('keydown', function (e) { if (e.key === 'Enter') mrScL
 document.addEventListener('change', function (e) { var t = e.target; if (t && t.matches && t.matches('.calw input[data-c="msd"]')) setTimeout(mrScLoad, 50); });
 function mrScBaseHtml() {
   var S = MR.sd, c = S.c, w = S.w, base = c && c.base, o = mrWs().map(function (x) { return '<option' + (x === w ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
-  var h = '<div class="card"><h3>Opening scrap / standard <span class="muted" style="text-transform:none">(Admin)</span></h3>' +
-    '<div class="muted ins" style="font-size:12.5px;margin-bottom:8px">1) Type the scrap lying in the workshop in the MORNING of a start date (kg). After that the opening of every day is the remaining of the day before.</div>' +
-    '<div class="bar" style="align-items:flex-end"><div><label>Workshop</label><select id="msbws">' + o + '</select></div><div><label>Start date</label>' + mrDt('msbd', base ? mrDmy(base.day) : S.d) + '</div><div><label>Opening scrap (kg)</label><input type="text" inputmode="decimal" class="msn0" id="msbo" value="' + (base ? scF(base.opening) : '0.00') + '" style="max-width:130px"></div><button class="btn" id="msbsave" type="button">Save opening scrap</button></div><div id="msbmsg"></div>' +
-    '<div class="muted ins" style="font-size:12.5px;margin:12px 0 8px">2) Standard (from the standard sheet): kg of scrap per transformer and the recovery %. Scrap receive = repaired T/F &times; standard qty &times; recovery %. (One standard for all workshops.)</div>' +
-    '<div class="wrap"><table class="mkt"><thead><tr><th class="l">CAPACITY IN KVA</th><th class="ed">STANDARD QTY (kg)</th></tr></thead><tbody>';
-  (c ? c.rows : []).forEach(function (x) { h += '<tr><td class="l">' + esc(String(x[0]).replace('250AL', '250 AL')) + '</td><td class="ed"><input type="text" inputmode="decimal" class="msn0 mssd" data-c="' + esc(x[0]) + '" value="' + scF(x[2]).replace(/\.00$/, '') + '"></td></tr>'; });
-  return h + '</tbody></table></div><div class="bar" style="margin-top:10px;align-items:flex-end"><div><label>Recovery %</label><input type="text" inputmode="decimal" class="msn0" id="mspct" value="' + (+(c ? c.pct : 97)) + '" style="max-width:90px"></div><button class="btn" id="msssave" type="button">Save standard</button></div><div id="msbmsg2"></div></div>';
+  return '<div class="card"><h3>Opening scrap <span class="muted" style="text-transform:none">(Admin)</span></h3>' +
+    '<div class="muted ins" style="font-size:12.5px;margin-bottom:8px">Type the scrap lying in the workshop in the MORNING of a start date (kg). After that the opening of every day is the remaining of the day before. Scrap receive = 97% of the <b>Consumed</b> qty of Material Management &gt; Wire &amp; Strip Consumption.</div>' +
+    '<div class="bar" style="align-items:flex-end"><div><label>Workshop</label><select id="msbws">' + o + '</select></div><div><label>Start date</label>' + mrDt('msbd', base ? mrDmy(base.day) : S.d) + '</div><div><label>Opening scrap (kg)</label><input type="text" inputmode="decimal" class="msn0" id="msbo" value="' + (base ? scF(base.opening) : '0.00') + '" style="max-width:130px"></div><button class="btn" id="msbsave" type="button">Save opening scrap</button></div><div id="msbmsg"></div></div>';
 }
 document.addEventListener('input', function (e) { var t = e.target; if (t.classList && t.classList.contains('msn0')) { var v = scN(t.value); if (v !== t.value) t.value = v; } });
 document.addEventListener('click', function (e) {
@@ -9277,10 +9278,6 @@ document.addEventListener('click', function (e) {
   if ((b = t.closest('#msbsave'))) {
     var d = $('msbd').value.trim(); if (!validD(d)) return msg('msbmsg', 'Enter the date in DD.MM.YYYY format.', 'err');
     busy(b, true, 'Saving...'); rpc('scrap_base_set', { p_ws: $('msbws').value, p_day: mrIso(d), p_opening: parseFloat($('msbo').value) || 0 }).then(function () { busy(b, false); mrScLoad(true); setTimeout(function () { msg('msmsg', 'Opening scrap saved.', 'ok'); }, 0); }).catch(function (er) { busy(b, false); msg('msbmsg', esc(er.message), 'err'); }); return;
-  }
-  if ((b = t.closest('#msssave'))) {
-    var rows = [].map.call(document.querySelectorAll('.mssd'), function (i) { return { cap: i.dataset.c, qty: parseFloat(i.value) || 0 }; });
-    busy(b, true, 'Saving...'); rpc('scrap_std_set', { p_pct: parseFloat($('mspct').value) || 0, p_rows: rows }).then(function () { busy(b, false); mrScLoad(true); setTimeout(function () { msg('msmsg', 'Standard saved.', 'ok'); }, 0); }).catch(function (er) { busy(b, false); msg('msbmsg2', esc(er.message), 'err'); }); return;
   }
   if ((b = t.closest('#mssave'))) {
     var day = mrIso(MR.sd.d), k = Promise.resolve(), by = {};

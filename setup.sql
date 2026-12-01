@@ -5695,3 +5695,101 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.scrap_rcv(text, date, date) from public, anon, authenticated;
 notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 120 : LOCK after 7 days - Oil Receive and Issue / Receive of transformers (the "1S" button of the Kitty)
+-- A line whose DATE is 7 or more days old (Indian date) can be added, changed or deleted by the ADMIN only.  Everyone else: view only.
+-- Today and the 6 days before today stay open.  Safe to run again.
+-- ================================================================================================================
+create or replace function public.entry_locked(p_ws text, p_day date) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_day is not null and p_day <= (now() at time zone 'Asia/Kolkata')::date - 7 and not public.mr_admin_ok(p_ws)
+$$;
+revoke all on function public.entry_locked(text, date) from public, anon;
+grant execute on function public.entry_locked(text, date) to authenticated;
+
+create or replace function public.mat_recv_save(p_ws text, p_id bigint, p_day date, p_kind text, p_src text, p_qty numeric, p_note text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare me text; nid bigint; od date;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the Oil Receive of this workshop.'; end if;
+  if p_kind not in ('fresh', 'reclaim', 'ou', 'reclaim_ou') then raise exception 'Choose the oil: Fresh, Reclaim, O&U or Reclaimed (O&U).'; end if;
+  if p_day is null or p_day > (now() at time zone 'Asia/Kolkata')::date or p_day < date '2000-01-01' then raise exception 'Wrong date (a future date is not allowed).'; end if;
+  if p_qty is null or p_qty <= 0 or p_qty > 10000000 then raise exception 'Wrong quantity.'; end if;
+  if length(coalesce(p_src, '')) > 120 or length(coalesce(p_note, '')) > 300 then raise exception 'Text too long.'; end if;
+  if public.entry_locked(p_ws, p_day) then raise exception 'This date is older than 7 days: only the Admin can add or change it.'; end if;
+  if p_id is not null then select day into od from public.mat_recv where id = p_id and workshop = p_ws; if od is not null and public.entry_locked(p_ws, od) then raise exception 'This entry is locked (older than 7 days): only the Admin can change it.'; end if; end if;
+  select login_id into me from public.profiles where user_id = auth.uid();
+  if p_id is null then
+    insert into public.mat_recv(workshop, day, kind, src, qty, note, by_login) values (p_ws, p_day, p_kind, nullif(btrim(p_src), ''), p_qty, nullif(btrim(p_note), ''), me) returning id into nid;
+  else
+    update public.mat_recv set day = p_day, kind = p_kind, src = nullif(btrim(p_src), ''), qty = p_qty, note = nullif(btrim(p_note), ''), by_login = me, at = now()
+     where id = p_id and workshop = p_ws returning id into nid;
+    if nid is null then raise exception 'Entry not found.'; end if;
+  end if;
+  return nid;
+end $$;
+
+create or replace function public.mat_recv_del(p_ws text, p_id bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare od date;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the Oil Receive of this workshop.'; end if;
+  select day into od from public.mat_recv where id = p_id and workshop = p_ws;
+  if od is not null and public.entry_locked(p_ws, od) then raise exception 'This entry is locked (older than 7 days): only the Admin can delete it.'; end if;
+  delete from public.mat_recv where id = p_id and workshop = p_ws;
+  return 'deleted';
+end $$;
+
+create or replace function public.kitty_xfer_save(p_ws text, p_day date, p_id bigint, p_dir text, p_party text, p_type text, p_cap int, p_qty int, p_remark text) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare o public.kitty_xfer%rowtype; c public.profiles := public.tf_caller(); nid bigint; pt text := btrim(coalesce(p_party, ''));
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the kitty of this workshop.'; end if;
+  if p_day is null or p_day > current_date + 1 then raise exception 'Choose today or an earlier date.'; end if;
+  if not exists (select 1 from public.kitty_base where workshop = p_ws and day <= p_day) then raise exception 'The Admin must first set the opening kitty and the unrepaired T/F (start date).'; end if;
+  if p_dir not in ('issue', 'receive') then raise exception 'Choose issue or receive.'; end if;
+  if p_type not in ('damage', 'repaired', 'uneconomical') then raise exception 'Choose the type of transformer.'; end if;
+  if p_cap is null or p_cap not in (10, 16, 25, 63, 100, 160, 250, 400, 630) then raise exception 'Choose the capacity.'; end if;
+  if p_qty is null or p_qty < 1 or p_qty > 100000 then raise exception 'Quantity must be 1 or more.'; end if;
+  if pt = '' or length(pt) > 80 then raise exception 'Write the name (from / to) - up to 80 letters.'; end if;
+  if length(coalesce(p_remark, '')) > 200 then raise exception 'Remark is too long (up to 200 letters).'; end if;
+  if public.entry_locked(p_ws, p_day) then raise exception 'This date is older than 7 days: only the Admin can add or change it.'; end if;
+  if p_id is not null then
+    select * into o from public.kitty_xfer where id = p_id and workshop = p_ws;
+    if not found then raise exception 'This line was not found.'; end if;
+    if public.entry_locked(p_ws, o.day) then raise exception 'This entry is locked (older than 7 days): only the Admin can change it.'; end if;
+    if o.ttype = 'repaired' then perform public.kitty_xfer_apply(p_ws, o.day, o.cap, o.dir, o.qty, -1); end if;
+    update public.kitty_xfer set dir = p_dir, party = pt, ttype = p_type, cap = p_cap, qty = p_qty, remark = nullif(btrim(coalesce(p_remark, '')), ''), by_login = c.login_id, at = now() where id = p_id;
+    nid := p_id; p_day := o.day;
+  else
+    insert into public.kitty_xfer(workshop, day, dir, party, ttype, cap, qty, remark, by_login) values (p_ws, p_day, p_dir, pt, p_type, p_cap, p_qty, nullif(btrim(coalesce(p_remark, '')), ''), c.login_id) returning id into nid;
+  end if;
+  if p_type = 'repaired' then perform public.kitty_xfer_apply(p_ws, p_day, p_cap, p_dir, p_qty, 1); end if;
+  return nid;
+end $$;
+
+create or replace function public.kitty_xfer_del(p_ws text, p_id bigint) returns text
+language plpgsql security definer set search_path = public as $$
+declare o public.kitty_xfer%rowtype;
+begin
+  if not public.mr_edit_ok(p_ws) then raise exception 'You cannot change the kitty of this workshop.'; end if;
+  select * into o from public.kitty_xfer where id = p_id and workshop = p_ws;
+  if not found then return 'gone'; end if;
+  if public.entry_locked(p_ws, o.day) then raise exception 'This entry is locked (older than 7 days): only the Admin can delete it.'; end if;
+  if o.ttype = 'repaired' then perform public.kitty_xfer_apply(p_ws, o.day, o.cap, o.dir, o.qty, -1); end if;
+  delete from public.kitty_xfer where id = p_id;
+  return 'deleted';
+end $$;
+notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 121 : SCRAP - the "standard qty" sheet is not used any more.
+-- Scrap receive = 97% of the CONSUMED qty of Wire & Strip Consumption (scrap_rcv, STEP above).  The Admin only types the OPENING scrap.
+-- ================================================================================================================
+create or replace function public.scrap_std_set(p_pct numeric, p_rows jsonb) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  raise exception 'The scrap standard is not used any more: scrap receive is 97%% of the Wire & Strip consumed qty. Only the opening scrap is typed (Admin).';
+end $$;
+notify pgrst, 'reload schema';
