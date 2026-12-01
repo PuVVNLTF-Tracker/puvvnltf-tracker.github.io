@@ -3375,6 +3375,36 @@ var DIVORD = {
 };
 function sp(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }      // one space between words, none at the ends (a division written with 2 spaces is the same division)
 function nk(t) { return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+/* LAST MONTH PENDENCY goes down when an old PR (raised before the From date) is issued up to the To date.
+   The server counts it as pending till the From date only, so the PRs issued inside the period are taken out here (the numbers and the lists use the same rule). */
+function lmpIssuedOk(r, p) {      // an old PR of the list (metric 0) that is still pending at the To date
+  var iss = r[13];
+  return !iss || parseD(iss) > parseD(p.to);
+}
+function lmpFetch(spec, extra) {      // all rows of a list_json call (pages of 2000)
+  var all = [], off = 0;
+  function pg() {
+    var a = { p_metric: spec.metric, p_date: d2i(spec.date), p_from: d2i(spec.from), p_to: d2i(spec.to), p_ws: spec.ws || null, p_divs: spec.divs || null, p_subs: spec.subs || null, p_caps: spec.caps || null, p_prd: d2i(spec.prd), p_limit: 2000, p_offset: off, p_prd_from: d2i(spec.prdFrom), p_prd_to: d2i(spec.prdTo) };
+    for (var k in (extra || {})) a[k] = extra[k];
+    return rpc('list_json', a).then(function (r) { all = all.concat(r.rows || []); off += 2000; return (all.length < r.total && off < 20000) ? pg() : all; });
+  }
+  return pg();
+}
+function lmpAdjust(raw, p) {
+  var f = parseD(p.from), prev = new Date(f); prev.setDate(prev.getDate() - 1);
+  return lmpFetch({ metric: 7, date: p.date, from: p.from, to: p.to }, { p_prd_to: d2i(fmt(prev)) }).then(function (rows) {      // issued from - to, PR date before the From date
+    var sub = {}, any = false;
+    rows.forEach(function (r) {
+      if (r[16]) return;                                                   // already replaced: it is not in the last month pendency
+      if (r[18] && parseD(r[18]) < f) return;                              // returned before the From date
+      var k = r[0] + '\u0001' + sp(r[1]).toUpperCase() + '\u0001' + (parseInt(r[5], 10) || 0); sub[k] = (sub[k] || 0) + 1; any = true;
+    });
+    if (!any) return raw;
+    var agg = (raw.agg || []).map(function (a) { var k = a[0] + '\u0001' + a[1] + '\u0001' + a[2], n = sub[k]; if (!n) return a; var b = a.slice(); b[3] = Math.max(0, b[3] - n); return b; });
+    var o = {}; for (var q in raw) o[q] = raw[q]; o.agg = agg; return o;
+  }).catch(function () { return raw; });
+}
 function buildSummary(raw, p) {
   var WS = WSL, nW = WS.length, agg = raw.agg || [], pend = raw.pending || [];
   var capSet = {}; STD_CAPS.forEach(function (k) { capSet[k] = 1; }); agg.forEach(function (r) { capSet[r[2]] = 1; });
@@ -3462,12 +3492,12 @@ function loadSummary(force) {
   var p = { date: $('sd').value.trim(), from: $('sf').value.trim(), to: $('st').value.trim() };
   if (!validD(p.date) || !validD(p.from) || !validD(p.to)) { msg('smsg', 'Enter all three dates in DD.MM.YYYY format.', 'err'); return Promise.resolve(); }
   if (parseD(p.from) > parseD(p.to)) { msg('smsg', 'The "From" date cannot be later than the "To" date.', 'err'); return Promise.resolve(); }
-  var key = 'sum|' + p.date + '|' + p.from + '|' + p.to, c = cget(key), seq = ++SSEQ, b = $('sbtn'); msg('smsg', '');
+  var key = 'sum2|' + p.date + '|' + p.from + '|' + p.to, c = cget(key), seq = ++SSEQ, b = $('sbtn'); msg('smsg', '');
   var fresh = c && (Date.now() - c.t < TTL);
   if (fresh && !force && SKEY === key && SUM) return Promise.resolve();     // the same figures are already on the screen
   if (c) { SUM = buildSummary(c.v, p); renderSummary(SUM, true); SKEY = key; if (fresh && !force) { $('sout').classList.remove('stale'); return Promise.resolve(); } $('sout').classList.add('stale'); if (!b.disabled) busy(b, true, 'Updating...'); }
   else { busy(b, true, 'Loading...'); $('sout').classList.remove('stale'); $('sout').innerHTML = SKH; }
-  return rpc('summary_json', { p_date: d2i(p.date), p_from: d2i(p.from), p_to: d2i(p.to) }).then(function (raw) {
+  return rpc('summary_json', { p_date: d2i(p.date), p_from: d2i(p.from), p_to: d2i(p.to) }).then(function (raw) { return lmpAdjust(raw, p); }).then(function (raw) {
     if (seq !== SSEQ) return; cset(key, raw); busy(b, false); SUM = buildSummary(raw, p); SKEY = key; renderSummary(SUM, !!c); $('sout').classList.remove('stale');
   }).catch(function (e) { if (seq !== SSEQ) return; busy(b, false); $('sout').classList.remove('stale'); msg('smsg', esc(e.message) + (c ? ' (showing the last saved view)' : ''), 'err'); });
 }
@@ -3647,6 +3677,15 @@ function openList(spec) {
 }
 function fetchList(more) {
   var spec = LSPEC, sq = ++LSEQ, b = $('lmore');
+  if (spec.metric === 0 && !spec.sirk) {      // last month pendency: the PRs issued up to the To date are not in it
+    msg('lmsg2', '<span class="sp" style="border-color:#3b5bdb55;border-top-color:#3b5bdb"></span>Loading...', 'info');
+    lmpFetch(spec).then(function (all) {
+      if (sq !== LSEQ) return;
+      var rows = all.filter(function (r) { return lmpIssuedOk(r, spec); });
+      LROWS = rows; LIST = { rows: rows, total: rows.length }; msg('lmsg2', ''); b.classList.add('hide'); drawList();
+    }).catch(function (e) { if (sq === LSEQ) msg('lmsg2', esc(e.message), 'err'); });
+    return;
+  }
   msg('lmsg2', '<span class="sp" style="border-color:#3b5bdb55;border-top-color:#3b5bdb"></span>Loading...', 'info');
   (spec.sirk ? rpc('sir_rows_json', { p_ws: spec.ws || null, p_caps: spec.caps || null, p_prs: (SIRPEND[spec.sirk] || []).slice(), p_limit: 300, p_offset: more ? LROWS.length : 0 }) : rpc('list_json', {
     p_metric: spec.metric, p_date: d2i(spec.date), p_from: d2i(spec.from), p_to: d2i(spec.to), p_ws: spec.ws || null, p_divs: spec.divs || null, p_subs: spec.subs || null,
