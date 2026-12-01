@@ -2334,12 +2334,12 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 #mmout .card.seoil{padding:0;box-shadow:none;background:transparent;margin:0}
 #mmout .card.seoil.seopen .sew{display:table-row}
 #mkxt{position:relative}#mkxt.on{background:#7c2d12;color:#fff}#mkxt[data-n]::after{content:attr(data-n);position:absolute;top:-7px;right:-7px;min-width:16px;height:16px;padding:0 3px;border-radius:9px;background:#1c3d7a;color:#fff;font-size:10.5px;display:flex;align-items:center;justify-content:center}
-#mkxp{font-family:Calibri,"Segoe UI",Arial,sans-serif}
-#mkxp table.xgx{border-collapse:collapse;background:#fff;font-size:13.5px;width:auto;min-width:760px}#mkxp #xfsmt{min-width:420px}
-#mkxp table.xgx th,#mkxp table.xgx td{border:1px solid #d0d0d0;padding:3px 6px;color:#000;background:#fff;text-align:center;vertical-align:middle;height:26px}
-#mkxp table.xgx thead th{background:#e7e6e6;font-weight:700;font-size:13px}#mkxp table.xgx thead th.ttl{background:#c6e0b4;font-size:15px;font-weight:800}
-#mkxp table.xgx tr.t td{background:#c6e0b4;font-weight:800}#mkxp table.xgx td.nm{text-align:left}#mkxp table.xgx td.sl{width:34px;color:#555}
-#mkxp table.xgx td.in{background:#fffde7;padding:0;position:relative}
+#mkxo{font-family:Calibri,"Segoe UI",Arial,sans-serif}
+#mkxo table.xgx{border-collapse:collapse;background:#fff;font-size:13.5px;width:auto;min-width:760px}#mkxp #xfsmt{min-width:420px}
+#mkxo table.xgx th,#mkxo table.xgx td{border:1px solid #d0d0d0;padding:3px 6px;color:#000;background:#fff;text-align:center;vertical-align:middle;height:26px}
+#mkxo table.xgx thead th{background:#e7e6e6;font-weight:700;font-size:13px}#mkxo table.xgx thead th.ttl{background:#c6e0b4;font-size:15px;font-weight:800}
+#mkxo table.xgx tr.t td{background:#c6e0b4;font-weight:800}#mkxo table.xgx td.dt1{white-space:nowrap;min-width:88px}#mkxo table.xgx td.nm{text-align:left}#mkxo table.xgx td.sl{width:34px;color:#555}
+#mkxo table.xgx td.in{background:#fffde7;padding:0;position:relative}
 #mkxp input.xfi,#mkxp select.xfi{display:block;width:100%;min-width:70px;height:100%;min-height:26px;margin:0;border:0;border-radius:0;background:transparent;padding:2px 6px;font:inherit;color:#000;box-sizing:border-box;box-shadow:none;outline:none;text-align:left}
 #mkxp input.xfi[data-f=party]{min-width:190px}#mkxp input.xfi[data-f=remark]{min-width:200px}
 #mkxp input.xfi:focus,#mkxp select.xfi:focus{outline:2px solid #217346;outline-offset:-2px;background:#fff}
@@ -2935,6 +2935,10 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
       <div id="mkxo" class="ov hide" style="z-index:80"><div class="md" style="max-width:1000px">
         <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">1S - Issue / Receive &amp; Summary</h2><button class="btn sec" id="mkxx" type="button">Close &#10005;</button></div>
         <div id="mkxp" style="margin-top:8px"></div>
+        <div id="mkxs" style="margin-top:14px;padding-top:10px;border-top:2px solid #c6e0b4">
+          <div class="bar" style="align-items:flex-end"><h3 style="margin:0 10px 0 0;color:#1c3d7a">SUMMARY</h3><div><label>From</label><div class="dt"><input type="text" class="dtx" id="xsf" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="xsf"></span></div></div><div><label>To</label><div class="dt"><input type="text" class="dtx" id="xst" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="xst"></span></div></div><button class="btn sm" id="xsshow" type="button">Show</button><button class="btn sec sm" id="xsxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="xspdf" type="button">&#11015; PDF</button></div>
+          <div id="xsmsg"></div><div id="xsout" style="margin-top:8px"></div>
+        </div>
       </div></div>
       <div id="mklyo" class="ov hide" style="z-index:80"><div class="md" style="max-width:460px">
         <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Last year kitty</h2><button class="btn sec" id="mklyx" type="button">Close &#10005;</button></div>
@@ -8283,8 +8287,9 @@ function mrXferLoad() {
 }
 function mrXferRow(x, can) {
   var e = x || [0, 'receive', '', 'damage', 10, '', ''], cap = KCAPS.filter(function (c) { return c !== 1000; });
-  if (!can) return '<tr class="xr" data-id="' + e[0] + '"><td class="c sl"></td><td class="c"><b style="color:' + (e[1] === 'receive' ? '#087f5b' : '#c2410c') + '">' + (e[1] === 'receive' ? 'Receive' : 'Issue') + '</b></td><td class="nm">' + esc(e[2]) + '</td><td class="c">' + esc((XF_TYPES.filter(function (t) { return t[0] === e[3]; })[0] || [0, e[3]])[1]) + '</td><td class="c">' + e[4] + '</td><td class="c"><b>' + e[5] + '</b></td><td class="nm">' + esc(e[6]) + '</td></tr>';
-  return '<tr class="xr' + (x ? '' : ' blank') + '" data-id="' + (x ? e[0] : '') + '"><td class="c sl"></td>' +
+  var dd = esc(MR.kd ? MR.kd.d : '');
+  if (!can) return '<tr class="xr" data-id="' + e[0] + '"><td class="c sl"></td><td class="c">' + dd + '</td><td class="c"><b style="color:' + (e[1] === 'receive' ? '#087f5b' : '#c2410c') + '">' + (e[1] === 'receive' ? 'Receive' : 'Issue') + '</b></td><td class="nm">' + esc(e[2]) + '</td><td class="c">' + esc((XF_TYPES.filter(function (t) { return t[0] === e[3]; })[0] || [0, e[3]])[1]) + '</td><td class="c">' + e[4] + '</td><td class="c"><b>' + e[5] + '</b></td><td class="nm">' + esc(e[6]) + '</td></tr>';
+  return '<tr class="xr' + (x ? '' : ' blank') + '" data-id="' + (x ? e[0] : '') + '"><td class="c sl"></td><td class="c dt1">' + dd + '</td>' +
     '<td class="in"><select class="xfi" data-f="dir"><option value="issue"' + (e[1] === 'issue' ? ' selected' : '') + '>Issue</option><option value="receive"' + (e[1] === 'receive' ? ' selected' : '') + '>Receive</option></select></td>' +
     '<td class="in"><input type="text" class="xfi" data-f="party" maxlength="80" autocomplete="off" value="' + esc(e[2]) + '" placeholder="Name"></td>' +
     '<td class="in"><select class="xfi" data-f="type">' + XF_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (e[3] === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></td>' +
@@ -8294,18 +8299,65 @@ function mrXferRow(x, can) {
     '<td class="c x">' + (x ? '<button type="button" class="xfdel" title="Delete this entry">&#10005;</button>' : '') + '</td></tr>';
 }
 function mrXferNum() { document.querySelectorAll('#mkxp tr.xr').forEach(function (tr, i) { tr.querySelector('td.sl').textContent = i + 1; }); }
-/* summary: capacity wise, Issue / Receive of each type, from the lines of the grid */
-function mrXferSumTbl() {
-  var M = {}, any = false, T = [0, 0, 0, 0, 0, 0], col = { repaired: 0, damage: 2, uneconomical: 4 };
-  document.querySelectorAll('#mkxp tr.xr').forEach(function (tr) {
-    if (!tr.dataset.id) return; var g = function (f) { var i = tr.querySelector('[data-f="' + f + '"]'); return i ? i.value : ''; }, q = parseInt(g('qty'), 10) || 0, c = +g('cap'), k = col[g('type')] + (g('dir') === 'receive' ? 1 : 0);
-    if (!M[c]) M[c] = [0, 0, 0, 0, 0, 0]; M[c][k] += q; T[k] += q; any = true;
-  });
-  if (!any) return '';
-  var h = '<div style="margin:12px 0 4px;font-weight:800;color:#1c3d7a">SUMMARY - ' + esc(MR.kd ? MR.kd.d : '') + '</div><div class="wrap"><table class="xgx" id="xfsmt"><thead><tr><th rowspan="2">CAPACITY IN KVA</th><th colspan="2">REPAIRED</th><th colspan="2">DAMAGE</th><th colspan="2">UNECONOMICAL</th></tr><tr><th>ISSUE</th><th>RECEIVE</th><th>ISSUE</th><th>RECEIVE</th><th>ISSUE</th><th>RECEIVE</th></tr></thead><tbody>';
-  Object.keys(M).map(Number).sort(function (a, b) { return a - b; }).forEach(function (c) { h += '<tr><td><b>' + c + '</b></td>' + M[c].map(function (v) { return '<td>' + (v || '') + '</td>'; }).join('') + '</tr>'; });
-  return h + '<tr class="t"><td><b>TOTAL</b></td>' + T.map(function (v) { return '<td><b>' + v + '</b></td>'; }).join('') + '</tr></tbody></table></div><div style="height:8px"></div>';
+/* ---- 1S SUMMARY: From date - To date, capacity wise (Issue / Receive of Repaired, Damage, Uneconomical) and the register of the lines; Excel and PDF ---- */
+var XS = null, XSQ = 0, XSTM = 0;
+function mrXferSumInit() {
+  var K = MR.kd; if (!K) return; $('xsf').value = K.d; $('xst').value = K.d; XS = null; mrXferSumLoad();
 }
+function mrXferSumLoad() {
+  var K = MR.kd; if (!K || K.ws === '__ALL__' || !$('xsout')) return;
+  var f = $('xsf').value.trim(), t = $('xst').value.trim(); msg('xsmsg', '');
+  if (!validD(f) || !validD(t)) { XS = null; $('xsout').innerHTML = ''; return msg('xsmsg', 'Enter From and To dates in DD.MM.YYYY format.', 'err'); }
+  var df = parseD(f), dt = parseD(t); if (df > dt) { XS = null; $('xsout').innerHTML = ''; return msg('xsmsg', 'From date is after the To date.', 'err'); }
+  var days = []; for (var d = new Date(df); d <= dt; d.setDate(d.getDate() + 1)) days.push(fmt(d)); if (days.length > 93) { XS = null; $('xsout').innerHTML = ''; return msg('xsmsg', 'Choose up to 93 days.', 'err'); }
+  var seq = ++XSQ, ws = K.ws, out = [], i = 0; $('xsout').innerHTML = '<div class="msg info">Loading summary...</div>';
+  function next() {
+    var chunk = days.slice(i, i + 8); if (!chunk.length) return Promise.resolve();
+    i += 8; return Promise.all(chunk.map(function (dy) { return rpc('kitty_xfer_list', { p_ws: ws, p_day: mrIso(dy) }).then(function (r) { (r.rows || []).forEach(function (x) { out.push({ d: dy, x: x }); }); }); })).then(next);
+  }
+  next().then(function () {
+    if (seq !== XSQ) return; out.sort(function (a, b) { return mrIso(a.d) < mrIso(b.d) ? -1 : mrIso(a.d) > mrIso(b.d) ? 1 : a.x[0] - b.x[0]; });
+    XS = { ws: ws, f: f, t: t, rows: out }; mrXferSumDraw();
+  }).catch(function (er) { if (seq !== XSQ) return; XS = null; $('xsout').innerHTML = ''; msg('xsmsg', esc(er.message), 'err'); });
+}
+function mrXferSumData() {
+  var M = {}, T = [0, 0, 0, 0, 0, 0], col = { repaired: 0, damage: 2, uneconomical: 4 };
+  XS.rows.forEach(function (o) { var x = o.x, k = (col[x[3]] || 0) + (x[1] === 'receive' ? 1 : 0); if (!M[x[4]]) M[x[4]] = [0, 0, 0, 0, 0, 0]; M[x[4]][k] += x[5]; T[k] += x[5]; });
+  return { caps: Object.keys(M).map(Number).sort(function (a, b) { return a - b; }), M: M, T: T };
+}
+var XS_TL = { repaired: 'Repaired', damage: 'Damage', uneconomical: 'Uneconomical' };
+function mrXferSumHtml(cls) {
+  var D = mrXferSumData(), h = '<table class="' + cls + '"><thead><tr><th rowspan="2">CAPACITY IN KVA</th><th colspan="2">REPAIRED</th><th colspan="2">DAMAGE</th><th colspan="2">UNECONOMICAL</th></tr><tr><th>ISSUE</th><th>RECEIVE</th><th>ISSUE</th><th>RECEIVE</th><th>ISSUE</th><th>RECEIVE</th></tr></thead><tbody>';
+  D.caps.forEach(function (c) { h += '<tr><td><b>' + c + '</b></td>' + D.M[c].map(function (v) { return '<td>' + (v || '') + '</td>'; }).join('') + '</tr>'; });
+  h += '<tr class="t"><td><b>TOTAL</b></td>' + D.T.map(function (v) { return '<td><b>' + v + '</b></td>'; }).join('') + '</tr></tbody></table>';
+  var r = '<table class="' + cls + '"><thead><tr><th>Sl</th><th>Date</th><th>Issue / Receive</th><th>From / To (name)</th><th>Type</th><th>Capacity (KVA)</th><th>Qty</th><th>Remark</th></tr></thead><tbody>';
+  XS.rows.forEach(function (o, i) { var x = o.x; r += '<tr><td>' + (i + 1) + '</td><td>' + esc(o.d) + '</td><td><b style="color:' + (x[1] === 'receive' ? '#087f5b' : '#c2410c') + '">' + (x[1] === 'receive' ? 'Receive' : 'Issue') + '</b></td><td class="l nm">' + esc(x[2]) + '</td><td>' + esc(XS_TL[x[3]] || x[3]) + '</td><td>' + x[4] + '</td><td><b>' + x[5] + '</b></td><td class="l nm">' + esc(x[6]) + '</td></tr>'; });
+  return { sum: h, reg: r + '</tbody></table>', n: XS.rows.length };
+}
+function mrXferSumDraw() {
+  if (!XS || !$('xsout')) return;
+  if (!XS.rows.length) { $('xsout').innerHTML = '<div class="msg info">No Issue / Receive entered from ' + esc(XS.f) + ' to ' + esc(XS.t) + '.</div>'; return; }
+  var H = mrXferSumHtml('xgx');
+  $('xsout').innerHTML = '<div class="muted" style="font-size:12.5px;margin:2px 0 4px"><b>' + esc(XS.ws) + '</b> &middot; ' + esc(XS.f) + (XS.f === XS.t ? '' : ' to ' + esc(XS.t)) + ' &middot; ' + H.n + ' entries</div><div class="wrap">' + H.sum + '</div><div style="height:10px"></div><div class="wrap">' + H.reg + '</div>';
+}
+function mrXferSumTitle() { return 'ISSUE / RECEIVE SUMMARY - ' + XS.ws + ' - ' + (XS.f === XS.t ? XS.f : XS.f + ' to ' + XS.t); }
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t.closest) return; var b;
+  if ((b = t.closest('#xsshow'))) { mrXferSumLoad(); return; }
+  if ((b = t.closest('#xsxl'))) {
+    if (!XS) return mrXferSumLoad(); var D = mrXferSumData(), ttl = mrXferSumTitle(), hd = function (a) { return a.map(function (x) { return { v: x, s: 5 }; }); };
+    var r1 = [[{ v: ttl, s: 3 }], [], hd(['CAPACITY IN KVA', 'REPAIRED ISSUE', 'REPAIRED RECEIVE', 'DAMAGE ISSUE', 'DAMAGE RECEIVE', 'UNECONOMICAL ISSUE', 'UNECONOMICAL RECEIVE'])];
+    D.caps.forEach(function (c) { r1.push([c].concat(D.M[c])); }); r1.push([{ v: 'TOTAL', s: 5 }].concat(D.T));
+    var r2 = [[{ v: ttl, s: 3 }], [], hd(['Sl', 'Date', 'Issue / Receive', 'From / To (name)', 'Type', 'Capacity (KVA)', 'Qty', 'Remark'])];
+    XS.rows.forEach(function (o, i) { var x = o.x; r2.push([i + 1, o.d, x[1] === 'receive' ? 'Receive' : 'Issue', x[2], XS_TL[x[3]] || x[3], x[4], x[5], x[6]]); });
+    xlsxDownload('Issue_Receive_' + mrFile(XS.ws) + '_' + mrFile(XS.f) + (XS.f === XS.t ? '' : '_to_' + mrFile(XS.t)) + '.xlsx', [{ name: 'Summary', rows: r1, cw: [16, 14, 16, 12, 14, 18, 20] }, { name: 'Register', rows: r2, cw: [6, 12, 15, 26, 14, 14, 8, 30] }]); return;
+  }
+  if ((b = t.closest('#xspdf'))) {
+    if (!XS) return mrXferSumLoad(); var H = mrXferSumHtml('rpt');
+    mrRepPrint(mrXferSumTitle(), '<h3>Summary - capacity wise</h3>' + H.sum + '<h3>Register</h3>' + H.reg);
+  }
+});
+document.addEventListener('change', function (e) { var t = e.target; if (t && ((t.id === 'xsf' || t.id === 'xst') || (t.matches && t.matches('.calw input[data-c="xsf"],.calw input[data-c="xst"]')))) setTimeout(mrXferSumLoad, 60); });
 function mrXferSum() {
   var sum = { rep: 0, dmg: 0 }, n = 0;
   document.querySelectorAll('#mkxp tr.xr').forEach(function (tr) {
@@ -8313,17 +8365,17 @@ function mrXferSum() {
     var g = function (f) { var i = tr.querySelector('[data-f="' + f + '"]'); return i ? i.value : ''; }, q = parseInt(g('qty'), 10) || 0, sg = g('dir') === 'receive' ? 1 : -1, ty = g('type');
     if (ty === 'repaired') sum.rep += sg * q; if (ty === 'damage') sum.dmg += sg * q;
   });
-  var el = $('xfsum'); if (el) el.innerHTML = mrXferSumTbl() + (n ? 'Today: Kitty <b>' + (sum.rep > 0 ? '+' : '') + sum.rep + '</b> (repaired received &minus; issued) &middot; Unrepaired T/F <b>' + (sum.dmg > 0 ? '+' : '') + sum.dmg + '</b> (damage received &minus; issued).' : '');
+  var el = $('xfsum'); if (el) el.innerHTML = (n ? 'Today: Kitty <b>' + (sum.rep > 0 ? '+' : '') + sum.rep + '</b> (repaired received &minus; issued) &middot; Unrepaired T/F <b>' + (sum.dmg > 0 ? '+' : '') + sum.dmg + '</b> (damage received &minus; issued).' : '');
   var ic = $('mkxt'); if (ic) { if (n) ic.setAttribute('data-n', n); else ic.removeAttribute('data-n'); }
 }
 function mrXferDraw() {
   var r = MR.xf || { rows: [] }, can = !!r.edit, K = MR.kd, h = '';
-  var cols = can ? 8 : 7;
+  var cols = can ? 9 : 8;
   h += '<div class="muted" style="font-size:12px;margin:0 0 8px">' + (can ? 'Type a line: <b>Issue / Receive, Name, Type, Capacity, Qty</b> and Remark. It is saved by itself. ' : 'View only. ') + '<b>Repaired</b> T/F goes into / comes out of the Kitty of this day. <b>Damage</b> T/F goes into / comes out of the Unrepaired T/F. <b>Uneconomical</b> is only recorded.</div><div id="xfmsg"></div>';
   h += '<div class="bar" style="margin:0 0 6px"><span id="xfst" class="muted" style="font-size:12.5px"></span></div>';
-  h += '<div class="wrap"><table class="xgx" id="xfg"><thead><tr><th colspan="' + cols + '" class="ttl">Issue / Receive - ' + esc(K ? K.d : '') + ' - ' + esc(K ? K.ws : '') + '</th></tr><tr><th>Sl</th><th>Issue / Receive</th><th>From / To (name)</th><th>Type</th><th>Capacity (KVA)</th><th>Qty</th><th>Remark</th>' + (can ? '<th></th>' : '') + '</tr></thead><tbody>';
+  h += '<div class="wrap"><table class="xgx" id="xfg"><thead><tr><th colspan="' + cols + '" class="ttl">Issue / Receive - ' + esc(K ? K.d : '') + ' - ' + esc(K ? K.ws : '') + '</th></tr><tr><th>Sl</th><th>Date</th><th>Issue / Receive</th><th>From / To (name)</th><th>Type</th><th>Capacity (KVA)</th><th>Qty</th><th>Remark</th>' + (can ? '<th></th>' : '') + '</tr></thead><tbody>';
   (r.rows || []).forEach(function (x) { h += mrXferRow(x, can); });
-  if (can) h += mrXferRow(null, true); else if (!(r.rows || []).length) h += '<tr><td colspan="7" class="muted">No transfer entered for this day.</td></tr>';
+  if (can) h += mrXferRow(null, true); else if (!(r.rows || []).length) h += '<tr><td colspan="8" class="muted">No transfer entered for this day.</td></tr>';
   h += '</tbody></table></div><div id="xfsum" class="muted" style="font-size:12.5px;margin-top:6px"></div>';
   if (!r.base) h = '<div class="msg info">The kitty is not started for this day yet.</div>' + h;
   $('mkxp').innerHTML = h; mrXferNum(); mrXferSum();
@@ -8352,7 +8404,7 @@ function mrXferSave(tr) {
       var wasBlank = tr.classList.contains('blank'); tr.dataset.id = nid; tr.classList.remove('blank');
       var x = tr.querySelector('td.x'); if (x && !x.firstChild) x.innerHTML = '<button type="button" class="xfdel" title="Delete this entry">&#10005;</button>';
       if (wasBlank) tr.insertAdjacentHTML('afterend', mrXferRow(null, true));
-      mrXferNum(); mrXferSum(); mrKitSilent(); var s = $('xfst'); if (s) s.textContent = '✓ Saved ' + new Date().toTimeString().slice(0, 5);
+      mrXferNum(); mrXferSum(); mrKitSilent(); clearTimeout(XSTM); XSTM = setTimeout(mrXferSumLoad, 400); var s = $('xfst'); if (s) s.textContent = '✓ Saved ' + new Date().toTimeString().slice(0, 5);
     }).catch(function (er) { var s = $('xfst'); if (s) s.textContent = ''; msg('xfmsg', esc(er.message), 'err'); });
 }
 document.addEventListener('change', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('xfi')) { var tr = t.closest('tr.xr'); if (tr) mrXferSave(tr); } });
@@ -8372,12 +8424,12 @@ document.addEventListener('keydown', function (e) {
 });
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t.closest) return; var b;
-  if ((b = t.closest('#mkxt'))) { MR.xfOpen = true; $('mkxo').classList.remove('hide'); mrXferLoad(); mrKitSilent(); return; }
+  if ((b = t.closest('#mkxt'))) { MR.xfOpen = true; $('mkxo').classList.remove('hide'); mrXferLoad(); mrKitSilent(); mrXferSumInit(); return; }
   if ((b = t.closest('#mkxx')) || (t.id === 'mkxo')) { MR.xfOpen = false; $('mkxo').classList.add('hide'); return; }
   if ((b = t.closest('.xfdel'))) {
     var tr = b.closest('tr.xr'); if (!tr || !tr.dataset.id) return;
     if (!confirm('Delete this entry?')) return;
-    rpc('kitty_xfer_del', { p_ws: MR.kd.ws, p_id: +tr.dataset.id }).then(function () { tr.parentNode.removeChild(tr); mrXferNum(); mrXferSum(); mrKitSilent(); }).catch(function (er) { msg('xfmsg', esc(er.message), 'err'); });
+    rpc('kitty_xfer_del', { p_ws: MR.kd.ws, p_id: +tr.dataset.id }).then(function () { tr.parentNode.removeChild(tr); mrXferNum(); mrXferSum(); mrKitSilent(); mrXferSumLoad(); }).catch(function (er) { msg('xfmsg', esc(er.message), 'err'); });
   }
 });
 function mrKitTotal() {
