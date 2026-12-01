@@ -2344,6 +2344,7 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 #mkxp input.xfi[data-f=party]{min-width:190px}#mkxp input.xfi[data-f=remark]{min-width:200px}
 #mkxp input.xfi:focus,#mkxp select.xfi:focus{outline:2px solid #217346;outline-offset:-2px;background:#fff}
 #mkxp .xfdel{border:0;background:transparent;color:#c00000;cursor:pointer;font-size:15px;padding:0 6px}
+@media (max-width:700px){.ewd{display:none}}
 #mkuo{font-family:Calibri,"Segoe UI",Arial,sans-serif}
 #mkuo table.xgx{border-collapse:collapse;background:#fff;font-size:13.5px;width:auto;min-width:760px}
 #mkuo table.xgx th,#mkuo table.xgx td{border:1px solid #d0d0d0;padding:3px 6px;color:#000;background:#fff;text-align:center;vertical-align:middle;height:26px}
@@ -3442,10 +3443,10 @@ function buildSummary(raw, p) {
   var topTot = zero(NM); topRows.forEach(function (r) { for (var i = 0; i < NM; i++) topTot[i] += r.v[i]; });
   // pending for issue - age wise (age = days between the PR date and the "To" date)
   var to = parseD(p.to), AGE = {};
-  WS.forEach(function (w) { AGE[w] = [0, 0, 0, 0]; });
+  WS.forEach(function (w) { AGE[w] = [0, 0, 0, 0, 0]; });
   pend.forEach(function (r) {
     var a = AGE[r[0]]; if (!a) return;
-    var d = isoDate(r[1]), age = d ? Math.round((to - d) / 86400000) : 99999, b = age < 1 ? 0 : age < 2 ? 1 : age <= 4 ? 2 : 3;
+    var d = isoDate(r[1]), age = d ? Math.round((to - d) / 86400000) : 99999, b = age < 1 ? 0 : age < 2 ? 1 : age <= 3 ? 2 : age <= 5 ? 3 : 4;
     a[b] += r[3];
   });
   return {
@@ -3529,10 +3530,10 @@ function head11(first, s) {
 function cells11(v, base, name) {
   return [0].concat(ORD_T, ORD_P).map(function (i) { var sp = {}; for (var k in base) sp[k] = base[k]; sp.metric = i; return '<td' + ((i === 9 || i === 10) ? ' class="pe"' : '') + '>' + N(v[i], sp, name + ' - ' + H11[i]) + '</td>'; }).join('');
 }
-var AGEH = ['0-24 HOUR', '1-2 DAYS', '2-4 DAYS', 'MORE THAN 4 DAYS'];
+var AGEH = ['0-8 HOUR', '8-24 HOUR', '1-2 DAYS', '2-4 DAYS', 'MORE THAN 4 DAYS'];
 function ageRange(s, b) {      // PR date range (DD.MM.YYYY) of an age bucket
   var to = parseD(s.to), x = function (n) { var d = new Date(to); d.setDate(d.getDate() - n); return fmt(d); };
-  return b === 0 ? [x(0), x(0)] : b === 1 ? [x(1), x(1)] : b === 2 ? [x(4), x(2)] : ['', x(5)];
+  return b === 0 ? [x(0), x(0)] : b === 1 ? [x(1), x(1)] : b === 2 ? [x(3), x(2)] : b === 3 ? [x(5), x(4)] : ['', x(6)];
 }
 function zSpec(r, o) { o.divs = r.keys; if (r.ws) o.ws = r.ws; return o; }      // a zone row: the divisions of its circles (and the workshop, when the zone sits in one workshop)
 function renderSummary(s, quiet) {
@@ -3542,17 +3543,17 @@ function renderSummary(s, quiet) {
   if (multi) h += '<tr class="t"><td class="l">TOTAL</td>' + cells11(s.top.total, S({}), 'TOTAL') + '</tr>';
   h += '</tbody></table></div></div>';
   h += '<div class="card k-div' + (DIVOPEN ? '' : ' col') + '"><h3 title="Click to open / close">Division wise summary</h3><div class="wrap tbl11d"><table>' + head11('DIVISION', s) + '<tbody>';
-  s.div.rows.forEach(function (r) { h += '<tr class="' + r.t + (r.cls ? ' ' + r.cls : '') + '"><td class="l">' + (r.v[6] > 0 ? LK(esc(r.label), S(r.t === 'o' ? { metric: 6, divs: r.keys } : r.zn ? zSpec(r, { metric: 6 }) : r.t === 'w' ? { metric: 6, ws: r.ws } : { metric: 6, divs: r.keys, ws: r.ws }), r.label + ' - ' + H11[6]) : esc(r.label)) + '</td>' + cells11(r.v, S(r.t === 'o' ? { divs: r.keys } : r.zn ? zSpec(r, {}) : r.t === 'w' ? { ws: r.ws } : { divs: r.keys, ws: r.ws }), r.label) + '</tr>'; });
+  s.div.rows.forEach(function (r) { h += '<tr class="' + r.t + (r.cls ? ' ' + r.cls : '') + '"><td class="l">' + (r.v[6] > 0 ? LK(ewdH(r.label), S(r.t === 'o' ? { metric: 6, divs: r.keys } : r.zn ? zSpec(r, { metric: 6 }) : r.t === 'w' ? { metric: 6, ws: r.ws } : { metric: 6, divs: r.keys, ws: r.ws }), r.label + ' - ' + H11[6]) : ewdH(r.label)) + '</td>' + cells11(r.v, S(r.t === 'o' ? { divs: r.keys } : r.zn ? zSpec(r, {}) : r.t === 'w' ? { ws: r.ws } : { divs: r.keys, ws: r.ws }), r.label) + '</tr>'; });
   if (multi) h += '<tr class="t"><td class="l">TOTAL</td>' + cells11(s.div.total, S({}), 'TOTAL') + '</tr>';
   h += '</tbody></table></div></div>';
   // pending for issue - age wise
   h += '<div class="card k-pd"><h3>Pending for issue - age wise <span class="muted" style="text-transform:none">(PR raised, transformer not issued yet &middot; age counted till ' + esc(s.to) + ')</span></h3><div class="wrap tbl11d"><table class="pdtb"><thead><tr><th class="l">WORKSHOP</th>' + AGEH.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '<th>TOTAL</th></tr></thead><tbody>';
-  var tot = [0, 0, 0, 0];
+  var tot = [0, 0, 0, 0, 0];
   s.age.forEach(function (r) {
     var sum = 0; r.v.forEach(function (v, i) { sum += v; tot[i] += v; });
     h += '<tr><td class="l">' + esc(r.ws) + '</td>' + r.v.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, ws: r.ws, prdFrom: g[0], prdTo: g[1] }), r.ws + ' - pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td class="sub"><b>' + N(sum, S({ metric: 9, ws: r.ws }), r.ws + ' - pending for issue') + '</b></td></tr>';
   });
-  if (multi) { var all = tot[0] + tot[1] + tot[2] + tot[3]; h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, prdFrom: g[0], prdTo: g[1] }), 'Pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td>' + N(all, S({ metric: 9 }), 'Pending for issue') + '</td></tr>'; }
+  if (multi) { var all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4]; h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, prdFrom: g[0], prdTo: g[1] }), 'Pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td>' + N(all, S({ metric: 9 }), 'Pending for issue') + '</td></tr>'; }
   h += '</tbody></table></div></div>';
   h += capAll(s);
   var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); if (typeof renderRingCard === 'function') renderRingCard(s);
@@ -9833,11 +9834,12 @@ function seSumCell(base, cells, dv) {          // a copy of one cell holding the
   else if (lk) { lk.ws = dv === '*' ? null : 'DIV::' + dv; lk.t = (dv === '*' ? 'TOTAL' : dv) + (lk.t && lk.t.indexOf(' - ') >= 0 ? lk.t.slice(lk.t.indexOf(' - ')) : ''); txt = '<a class="n" data-s=\'' + esc(JSON.stringify(lk)).replace(/'/g, '&#39;') + '\'>' + txt + '</a>'; }
   c.innerHTML = txt; return c;
 }
+function ewdH(n) { return esc(n).replace(/^(EWD[\s\-]*)/i, '<span class="ewd">$1</span>'); }
 function seDivRow(name, wsRows, tpl, cls) {
   var tr = tpl.cloneNode(true); tr.className = cls || ''; var i, n = tr.cells.length, dvn = name === 'TOTAL' ? '*' : String(name).replace(/ TOTAL$/, '');
   for (i = 0; i < n; i++) {
     var c = tr.cells[i];
-    if (i === 0) { [].slice.call(c.attributes).forEach(function (a) { if (/^data-/.test(a.name)) c.removeAttribute(a.name); }); c.innerHTML = esc(name); continue; }
+    if (i === 0) { [].slice.call(c.attributes).forEach(function (a) { if (/^data-/.test(a.name)) c.removeAttribute(a.name); }); c.innerHTML = ewdH(name); continue; }
     var nc = seSumCell(c, wsRows.map(function (r) { return r.cells[i] || c; }), dvn); tr.replaceChild(nc, c);
   }
   return tr;
@@ -9847,7 +9849,7 @@ function seRows(table, withWs, label) {     // rows = workshops  ->  rows = divi
   var W = {}, tot = null; [].slice.call(tb.rows).forEach(function (r) { var n = seTxt(r.cells[0]); if (WSDIV[n] !== undefined && r.cells.length > 1) W[n] = r; else if (/\bt\b/.test(r.className)) tot = r; });
   var divs = seDivList().filter(function (d) { return seDivWs(d).some(function (w) { return W[w]; }); }); if (!divs.length) return false;
   var anyW = W[Object.keys(W)[0]], ncol = anyW.cells.length;
-  [].forEach.call(table.querySelectorAll('th.l'), function (th) { if (/^WORKSHOP/i.test(seTxt(th))) th.textContent = label || 'DIVISION NAME'; });
+  [].forEach.call(table.querySelectorAll('th.l'), function (th) { if (/^WORKSHOP|^KITTY$/i.test(seTxt(th))) th.textContent = label || 'DIVISION NAME'; });
   function inD(d) { return seDivWs(d).filter(function (w) { return W[w]; }).map(function (w) { return W[w]; }); }
   var all = []; divs.forEach(function (d) { all = all.concat(inD(d)); });
   var head = [].slice.call(table.tHead ? table.tHead.rows : []), nb = document.createDocumentFragment();
@@ -9953,7 +9955,7 @@ mrSumDraw = function () {
 var _mrSumKitDrawBase = mrSumKitDraw;
 mrSumKitDraw = function (K0, el0) {
   _mrSumKitDrawBase.apply(this, arguments); if (!seIsSE()) return;
-  try { var el = el0 || $('mrkit'), t = el.querySelector('table'); if (t && seRows(t, true, 'KITTY')) { el.classList.add('card'); } } catch (e) { if (window.console) console.log('seKit', e); }
+  try { var el = el0 || $('mrkit'), t = el.querySelector('table'); if (t && seRows(t, true, 'DIVISION')) { el.classList.add('card'); [].forEach.call(t.querySelectorAll('tr.sew th.l'), function (th) { th.textContent = 'WORKSHOP'; }); } } catch (e) { if (window.console) console.log('seKit', e); }
 };
 
 /* ---- SE: SIR (summary card and Pending SIR): division wise, workshop wise under "tap to open"; the sheets / SIR records of every division are read together ---- */
