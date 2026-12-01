@@ -7166,10 +7166,12 @@ function wsAbbr(w) {
 var _wsT = 0;
 function wsTagAll() {
   if (!window.matchMedia || !window.matchMedia('(max-width:700px)').matches || !WSL || !WSL.length) return;
-  var S = {}; WSL.forEach(function (w) { var a = wsAbbr(w); if (a && a !== w) S[w] = a; });
+  var S = {}, DM = {}; WSL.forEach(function (w) { var a = wsAbbr(w); if (a && a !== w) S[w] = a; });
+  try { (STRUCT || []).forEach(function (r) { if (r.short && r.div) DM[nk(r.div)] = String(r.short).trim(); }); } catch (e) { }      // division short names typed by the Admin (Structure) - shown on the phone everywhere
   [].forEach.call(document.querySelectorAll('td,th'), function (c) {
-    if (c.children.length) return;
-    var t = c.textContent.replace(/\s+/g, ' ').trim(), s = t && S[t], cur = c.getAttribute('data-ws');
+    if (c.children.length && ![].every.call(c.children, function (k) { return k.classList.contains('ewd'); })) return;
+    var t = c.textContent.replace(/\s+/g, ' ').trim(), s = t && (S[t] || (t.length < 70 ? DM[nk(t)] : '')), cur = c.getAttribute('data-ws');
+    if (s === t) s = '';
     if (!s && cur === 'TOT') s = 'TOT';
     if (!s) { if (cur) { c.removeAttribute('data-ws'); c.style.removeProperty('--wf'); } return; }
     if (cur) c.removeAttribute('data-ws');                        // read the size the cell really has (the same as a name that is already short, e.g. MAU)
