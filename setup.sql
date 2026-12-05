@@ -5994,3 +5994,143 @@ end $$;
 revoke all on function public.kitty_ue_list(text, date), public.kitty_ue_save(text, date, bigint, text, int, int, text, text), public.kitty_ue_del(text, bigint), public.kitty_ue_sum(text, date, date) from public, anon;
 grant execute on function public.kitty_ue_list(text, date), public.kitty_ue_save(text, date, bigint, text, int, int, text, text), public.kitty_ue_del(text, bigint), public.kitty_ue_sum(text, date, date) to authenticated;
 notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 132 : (1) PROTECTION SUMMARY at the end of the R&R Summary (HT / LT protection Yes / No of the Data Sheet, counted by the RETURN DATE)
+--            (2) OIL RECOVERY SHEET (day wise): the DIRTY oil is taken on the RETURN DATE of the transformer (it was the PR date before)
+--            Nothing else changes.  Safe to run again.
+-- ================================================================================================================
+create or replace function public.prot_summary_json(p_date date, p_from date, p_to date)
+returns jsonb language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_array(q.workshop, q.division, q.a1, q.a2, q.a3, q.a4, q.a5, q.b1, q.b2, q.b3, q.b4, q.b5)), '[]'::jsonb)
+    from (select d.workshop, d.division,
+                 count(*) filter (where d.return_date = p_date and (coalesce(d.ht_prot, '') <> '' or coalesce(d.lt_prot, '') <> ''))::int as a1,
+                 count(*) filter (where d.return_date = p_date and d.lt_prot = 'Yes')::int as a2,
+                 count(*) filter (where d.return_date = p_date and d.lt_prot = 'No')::int as a3,
+                 count(*) filter (where d.return_date = p_date and d.ht_prot = 'Yes')::int as a4,
+                 count(*) filter (where d.return_date = p_date and d.ht_prot = 'No')::int as a5,
+                 count(*) filter (where d.return_date between p_from and p_to and (coalesce(d.ht_prot, '') <> '' or coalesce(d.lt_prot, '') <> ''))::int as b1,
+                 count(*) filter (where d.return_date between p_from and p_to and d.lt_prot = 'Yes')::int as b2,
+                 count(*) filter (where d.return_date between p_from and p_to and d.lt_prot = 'No')::int as b3,
+                 count(*) filter (where d.return_date between p_from and p_to and d.ht_prot = 'Yes')::int as b4,
+                 count(*) filter (where d.return_date between p_from and p_to and d.ht_prot = 'No')::int as b5
+            from public.data d
+           where not d.dup and d.return_date is not null and (d.return_date = p_date or d.return_date between p_from and p_to)
+           group by d.workshop, d.division) q
+   where q.a1 + q.a2 + q.a3 + q.a4 + q.a5 + q.b1 + q.b2 + q.b3 + q.b4 + q.b5 > 0 $$;
+revoke all on function public.prot_summary_json(date, date, date) from public, anon;
+grant execute on function public.prot_summary_json(date, date, date) to authenticated;
+
+create or replace function public.se_perm_of(p_fn text) returns text[] language sql immutable as $$
+  select case p_fn
+    when 'summary_json' then array['sum'] when 'dashboard_json' then array['sum'] when 'test_std_json' then array['test'] when 'test_list_json' then array['test'] when 'test_report_json' then array['test'] when 'test_firms_json' then array['test'] when 'list_json' then array['sum'] when 'struct_json' then array['sum', 'cmp'] when 'rr_json' then array['rrs'] when 'mr_list_json' then array['mrs']
+    when 'rr_summary_json' then array['rrs'] when 'prot_summary_json' then array['sum']
+    when 'ch_report_json' then array['mrs'] when 'mr_summary_json' then array['mrs'] when 'mr_repair_json' then array['mrs'] when 'mr_pending_json' then array['mrs']
+    when 'kitty_range_json' then array['mrs'] when 'kitty_json' then array['mrs'] when 'kitty_cmp_json' then array['mrs'] when 'kitty_lyk_json' then array['mrs'] when 'kitty_need_json' then array['mrs']
+    when 'scrap_json' then array['scrap'] when 'scrap_range_json' then array['scrap'] when 'scrap_cap_json' then array['scrap']
+    when 'mat_get' then array['mat_ws', 'mat_oil', 'mat_ins', 'mat_rcv', 'mat_req']
+    when 'mat_rep' then array['mat_ws', 'mat_oil', 'mat_ins', 'mat_req']
+    when 'mat_dtc' then array['mat_oil'] when 'mat_low_adj' then array['mat_oil'] when 'mat_low_list' then array['mat_oil']
+    when 'mat_oil_days' then array['mat_oil'] when 'mat_rep_d' then array['mat_oil'] when 'mat_dtc_d' then array['mat_oil'] when 'mat_low_adj_d' then array['mat_oil']
+    when 'mat_recv_list' then array['mat_rcv'] when 'mat_req_pr' then array['mat_req']
+    when 'sir_prs_json' then array['sir'] when 'sir_cfg_get' then array['sir'] when 'sir_prs' then array['sir'] when 'sir_rows_json' then array['sir'] when 'sir_list_json' then array['sir']
+    when 'data_json' then array['data'] when 'dtc_map_json' then array['data'] when 'prot_map_json' then array['data']
+    when 'emg_json' then array['emg', 'emg_add'] when 'emg_open_prs' then array['emg', 'data']
+    when 'compare_all' then array['cmp'] when 'installed_all_json' then array['cmp']
+    when 'daywise_json' then array['day'] when 'plinth_json' then array['plinth']
+    else null end $$;
+revoke all on function public.se_perm_of(text) from public, anon, authenticated;
+
+-- DTC per DAY and capacity: now by the RETURN DATE (the dirty oil comes when the transformer is returned): [[day, capacity, n], ...]
+create or replace function public.mat_dtc_d(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
+  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n) order by d, cap)
+                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n
+                             from public.data x
+                            where x.workshop = p_ws and not x.dup and x.return_date >= p_from and x.return_date <= p_to
+                            group by 1, 2) q), '[]'::jsonb);
+end $$;
+
+-- PRs of "Oil found below STD" per DAY (RETURN DATE now) and capacity: [[day, capacity, n, oil found], ...]
+create or replace function public.mat_low_adj_d(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
+  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n, f) order by d, cap)
+                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n, sum(l.oil_found) f
+                             from public.mat_low l join public.data x on x.workshop = l.workshop and upper(btrim(x.pr_no)) = upper(btrim(l.pr_no)) and not x.dup
+                            where l.workshop = p_ws and x.return_date >= p_from and x.return_date <= p_to
+                            group by 1, 2) q), '[]'::jsonb);
+end $$;
+notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 133 : DATA SHEET - the Admin chooses which workshops may PASTE (many cells / rows from Excel) into the Data Sheet.
+--            Admin > Workshops now has a "Paste from Excel in Data Sheet" tick for every workshop.  A workshop that is not ticked can still type
+--            (and paste one single value); the "Paste from Excel" button and the multi-cell paste are off for its Users.  New workshops start NOT allowed.
+--            Safe to run again.
+-- ================================================================================================================
+alter table public.workshops add column if not exists paste_ok boolean not null default false;
+
+create or replace function public.ws_set_paste(p_name text, p_on boolean) returns boolean
+language plpgsql security definer set search_path = public as
+$$
+declare c public.profiles := public.tf_caller(); w public.workshops;
+begin
+  if c.user_id is null or c.role not in ('admin','creator') then raise exception 'Only an Admin can allow pasting.'; end if;
+  select * into w from public.workshops where name = p_name;
+  if w.name is null or (c.role = 'admin' and w.org_division is distinct from c.org_division) then raise exception 'Workshop not found in your division.'; end if;
+  update public.workshops set paste_ok = coalesce(p_on, false) where name = p_name;
+  return coalesce(p_on, false);
+end $$;
+revoke all on function public.ws_set_paste(text, boolean) from public, anon;
+grant execute on function public.ws_set_paste(text, boolean) to authenticated;
+notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 134 : SE WORKSHOP can PASTE data into the Data Sheet.  The SE pastes the rows once (Data Sheet > Paste from Excel); every row goes by itself to the
+--            division that owns its workshop.  It works only where the Admin of that division ticked "Data Sheet: SE can also PASTE data" in his SE share
+--            (Admin > SE share).  Run this in EVERY division project (and nowhere else).  Safe to run again.
+-- ================================================================================================================
+create or replace function public.se_share_set(p_perms jsonb, p_active boolean, p_new_code boolean default false, p_label text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare c public.profiles := public.tf_caller(); code text; k text; pm jsonb := '{}'::jsonb;
+begin
+  if c.user_id is null or c.role <> 'admin' then raise exception 'Only an Admin can do this.'; end if;
+  foreach k in array array['sum', 'rrs', 'mrs', 'scrap', 'test', 'mat_ws', 'mat_oil', 'mat_ins', 'mat_rcv', 'mat_req', 'cmp', 'day', 'plinth', 'data', 'emg', 'emg_add', 'sir', 'paste'] loop
+    pm := pm || jsonb_build_object(k, coalesce((p_perms->>k)::boolean, false));
+  end loop;
+  insert into public.se_share(id, perms, active, label) values (1, pm, false, nullif(btrim(coalesce(p_label, '')), ''))
+    on conflict (id) do update set perms = excluded.perms, label = coalesce(nullif(btrim(coalesce(p_label, '')), ''), public.se_share.label), at = now();
+  if coalesce(p_new_code, false) then
+    code := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+    update public.se_share set code_hash = encode(sha256(convert_to(code, 'utf8')), 'hex') where id = 1;
+  end if;
+  update public.se_share set active = coalesce(p_active, false) and code_hash is not null where id = 1;
+  return jsonb_build_object('code', code);
+end $$;
+revoke all on function public.se_share_set(jsonb, boolean, boolean, text) from public, anon;
+grant execute on function public.se_share_set(jsonb, boolean, boolean, text) to authenticated;
+
+create or replace function public.se_save_rows(p_code text, p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s public.se_share := public.se_chk(p_code); uid uuid;
+begin
+  if not coalesce((s.perms->>'paste')::boolean, false) then raise exception 'Pasting data is not allowed in this share.'; end if;
+  select user_id into uid from public.profiles where role = 'admin' and active order by user_id limit 1;
+  if uid is null then raise exception 'This project has no active Admin.'; end if;
+  perform set_config('request.jwt.claim.sub', uid::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  return public.save_rows(p_items);        -- the same rules as the Admin's own Excel paste (only this division's workshops; an existing PR only gets its empty cells filled)
+end $$;
+revoke all on function public.se_save_rows(text, jsonb) from public;
+grant execute on function public.se_save_rows(text, jsonb) to anon, authenticated;
+notify pgrst, 'reload schema';

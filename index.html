@@ -3227,7 +3227,7 @@ function enter(user) {
     ME = { id: user.id, login: p.login_id, name: p.display || p.login_id, role: p.role, div: sp(p.org_division), scope: p.scope || [], edit: !!p.can_edit, must: !!p.must_change, tabs: p.tabs || null };
     return wsSelect().then(function (w) {
       return structLoad().then(function () {
-      wsShortSet(w.data); WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); });
+      wsShortSet(w.data, w.pcol); WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); });
       WSL = (w.data || []).map(function (x) { return x.name; });
       if (ME.role === 'je' && ME.scope.length) WSL = WSL.filter(function (x) { return ME.scope.indexOf(x) >= 0; });
       $('who').textContent = ME.name + ' · ' + (ROLE[ME.role] || ME.role) + (ME.div ? ' · ' + ME.div : '');
@@ -3566,6 +3566,49 @@ function ageRange(s, b) {      // PR date range (DD.MM.YYYY) of an age bucket
   return b === 0 ? [x(0), x(0)] : b === 1 ? [x(1), x(1)] : b === 2 ? [x(3), x(2)] : b === 3 ? [x(5), x(4)] : ['', x(6)];
 }
 function zSpec(r, o) { o.divs = r.keys; if (r.ws) o.ws = r.ws; return o; }      // a zone row: the divisions of its circles (and the workshop, when the zone sits in one workshop)
+/* PROTECTION SUMMARY (STEP 132): the very last card of the R&R Summary.  Source = the HT / LT protection (Yes / No) typed in the Data Sheet, counted by the RETURN DATE:
+ *   TODAY = return date is the chosen date, TILL DATE = return date from the From to the To date.  "Survey done" = a transformer whose HT or LT protection (Yes / No) is filled. */
+var PROTC = {};
+function protZ() { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
+function protMap(raw, WS) {
+  var m = {}; (raw || []).forEach(function (r) { var k = (WS.indexOf(r[0]) >= 0 ? r[0] : '') + '\u0001' + r[1], v = m[k] || (m[k] = protZ()); for (var i = 0; i < 10; i++) v[i] += (+r[2 + i] || 0); });
+  return m;
+}
+function protSum(m, test) { var v = protZ(); for (var k in m) if (test(k)) for (var i = 0; i < 10; i++) v[i] += m[k][i]; return v; }
+function protPc(y, n) { return (y + n) ? (Math.round(y * 1000 / (y + n)) / 10).toFixed(1) + '%' : '-'; }
+function protRow(label, v, cls) {
+  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + label + '</td>' + v.map(function (x) { return '<td>' + (x ? x : '<span class="z">0</span>') + '</td>'; }).join('') + '<td>' + protPc(v[6], v[7]) + '</td><td>' + protPc(v[8], v[9]) + '</td></tr>';
+}
+function protHead(first, s) {
+  return '<thead><tr><th class="l" rowspan="3">' + first + '</th><th class="g1" colspan="5">TODAY (' + esc(s.date) + ')</th><th class="g2" colspan="5">TILL DATE (' + esc(s.from) + ' - ' + esc(s.to) + ')</th><th rowspan="2" colspan="2">PERCENTAGE OF PROTECTION INSTALLED</th></tr>' +
+    '<tr><th class="g1" rowspan="2">SURVEY DONE</th><th class="g1" colspan="2">LT PROTECTION</th><th class="g1" colspan="2">HT PROTECTION</th><th class="g2" rowspan="2">SURVEY DONE</th><th class="g2" colspan="2">LT PROTECTION</th><th class="g2" colspan="2">HT PROTECTION</th></tr>' +
+    '<tr><th class="g1">YES</th><th class="g1">NO</th><th class="g1">YES</th><th class="g1">NO</th><th class="g2">YES</th><th class="g2">NO</th><th class="g2">YES</th><th class="g2">NO</th><th>LT</th><th>HT</th></tr></thead>';
+}
+/* the 10 numbers of a row: TODAY [survey, LT yes, LT no, HT yes, HT no], TILL DATE [same]  (server order: survey, ly, ln, hy, hn) -> the display order is survey, LT yes, LT no, HT yes, HT no; % = LT / HT of TILL DATE */
+function protBuild(s, raw) {
+  var m = protMap(raw, s.ws), h = '', se = (typeof seIsSE === 'function') && seIsSE();
+  var tot = protSum(m, function () { return true; });
+  if (!se) {
+    h += '<div class="card k-prot"><h3>Protection summary - workshop wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb">' + protHead('WORKSHOP NAME', s) + '<tbody>';
+    s.top.rows.forEach(function (r) { h += protRow(esc(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; })); });
+    if (s.ws.length > 1) h += protRow('TOTAL', tot, 't');
+    h += '</tbody></table></div></div>';
+  }
+  h += '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb">' + protHead('DIVISION', s) + '<tbody>';
+  s.div.rows.forEach(function (r) { var ks = {}; (r.keys || []).forEach(function (k) { ks[k] = 1; }); h += protRow(ewdH(r.label), protSum(m, function (k) { return ks[k]; }), r.t + (r.cls ? ' ' + r.cls : '')); });
+  if (s.ws.length > 1 || se) h += protRow('TOTAL', tot, 't');
+  return h + '</tbody></table></div></div>';
+}
+function protLoad(s) {
+  var box = $('protbox'); if (!box) return;
+  var key = s.date + '|' + s.from + '|' + s.to, c = PROTC[key];
+  if (c && Date.now() - c.t < 120000) { box.innerHTML = protBuild(s, c.v); return; }
+  rpc('prot_summary_json', { p_date: d2i(s.date), p_from: d2i(s.from), p_to: d2i(s.to) }).then(function (r) {
+    PROTC[key] = { t: Date.now(), v: r || [] }; if (SUM !== s) return; var b = $('protbox'); if (b) b.innerHTML = protBuild(s, r || []);
+  }).catch(function (e) {
+    if (SUM !== s) return; var b = $('protbox'); if (b) b.innerHTML = '<div class="card"><h3>Protection summary</h3><div class="muted" style="padding:8px 12px">' + (/Could not find|schema cache|does not exist/i.test(e.message) ? 'Run the new setup.sql (STEP 132) once to see this table.' : esc(e.message)) + '</div></div>';
+  });
+}
 function renderSummary(s, quiet) {
   var multi = s.ws.length > 1, h = '';
   h += '<div class="card k-ws"><h3>Workshop wise summary</h3><div class="wrap tbl11d"><table>' + head11('WORKSHOP NAME', s) + '<tbody>';
@@ -3586,7 +3629,8 @@ function renderSummary(s, quiet) {
   if (multi) { var all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4]; h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, prdFrom: g[0], prdTo: g[1] }), 'Pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td>' + N(all, S({ metric: 9 }), 'Pending for issue') + '</td></tr>'; }
   h += '</tbody></table></div></div>';
   h += capAll(s);
-  var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); if (typeof renderRingCard === 'function') renderRingCard(s);
+  h += '<div id="protbox"></div>';
+  var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); protLoad(s); if (typeof renderRingCard === 'function') renderRingCard(s);
   if (typeof hsFitSoon === 'function') { hsFitSoon(); hsCount(); }
   if (typeof emgSiren === 'function') emgSiren();
 }
@@ -3812,7 +3856,7 @@ function drawData() {
   $('dt').innerHTML = h + '</tbody>';
   $('dmore').classList.toggle('hide', vis.length <= DSHOW); $('dmore').textContent = 'Show more (' + DSHOW + ' of ' + vis.length + ' shown)';
   $('dcnt').textContent = vis.filter(function (ri) { return !isBlankNew(DROWS[ri]); }).length + ' records' + (DTOTAL > DROWS.length ? ' (newest ' + DROWS.length + ' of ' + DTOTAL + ' loaded)' : '');
-  ['dpaste', 'dsave'].forEach(function (id) { $(id).classList.toggle('hide', !canWrite()); });
+  $('dsave').classList.toggle('hide', !canWrite()); $('dpaste').classList.toggle('hide', !canPaste());
   $('dro').classList.toggle('hide', canWrite());
   selUpd(); applyRg();
 }
@@ -3941,7 +3985,9 @@ $('dsave').onclick = function () { flushData(true); };
 $('dmore').onclick = function () { DSHOW += 1500; drawData(); };
 $('dt').addEventListener('paste', function (e) {       // several rows copied from Excel can be pasted straight into the sheet
   var inp = e.target; if (!inp.dataset || inp.dataset.i === undefined || !canWrite()) return;
-  var t = (e.clipboardData || window.clipboardData).getData('text'); if (!/[\t\n\r]/.test(String(t).replace(/[\r\n]+$/, ''))) { if (rgMulti() && sheetFill(String(t).trim())) e.preventDefault(); return; }      // one single value: normal paste (into a selected range: fills all of it)
+  var t = (e.clipboardData || window.clipboardData).getData('text');
+  if (!canPaste() && /[\t\n\r]/.test(String(t).replace(/[\r\n]+$/, ''))) { e.preventDefault(); return msg('dmsg', 'Pasting many cells from Excel is not allowed for your workshop. Type the data, or ask your Admin to allow it (Admin &gt; Workshops).', 'err'); }
+  if (!/[\t\n\r]/.test(String(t).replace(/[\r\n]+$/, ''))) { if (rgMulti() && sheetFill(String(t).trim())) e.preventDefault(); return; }      // one single value: normal paste (into a selected range: fills all of it)
   e.preventDefault();
   var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (er) { return msg('dmsg', esc(er.message), 'err'); }
   var src = rows.slice(m.start); if (!src.length) return;
@@ -4061,9 +4107,28 @@ function pasteDiag(items) {      // plain-words reason summary of the pasted row
   if (!nWs && !badDt && !noPr) h += '<br>- The rows look fine on the screen: the reason is in the "Line ..." notes above (permission / division).';
   return h;
 }
-$('dpaste').onclick = function () { $('xta').value = ''; msg('xmsg', ''); $('xov').classList.remove('hide'); $('xta').focus(); };
+$('dpaste').onclick = function () { if (!canPaste()) return msg('dmsg', 'Pasting from Excel is not allowed for your workshop. Ask your Admin.', 'err'); $('xta').value = ''; msg('xmsg', ''); $('xov').classList.remove('hide'); $('xta').focus(); };
 $('xclose').onclick = function () { $('xov').classList.add('hide'); };
+/* SE Workshop: paste once - every row is sent to the division that owns its workshop (function se_save_rows of that division; the Admin of the division must tick "SE can also PASTE data" in his share, STEP 134) */
+function sePasteSave(part) {
+  var nk = function (v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, by = {}, res = { added: 0, updated: 0, same: 0, skipped: 0, datefix: 0, notes: [] };
+  part.forEach(function (it, i) {
+    var w = nk(it.r[0]), id = null; Object.keys(SE.map).forEach(function (n) { if (nk(n) === w && w) id = SE.map[n]; });
+    if (id === null) { res.skipped++; res.notes.push('Line ' + (i + 1) + ': the workshop "' + (it.r[0] || '') + '" is not in your divisions.'); return; }
+    var x = SE.byId[id]; if (!x.perms || !x.perms.paste) { res.skipped++; res.notes.push('Line ' + (i + 1) + ': the Admin of ' + (x.name || x.label) + ' has not allowed pasting.'); return; }
+    var g = by[id] || (by[id] = { it: [], ix: [] }); g.it.push(it); g.ix.push(i);
+  });
+  return Promise.all(Object.keys(by).map(function (id) {
+    var g = by[id], x = SE.byId[id];
+    return SE.cl[id].rpc('se_save_rows', { p_code: x.code, p_items: g.it }).then(function (r) {
+      if (r.error) throw new Error(friendly(r.error)); var d = r.data || {};
+      ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (k) { res[k] += (d[k] || 0); });
+      (d.notes || []).forEach(function (n) { res.notes.push(String(n).replace(/^Line (\d+)/, function (_, a) { return 'Line ' + (g.ix[(+a) - 1] + 1); })); });
+    }).catch(function (e) { res.skipped += g.it.length; res.notes.push((x.name || x.label) + ': ' + (/se_save_rows|schema cache|Could not find/i.test(e.message || '') ? 'the Admin of this division must run the new SQL (STEP 134) once.' : e.message)); });
+  })).then(function () { return res; });
+}
 $('xgo').onclick = function () {
+  if (!canPaste()) return msg('xmsg', 'Pasting from Excel is not allowed for your workshop.', 'err');
   var t = $('xta').value; if (!t.trim()) return msg('xmsg', 'Paste the rows first.', 'err');
   var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (e) { return msg('xmsg', esc(e.message), 'err'); }
   var items = [], lines = [];
@@ -4083,7 +4148,7 @@ $('xgo').onclick = function () {
     }
     var part = items.slice(pos, pos + B), base = pos; pos += B;
     msg('xmsg', 'Saving ' + Math.min(pos, items.length) + ' of ' + items.length + '...', 'info');
-    rpc('save_rows', { p_items: part }).then(function (res) {
+    (ME && ME.role === 'se' ? sePasteSave(part) : rpc('save_rows', { p_items: part })).then(function (res) {
       ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (x) { tot[x] += (res[x] || 0); });
       res.notes.forEach(function (n) { notes.push(n.replace(/^Line (\d+)/, function (_, a) { return 'Line ' + lines[base + (+a) - 1]; })); });
       next();
@@ -4311,17 +4376,27 @@ function drvAuto(inp, r, i, tr) {               // after a firm / driver is chos
 /* =====================  ADMIN PANEL  ===================== */
 var WSSH = {};      // workshop -> short name typed by the Admin (phones)
 function wsSelect() {
-  return SB.from('workshops').select('name,org_division,short_name').order('name').then(function (w) {
-    if (!w.error) return w;
-    return SB.from('workshops').select('name,org_division').order('name');       // older database: column not there yet
+  return SB.from('workshops').select('name,org_division,short_name,paste_ok').order('name').then(function (w) {
+    if (!w.error) { w.pcol = true; return w; }
+    return SB.from('workshops').select('name,org_division,short_name').order('name').then(function (w2) {         // the paste switch (STEP 133) is not in the database yet
+      if (!w2.error) return w2;
+      return SB.from('workshops').select('name,org_division').order('name');       // older database: column not there yet
+    });
   });
 }
-function wsShortSet(rows) { WSSH = {}; (rows || []).forEach(function (x) { if (x.short_name) WSSH[x.name] = String(x.short_name).trim(); }); }
+var WSPASTE = {}, WSPCOL = false;      // workshop -> the Admin allowed pasting into the Data Sheet (STEP 133); WSPCOL = the column exists in this database
+function wsShortSet(rows, pcol) { WSSH = {}; WSPASTE = {}; WSPCOL = !!pcol; (rows || []).forEach(function (x) { if (x.short_name) WSSH[x.name] = String(x.short_name).trim(); if (x.paste_ok) WSPASTE[x.name] = true; }); }
+function seCanPaste() { return !!(ME && ME.role === 'se' && window.SE && SE.list && SE.list.some(function (x) { return x.perms && x.perms.paste; })); }
+function canPaste() {      // Data Sheet: pasting many cells / rows from Excel. Admin always; a User only when the Admin allowed one of his workshops (Admin > Workshops)
+  if (ME && ME.role === 'se') return seCanPaste();
+  if (!canWrite()) return false; if (ME.role !== 'je' || !WSPCOL) return true;
+  return (ME.scope.length ? ME.scope : WSL).some(function (w) { return WSPASTE[w]; });
+}
 var ADM = [], ADM_EDIT = null;
 function roleName(r) { return { creator: 'App Creator', discom: 'DISCOM head', admin: 'Admin', je: 'User' }[r] || r; }
 function reloadWs() {
   return wsSelect().then(function (w) {
-    WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); }); WSL = (w.data || []).map(function (x) { return x.name; }); wsShortSet(w.data);
+    WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); }); WSL = (w.data || []).map(function (x) { return x.name; }); wsShortSet(w.data, w.pcol);
     fillWs(); cclear(); if (typeof mrFillWs === 'function') mrFillWs(); wsTagLater();
   });
 }
@@ -4345,11 +4420,19 @@ function admLoad() {
 function admWsDraw() {
   var list = ME.role === 'admin' ? WSL : Object.keys(WSDIV).sort(), h = '';
   list.forEach(function (w, i) {
-    h += '<tr><td><b>' + esc(w) + '</b></td>' + (ME.role === 'creator' ? '<td>' + esc(WSDIV[w] || '') + '</td>' : '') + '<td style="white-space:nowrap"><input type="text" class="wsh" data-wi="' + i + '" maxlength="8" value="' + esc(WSSH[w] || '') + '" placeholder="' + esc(wsAbbr(w)) + '" style="width:84px;text-transform:uppercase"> <button class="btn sec sm" data-wsv="' + i + '">Save</button></td><td><button class="btn sec sm" data-wr="' + i + '">Rename</button> <button class="btn sec sm" data-wd="' + i + '">Delete</button></td></tr>';
+    h += '<tr><td><b>' + esc(w) + '</b></td>' + (ME.role === 'creator' ? '<td>' + esc(WSDIV[w] || '') + '</td>' : '') + '<td style="white-space:nowrap"><input type="text" class="wsh" data-wi="' + i + '" maxlength="8" value="' + esc(WSSH[w] || '') + '" placeholder="' + esc(wsAbbr(w)) + '" style="width:84px;text-transform:uppercase"> <button class="btn sec sm" data-wsv="' + i + '">Save</button></td>' + (WSPCOL ? '<td><label style="white-space:nowrap"><input type="checkbox" data-wp="' + i + '"' + (WSPASTE[w] ? ' checked' : '') + '> allowed</label></td>' : '') + '<td><button class="btn sec sm" data-wr="' + i + '">Rename</button> <button class="btn sec sm" data-wd="' + i + '">Delete</button></td></tr>';
   });
-  $('wlt').innerHTML = '<thead><tr><th>Workshop</th>' + (ME.role === 'creator' ? '<th>Division</th>' : '') + '<th>Short name (phone)</th><th></th></tr></thead><tbody>' + (h || '<tr><td colspan="4" class="muted">No workshop yet. Add your first workshop above.</td></tr>') + '</tbody>';
+  $('wlt').innerHTML = '<thead><tr><th>Workshop</th>' + (ME.role === 'creator' ? '<th>Division</th>' : '') + ' <th>Short name (phone)</th>' + (WSPCOL ? '<th>Paste from Excel in Data Sheet</th>' : '') + '<th></th></tr></thead><tbody>' + (h || '<tr><td colspan="5" class="muted">No workshop yet. Add your first workshop above.</td></tr>') + '</tbody>';
   $('wlt')._list = list; mlabel($('wlt'));
 }
+$('wlt').addEventListener('change', function (e) {
+  var c = e.target; if (!c || c.dataset.wp === undefined) return; var wn = $('wlt')._list[+c.dataset.wp], on = c.checked;
+  c.disabled = true;
+  rpc('ws_set_paste', { p_name: wn, p_on: on }).then(function () {
+    c.disabled = false; if (on) WSPASTE[wn] = true; else delete WSPASTE[wn];
+    msg('amsg', on ? 'Users of ' + esc(wn) + ' can now paste data from Excel into the Data Sheet.' : 'Users of ' + esc(wn) + ' can no longer paste from Excel (they can still type).', 'info');
+  }).catch(function (er) { c.disabled = false; c.checked = !on; msg('amsg', esc(er.message), 'err'); });
+});
 $('wlt').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return; var list = $('wlt')._list;
   if (b.dataset.wsv !== undefined) {
@@ -9707,8 +9790,8 @@ new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.
 var SE = { list: [], byId: {}, cl: {}, map: {}, warn: {} }, SEG = null, SE_NEW = '';
 var SE_PERMS = [['sum', 'R&R Summary (division wise, capacity wise, age wise)'], ['rrs', 'R&R Repair / Assembly / Oven daily report'], ['mrs', 'M&R Summary and Kitty'], ['scrap', 'Scrap'],
   ['mat_ws', 'Material Management: Wire & Strip consumption'], ['mat_oil', 'Material Management: Oil Recovery Sheet'], ['test', 'Testing Register (view and download only)'], ['mat_ins', 'Material Management: Insulating Material'], ['mat_rcv', 'Material Management: Oil Receive list'], ['mat_req', 'Material Management: Material Requirement'],
-  ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
-var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_oil_days mat_rep_d mat_dtc_d mat_low_adj_d mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
+  ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop)'], ['paste', 'Data Sheet: SE can also PASTE data from Excel (each row goes to its own workshop of this division)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
+var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json prot_summary_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_oil_days mat_rep_d mat_dtc_d mat_low_adj_d mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
 var _rpcBase = rpc;
 rpc = function (fn, args) { if (ME && ME.role === 'se' && fn === 'emg_workshops') return Promise.resolve([]); return (ME && ME.role === 'se' && SE_FED[fn]) ? seFed(fn, args || {}) : _rpcBase(fn, args); };
 var _wsSelBase = wsSelect;
