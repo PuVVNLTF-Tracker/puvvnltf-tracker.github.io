@@ -3585,15 +3585,24 @@ function protHead(first, s) {
     '<tr><th class="g1">YES</th><th class="g1">NO</th><th class="g1">YES</th><th class="g1">NO</th><th class="g2">YES</th><th class="g2">NO</th><th class="g2">YES</th><th class="g2">NO</th><th>LT</th><th>HT</th></tr></thead>';
 }
 /* the 10 numbers of a row: TODAY [survey, LT yes, LT no, HT yes, HT no], TILL DATE [same]  (server order: survey, ly, ln, hy, hn) -> the display order is survey, LT yes, LT no, HT yes, HT no; % = LT / HT of TILL DATE */
-function protBuild(s, raw) {      // ONE card at the very end: DIVISION wise; the workshops of every division come under "WORKSHOP WISE - tap to open" (like the other tables)
-  var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 13;
-  var hd = protHead('DIVISION', s), rows = hd.replace(/^<thead>|<\/thead>$/g, ''), rowsW = rows.replace(/<tr>/g, '<tr class="sew">').replace('>DIVISION<', '>WORKSHOP NAME<');
-  var h = '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
-  s.div.rows.forEach(function (r) { var ks = {}; (r.keys || []).forEach(function (k) { ks[k] = 1; }); h += protRow(ewdH(r.label), protSum(m, function (k) { return ks[k]; }), r.t + (r.cls ? ' ' + r.cls : '')); });
-  if (s.ws.length > 1 || (typeof seIsSE === 'function' && seIsSE())) h += protRow('TOTAL', tot, 't');
-  h += '<tr class="setog"><td colspan="' + nc + '">WORKSHOP WISE</td></tr>' + rowsW.replace(/<th class="l" rowspan="3">/, '<th class="l" rowspan="3">');
-  s.top.rows.forEach(function (r) { h += protRow(esc(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), 'sew'); });
-  if (s.ws.length > 1) h += protRow('TOTAL', tot, 'sew t');
+function protBuild(s, raw) {      // the very last card of the R&R Summary.  Admin / User: WORKSHOP wise.  SE Workshop: DIVISION wise (EWD AZAMGARH, EWD BASTI ...) and the workshops under "WORKSHOP WISE - tap to open"
+  var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 13, se = (typeof seIsSE === 'function') && seIsSE();
+  var hd = protHead(se ? 'DIVISION' : 'WORKSHOP NAME', s), rows = hd.replace(/^<thead>|<\/thead>$/g, '');
+  var wsRow = function (r, cls) { return protRow(ewdH(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), cls); };
+  var h;
+  if (!se) {
+    h = '<div class="card k-prot"><h3>Protection summary - workshop wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
+    s.top.rows.forEach(function (r) { h += wsRow(r, ''); });
+    if (s.ws.length > 1) h += protRow('TOTAL', tot, 't');
+    return h + '</tbody></table></div></div>';
+  }
+  var divs = seDivList().filter(function (d) { return seDivWs(d).some(function (w) { return s.ws.indexOf(w) >= 0; }); }), inD = function (d) { var set = {}; seDivWs(d).forEach(function (w) { set[w] = 1; }); return function (k) { return set[k.split('\u0001')[0]]; }; };
+  h = '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
+  divs.forEach(function (d) { h += protRow(ewdH(d), protSum(m, inD(d)), ''); });
+  if (divs.length > 1) h += protRow('TOTAL', tot, 't');
+  h += '<tr class="setog"><td colspan="' + nc + '">WORKSHOP WISE</td></tr>' + rows.replace(/<tr>/g, '<tr class="sew">').replace('>DIVISION<', '>WORKSHOP NAME<');
+  divs.forEach(function (d) { s.top.rows.filter(function (r) { return seDivWs(d).indexOf(r.ws) >= 0; }).forEach(function (r) { h += wsRow(r, 'sew'); }); h += protRow(ewdH(d) + ' TOTAL', protSum(m, inD(d)), 'sew t'); });
+  if (divs.length > 1) h += protRow('TOTAL', tot, 'sew t');
   return h + '</tbody></table></div></div>';
 }
 function protLoad(s) {
