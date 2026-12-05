@@ -3227,7 +3227,7 @@ function enter(user) {
     ME = { id: user.id, login: p.login_id, name: p.display || p.login_id, role: p.role, div: sp(p.org_division), scope: p.scope || [], edit: !!p.can_edit, must: !!p.must_change, tabs: p.tabs || null };
     return wsSelect().then(function (w) {
       return structLoad().then(function () {
-      wsShortSet(w.data, w.pcol); WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); });
+      wsShortSet(w.data); WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); });
       WSL = (w.data || []).map(function (x) { return x.name; });
       if (ME.role === 'je' && ME.scope.length) WSL = WSL.filter(function (x) { return ME.scope.indexOf(x) >= 0; });
       $('who').textContent = ME.name + ' · ' + (ROLE[ME.role] || ME.role) + (ME.div ? ' · ' + ME.div : '');
@@ -3986,7 +3986,6 @@ $('dmore').onclick = function () { DSHOW += 1500; drawData(); };
 $('dt').addEventListener('paste', function (e) {       // several rows copied from Excel can be pasted straight into the sheet
   var inp = e.target; if (!inp.dataset || inp.dataset.i === undefined || !canWrite()) return;
   var t = (e.clipboardData || window.clipboardData).getData('text');
-  if (!canPaste() && /[\t\n\r]/.test(String(t).replace(/[\r\n]+$/, ''))) { e.preventDefault(); return msg('dmsg', 'Pasting many cells from Excel is not allowed for your workshop. Type the data, or ask your Admin to allow it (Admin &gt; Workshops).', 'err'); }
   if (!/[\t\n\r]/.test(String(t).replace(/[\r\n]+$/, ''))) { if (rgMulti() && sheetFill(String(t).trim())) e.preventDefault(); return; }      // one single value: normal paste (into a selected range: fills all of it)
   e.preventDefault();
   var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (er) { return msg('dmsg', esc(er.message), 'err'); }
@@ -4107,7 +4106,7 @@ function pasteDiag(items) {      // plain-words reason summary of the pasted row
   if (!nWs && !badDt && !noPr) h += '<br>- The rows look fine on the screen: the reason is in the "Line ..." notes above (permission / division).';
   return h;
 }
-$('dpaste').onclick = function () { if (!canPaste()) return msg('dmsg', 'Pasting from Excel is not allowed for your workshop. Ask your Admin.', 'err'); $('xta').value = ''; msg('xmsg', ''); $('xov').classList.remove('hide'); $('xta').focus(); };
+$('dpaste').onclick = function () { $('xta').value = ''; msg('xmsg', ''); $('xov').classList.remove('hide'); $('xta').focus(); };
 $('xclose').onclick = function () { $('xov').classList.add('hide'); };
 /* SE Workshop: paste once - every row is sent to the division that owns its workshop (function se_save_rows of that division; the Admin of the division must tick "SE can also PASTE data" in his share, STEP 134) */
 function sePasteSave(part) {
@@ -4128,7 +4127,6 @@ function sePasteSave(part) {
   })).then(function () { return res; });
 }
 $('xgo').onclick = function () {
-  if (!canPaste()) return msg('xmsg', 'Pasting from Excel is not allowed for your workshop.', 'err');
   var t = $('xta').value; if (!t.trim()) return msg('xmsg', 'Paste the rows first.', 'err');
   var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (e) { return msg('xmsg', esc(e.message), 'err'); }
   var items = [], lines = [];
@@ -4376,27 +4374,19 @@ function drvAuto(inp, r, i, tr) {               // after a firm / driver is chos
 /* =====================  ADMIN PANEL  ===================== */
 var WSSH = {};      // workshop -> short name typed by the Admin (phones)
 function wsSelect() {
-  return SB.from('workshops').select('name,org_division,short_name,paste_ok').order('name').then(function (w) {
-    if (!w.error) { w.pcol = true; return w; }
-    return SB.from('workshops').select('name,org_division,short_name').order('name').then(function (w2) {         // the paste switch (STEP 133) is not in the database yet
-      if (!w2.error) return w2;
-      return SB.from('workshops').select('name,org_division').order('name');       // older database: column not there yet
-    });
+  return SB.from('workshops').select('name,org_division,short_name').order('name').then(function (w) {
+    if (!w.error) return w;
+    return SB.from('workshops').select('name,org_division').order('name');       // older database: column not there yet
   });
 }
-var WSPASTE = {}, WSPCOL = false;      // workshop -> the Admin allowed pasting into the Data Sheet (STEP 133); WSPCOL = the column exists in this database
-function wsShortSet(rows, pcol) { WSSH = {}; WSPASTE = {}; WSPCOL = !!pcol; (rows || []).forEach(function (x) { if (x.short_name) WSSH[x.name] = String(x.short_name).trim(); if (x.paste_ok) WSPASTE[x.name] = true; }); }
+function wsShortSet(rows) { WSSH = {}; (rows || []).forEach(function (x) { if (x.short_name) WSSH[x.name] = String(x.short_name).trim(); }); }
 function seCanPaste() { return !!(ME && ME.role === 'se' && window.SE && SE.list && SE.list.some(function (x) { return x.perms && x.perms.paste; })); }
-function canPaste() {      // Data Sheet: pasting many cells / rows from Excel. Admin always; a User only when the Admin allowed one of his workshops (Admin > Workshops)
-  if (ME && ME.role === 'se') return seCanPaste();
-  if (!canWrite()) return false; if (ME.role !== 'je' || !WSPCOL) return true;
-  return (ME.scope.length ? ME.scope : WSL).some(function (w) { return WSPASTE[w]; });
-}
+function canPaste() { return ME && ME.role === 'se' ? seCanPaste() : canWrite(); }      // Data Sheet: Admin and Users as before; the SE Workshop only where a division allowed it (STEP 134)
 var ADM = [], ADM_EDIT = null;
 function roleName(r) { return { creator: 'App Creator', discom: 'DISCOM head', admin: 'Admin', je: 'User' }[r] || r; }
 function reloadWs() {
   return wsSelect().then(function (w) {
-    WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); }); WSL = (w.data || []).map(function (x) { return x.name; }); wsShortSet(w.data, w.pcol);
+    WSDIV = {}; (w.data || []).forEach(function (x) { WSDIV[x.name] = sp(x.org_division); }); WSL = (w.data || []).map(function (x) { return x.name; }); wsShortSet(w.data);
     fillWs(); cclear(); if (typeof mrFillWs === 'function') mrFillWs(); wsTagLater();
   });
 }
@@ -4420,19 +4410,11 @@ function admLoad() {
 function admWsDraw() {
   var list = ME.role === 'admin' ? WSL : Object.keys(WSDIV).sort(), h = '';
   list.forEach(function (w, i) {
-    h += '<tr><td><b>' + esc(w) + '</b></td>' + (ME.role === 'creator' ? '<td>' + esc(WSDIV[w] || '') + '</td>' : '') + '<td style="white-space:nowrap"><input type="text" class="wsh" data-wi="' + i + '" maxlength="8" value="' + esc(WSSH[w] || '') + '" placeholder="' + esc(wsAbbr(w)) + '" style="width:84px;text-transform:uppercase"> <button class="btn sec sm" data-wsv="' + i + '">Save</button></td>' + (WSPCOL ? '<td><label style="white-space:nowrap"><input type="checkbox" data-wp="' + i + '"' + (WSPASTE[w] ? ' checked' : '') + '> allowed</label></td>' : '') + '<td><button class="btn sec sm" data-wr="' + i + '">Rename</button> <button class="btn sec sm" data-wd="' + i + '">Delete</button></td></tr>';
+    h += '<tr><td><b>' + esc(w) + '</b></td>' + (ME.role === 'creator' ? '<td>' + esc(WSDIV[w] || '') + '</td>' : '') + '<td style="white-space:nowrap"><input type="text" class="wsh" data-wi="' + i + '" maxlength="8" value="' + esc(WSSH[w] || '') + '" placeholder="' + esc(wsAbbr(w)) + '" style="width:84px;text-transform:uppercase"> <button class="btn sec sm" data-wsv="' + i + '">Save</button></td>' + '' + '<td><button class="btn sec sm" data-wr="' + i + '">Rename</button> <button class="btn sec sm" data-wd="' + i + '">Delete</button></td></tr>';
   });
-  $('wlt').innerHTML = '<thead><tr><th>Workshop</th>' + (ME.role === 'creator' ? '<th>Division</th>' : '') + ' <th>Short name (phone)</th>' + (WSPCOL ? '<th>Paste from Excel in Data Sheet</th>' : '') + '<th></th></tr></thead><tbody>' + (h || '<tr><td colspan="5" class="muted">No workshop yet. Add your first workshop above.</td></tr>') + '</tbody>';
+  $('wlt').innerHTML = '<thead><tr><th>Workshop</th>' + (ME.role === 'creator' ? '<th>Division</th>' : '') + '<th>Short name (phone)</th><th></th></tr></thead><tbody>' + (h || '<tr><td colspan="4"class="muted">No workshop yet. Add your first workshop above.</td></tr>') + '</tbody>';
   $('wlt')._list = list; mlabel($('wlt'));
 }
-$('wlt').addEventListener('change', function (e) {
-  var c = e.target; if (!c || c.dataset.wp === undefined) return; var wn = $('wlt')._list[+c.dataset.wp], on = c.checked;
-  c.disabled = true;
-  rpc('ws_set_paste', { p_name: wn, p_on: on }).then(function () {
-    c.disabled = false; if (on) WSPASTE[wn] = true; else delete WSPASTE[wn];
-    msg('amsg', on ? 'Users of ' + esc(wn) + ' can now paste data from Excel into the Data Sheet.' : 'Users of ' + esc(wn) + ' can no longer paste from Excel (they can still type).', 'info');
-  }).catch(function (er) { c.disabled = false; c.checked = !on; msg('amsg', esc(er.message), 'err'); });
-});
 $('wlt').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return; var list = $('wlt')._list;
   if (b.dataset.wsv !== undefined) {

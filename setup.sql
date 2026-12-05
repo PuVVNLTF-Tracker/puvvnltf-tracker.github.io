@@ -5996,8 +5996,7 @@ grant execute on function public.kitty_ue_list(text, date), public.kitty_ue_save
 notify pgrst, 'reload schema';
 
 -- ================================================================================================================
--- STEP 132 : (1) PROTECTION SUMMARY at the end of the R&R Summary (HT / LT protection Yes / No of the Data Sheet, counted by the RETURN DATE)
---            (2) OIL RECOVERY SHEET (day wise): the DIRTY oil is taken on the RETURN DATE of the transformer (it was the PR date before)
+-- STEP 132 : PROTECTION SUMMARY at the end of the R&R Summary (HT / LT protection Yes / No of the Data Sheet, counted by the RETURN DATE)
 --            Nothing else changes.  Safe to run again.
 -- ================================================================================================================
 create or replace function public.prot_summary_json(p_date date, p_from date, p_to date)
@@ -6041,58 +6040,6 @@ create or replace function public.se_perm_of(p_fn text) returns text[] language 
     else null end $$;
 revoke all on function public.se_perm_of(text) from public, anon, authenticated;
 
--- DTC per DAY and capacity: now by the RETURN DATE (the dirty oil comes when the transformer is returned): [[day, capacity, n], ...]
-create or replace function public.mat_dtc_d(p_ws text, p_from date, p_to date) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-begin
-  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
-  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
-  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
-  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n) order by d, cap)
-                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n
-                             from public.data x
-                            where x.workshop = p_ws and not x.dup and x.return_date >= p_from and x.return_date <= p_to
-                            group by 1, 2) q), '[]'::jsonb);
-end $$;
-
--- PRs of "Oil found below STD" per DAY (RETURN DATE now) and capacity: [[day, capacity, n, oil found], ...]
-create or replace function public.mat_low_adj_d(p_ws text, p_from date, p_to date) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-begin
-  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
-  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
-  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
-  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n, f) order by d, cap)
-                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n, sum(l.oil_found) f
-                             from public.mat_low l join public.data x on x.workshop = l.workshop and upper(btrim(x.pr_no)) = upper(btrim(l.pr_no)) and not x.dup
-                            where l.workshop = p_ws and x.return_date >= p_from and x.return_date <= p_to
-                            group by 1, 2) q), '[]'::jsonb);
-end $$;
-notify pgrst, 'reload schema';
-
--- ================================================================================================================
--- STEP 133 : DATA SHEET - the Admin chooses which workshops may PASTE (many cells / rows from Excel) into the Data Sheet.
---            Admin > Workshops now has a "Paste from Excel in Data Sheet" tick for every workshop.  A workshop that is not ticked can still type
---            (and paste one single value); the "Paste from Excel" button and the multi-cell paste are off for its Users.  New workshops start NOT allowed.
---            Safe to run again.
--- ================================================================================================================
-alter table public.workshops add column if not exists paste_ok boolean not null default false;
-
-create or replace function public.ws_set_paste(p_name text, p_on boolean) returns boolean
-language plpgsql security definer set search_path = public as
-$$
-declare c public.profiles := public.tf_caller(); w public.workshops;
-begin
-  if c.user_id is null or c.role not in ('admin','creator') then raise exception 'Only an Admin can allow pasting.'; end if;
-  select * into w from public.workshops where name = p_name;
-  if w.name is null or (c.role = 'admin' and w.org_division is distinct from c.org_division) then raise exception 'Workshop not found in your division.'; end if;
-  update public.workshops set paste_ok = coalesce(p_on, false) where name = p_name;
-  return coalesce(p_on, false);
-end $$;
-revoke all on function public.ws_set_paste(text, boolean) from public, anon;
-grant execute on function public.ws_set_paste(text, boolean) to authenticated;
 notify pgrst, 'reload schema';
 
 -- ================================================================================================================
@@ -6133,4 +6080,40 @@ begin
 end $$;
 revoke all on function public.se_save_rows(text, jsonb) from public;
 grant execute on function public.se_save_rows(text, jsonb) to anon, authenticated;
+notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 135 : OIL RECOVERY SHEET (day wise): the DIRTY oil (B&C) is taken on the RETURN DATE of the transformer (it was the PR date before).
+--            It joins "Received During Month" of B&C Oil by itself, and every Oil Receive entry joins the Received row of its oil as before.
+--            Safe to run again.
+-- ================================================================================================================
+-- DTC per DAY and capacity: now by the RETURN DATE (the dirty oil comes when the transformer is returned): [[day, capacity, n], ...]
+create or replace function public.mat_dtc_d(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
+  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n) order by d, cap)
+                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n
+                             from public.data x
+                            where x.workshop = p_ws and not x.dup and x.return_date >= p_from and x.return_date <= p_to
+                            group by 1, 2) q), '[]'::jsonb);
+end $$;
+
+-- PRs of "Oil found below STD" per DAY (RETURN DATE now) and capacity: [[day, capacity, n, oil found], ...]
+create or replace function public.mat_low_adj_d(p_ws text, p_from date, p_to date) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
+  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
+  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
+  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n, f) order by d, cap)
+                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n, sum(l.oil_found) f
+                             from public.mat_low l join public.data x on x.workshop = l.workshop and upper(btrim(x.pr_no)) = upper(btrim(l.pr_no)) and not x.dup
+                            where l.workshop = p_ws and x.return_date >= p_from and x.return_date <= p_to
+                            group by 1, 2) q), '[]'::jsonb);
+end $$;
 notify pgrst, 'reload schema';
