@@ -3585,18 +3585,15 @@ function protHead(first, s) {
     '<tr><th class="g1">YES</th><th class="g1">NO</th><th class="g1">YES</th><th class="g1">NO</th><th class="g2">YES</th><th class="g2">NO</th><th class="g2">YES</th><th class="g2">NO</th><th>LT</th><th>HT</th></tr></thead>';
 }
 /* the 10 numbers of a row: TODAY [survey, LT yes, LT no, HT yes, HT no], TILL DATE [same]  (server order: survey, ly, ln, hy, hn) -> the display order is survey, LT yes, LT no, HT yes, HT no; % = LT / HT of TILL DATE */
-function protBuild(s, raw) {
-  var m = protMap(raw, s.ws), h = '', se = (typeof seIsSE === 'function') && seIsSE();
-  var tot = protSum(m, function () { return true; });
-  if (!se) {
-    h += '<div class="card k-prot"><h3>Protection summary - workshop wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb">' + protHead('WORKSHOP NAME', s) + '<tbody>';
-    s.top.rows.forEach(function (r) { h += protRow(esc(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; })); });
-    if (s.ws.length > 1) h += protRow('TOTAL', tot, 't');
-    h += '</tbody></table></div></div>';
-  }
-  h += '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb">' + protHead('DIVISION', s) + '<tbody>';
+function protBuild(s, raw) {      // ONE card at the very end: DIVISION wise; the workshops of every division come under "WORKSHOP WISE - tap to open" (like the other tables)
+  var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 13;
+  var hd = protHead('DIVISION', s), rows = hd.replace(/^<thead>|<\/thead>$/g, ''), rowsW = rows.replace(/<tr>/g, '<tr class="sew">').replace('>DIVISION<', '>WORKSHOP NAME<');
+  var h = '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
   s.div.rows.forEach(function (r) { var ks = {}; (r.keys || []).forEach(function (k) { ks[k] = 1; }); h += protRow(ewdH(r.label), protSum(m, function (k) { return ks[k]; }), r.t + (r.cls ? ' ' + r.cls : '')); });
-  if (s.ws.length > 1 || se) h += protRow('TOTAL', tot, 't');
+  if (s.ws.length > 1 || (typeof seIsSE === 'function' && seIsSE())) h += protRow('TOTAL', tot, 't');
+  h += '<tr class="setog"><td colspan="' + nc + '">WORKSHOP WISE</td></tr>' + rowsW.replace(/<th class="l" rowspan="3">/, '<th class="l" rowspan="3">');
+  s.top.rows.forEach(function (r) { h += protRow(esc(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), 'sew'); });
+  if (s.ws.length > 1) h += protRow('TOTAL', tot, 'sew t');
   return h + '</tbody></table></div></div>';
 }
 function protLoad(s) {
