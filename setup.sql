@@ -6081,39 +6081,3 @@ end $$;
 revoke all on function public.se_save_rows(text, jsonb) from public;
 grant execute on function public.se_save_rows(text, jsonb) to anon, authenticated;
 notify pgrst, 'reload schema';
-
--- ================================================================================================================
--- STEP 135 : OIL RECOVERY SHEET (day wise): the DIRTY oil (B&C) is taken on the RETURN DATE of the transformer (it was the PR date before).
---            It joins "Received During Month" of B&C Oil by itself, and every Oil Receive entry joins the Received row of its oil as before.
---            Safe to run again.
--- ================================================================================================================
--- DTC per DAY and capacity: now by the RETURN DATE (the dirty oil comes when the transformer is returned): [[day, capacity, n], ...]
-create or replace function public.mat_dtc_d(p_ws text, p_from date, p_to date) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-begin
-  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
-  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
-  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
-  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n) order by d, cap)
-                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n
-                             from public.data x
-                            where x.workshop = p_ws and not x.dup and x.return_date >= p_from and x.return_date <= p_to
-                            group by 1, 2) q), '[]'::jsonb);
-end $$;
-
--- PRs of "Oil found below STD" per DAY (RETURN DATE now) and capacity: [[day, capacity, n, oil found], ...]
-create or replace function public.mat_low_adj_d(p_ws text, p_from date, p_to date) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-begin
-  if not public.mr_ok() then raise exception 'No access to the M&R dashboard.'; end if;
-  if not (p_ws = any (public.my_workshops())) then raise exception 'This workshop is not yours.'; end if;
-  if p_from is null or p_to is null or p_from > p_to then raise exception 'Wrong date.'; end if;
-  if p_to - p_from > 3700 then raise exception 'Choose at most 10 years.'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_array(to_char(d, 'YYYY-MM-DD'), cap, n, f) order by d, cap)
-                     from (select x.return_date d, coalesce(x.capacity, 0)::int cap, count(*)::int n, sum(l.oil_found) f
-                             from public.mat_low l join public.data x on x.workshop = l.workshop and upper(btrim(x.pr_no)) = upper(btrim(l.pr_no)) and not x.dup
-                            where l.workshop = p_ws and x.return_date >= p_from and x.return_date <= p_to
-                            group by 1, 2) q), '[]'::jsonb);
-end $$;
-notify pgrst, 'reload schema';

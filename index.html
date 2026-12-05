@@ -3567,8 +3567,8 @@ function ageRange(s, b) {      // PR date range (DD.MM.YYYY) of an age bucket
   return b === 0 ? [x(0), x(0)] : b === 1 ? [x(1), x(1)] : b === 2 ? [x(3), x(2)] : b === 3 ? [x(5), x(4)] : ['', x(6)];
 }
 function zSpec(r, o) { o.divs = r.keys; if (r.ws) o.ws = r.ws; return o; }      // a zone row: the divisions of its circles (and the workshop, when the zone sits in one workshop)
-/* PROTECTION SUMMARY (STEP 132): the very last card of the R&R Summary.  Source = the HT / LT protection (Yes / No) typed in the Data Sheet, counted by the RETURN DATE:
- *   TODAY = return date is the chosen date, TILL DATE = return date from the From to the To date.  "Survey done" = a transformer whose HT or LT protection (Yes / No) is filled. */
+/* PROTECTION SUMMARY (STEP 132): the very last card of the R&R Summary.  Source = the HT / LT protection (Yes / No) typed in the Data Sheet, counted by the REPLACEMENT DATE:
+ *   TODAY = replacement date is the chosen date, TILL DATE = replacement date from the From to the To date.  "Survey done" = a transformer whose HT or LT protection (Yes / No) is filled. */
 var PROTC = {};
 function protZ() { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
 function protMap(raw, WS) {
@@ -3592,13 +3592,13 @@ function protBuild(s, raw) {      // the very last card of the R&R Summary.  Adm
   var wsRow = function (r, cls) { return protRow(ewdH(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), cls); };
   var h;
   if (!se) {
-    h = '<div class="card k-prot"><h3>Protection summary - workshop wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
+    h = '<div class="card k-prot"><h3>Protection summary - workshop wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by REPLACEMENT DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
     s.top.rows.forEach(function (r) { h += wsRow(r, ''); });
     if (s.ws.length > 1) h += protRow('TOTAL', tot, 't');
     return h + '</tbody></table></div></div>';
   }
   var divs = seDivList().filter(function (d) { return seDivWs(d).some(function (w) { return s.ws.indexOf(w) >= 0; }); }), inD = function (d) { var set = {}; seDivWs(d).forEach(function (w) { set[w] = 1; }); return function (k) { return set[k.split('\u0001')[0]]; }; };
-  h = '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by RETURN DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
+  h = '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by REPLACEMENT DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
   divs.forEach(function (d) { h += protRow(ewdH(d), protSum(m, inD(d)), ''); });
   if (divs.length > 1) h += protRow('TOTAL', tot, 't');
   h += '<tr class="setog"><td colspan="' + nc + '">WORKSHOP WISE</td></tr>' + rows.replace(/<tr>/g, '<tr class="sew">').replace('>DIVISION<', '>WORKSHOP NAME<');
@@ -3606,14 +3606,33 @@ function protBuild(s, raw) {      // the very last card of the R&R Summary.  Adm
   if (divs.length > 1) h += protRow('TOTAL', tot, 'sew t');
   return h + '</tbody></table></div></div>';
 }
+/* counted in the browser by the REPLACEMENT DATE (no SQL): the PRs replaced from the From to the To date (list_json metric 8), their HT / LT Yes-No from prot_map_json.
+   Output = the same rows the old server function gave: [workshop, division, survey, LT yes, LT no, HT yes, HT no] for TODAY, then the same 5 for TILL DATE. */
+function protCompute(s) {
+  return lmpFetch({ metric: 8, date: s.date, from: s.from, to: s.to }).then(function (rows) {
+    var keys = rows.map(function (r) { return [r[0], r[8]]; }), parts = [];
+    for (var i = 0; i < keys.length; i += 1500) parts.push(keys.slice(i, i + 1500));
+    return Promise.all(parts.map(function (ks) { return rpc('prot_map_json', { p_keys: ks }); })).then(function (a) {
+      var m = {}; a.forEach(function (x) { (x || []).forEach(function (y) { m[y[0] + '\u0001' + y[1]] = y; }); });
+      var out = {};
+      rows.forEach(function (r) {
+        var y = m[r[0] + '\u0001' + r[8]]; if (!y) return;      // survey not done: not counted
+        var ht = y[2], lt = y[3], k = r[0] + '\u0001' + (r[1] || ''), v = out[k] || (out[k] = [r[0], r[1] || '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        var add = function (o) { v[2 + o]++; if (lt === 'Yes') v[3 + o]++; if (lt === 'No') v[4 + o]++; if (ht === 'Yes') v[5 + o]++; if (ht === 'No') v[6 + o]++; };
+        add(5); if (r[16] === s.date) add(0);
+      });
+      return Object.keys(out).map(function (k) { return out[k]; });
+    });
+  });
+}
 function protLoad(s) {
   var box = $('protbox'); if (!box) return;
   var key = s.date + '|' + s.from + '|' + s.to, c = PROTC[key];
   if (c && Date.now() - c.t < 120000) { box.innerHTML = protBuild(s, c.v); return; }
-  rpc('prot_summary_json', { p_date: d2i(s.date), p_from: d2i(s.from), p_to: d2i(s.to) }).then(function (r) {
+  protCompute(s).then(function (r) {
     PROTC[key] = { t: Date.now(), v: r || [] }; if (SUM !== s) return; var b = $('protbox'); if (b) b.innerHTML = protBuild(s, r || []);
   }).catch(function (e) {
-    if (SUM !== s) return; var b = $('protbox'); if (b) b.innerHTML = '<div class="card"><h3>Protection summary</h3><div class="muted" style="padding:8px 12px">' + (/Could not find|schema cache|does not exist/i.test(e.message) ? 'Run the new setup.sql (STEP 132) once to see this table.' : esc(e.message)) + '</div></div>';
+    if (SUM !== s) return; var b = $('protbox'); if (b) b.innerHTML = '<div class="card"><h3>Protection summary</h3><div class="muted" style="padding:8px 12px">' + (/Could not find|schema cache|does not exist/i.test(e.message) ? 'HT / LT protection is not available yet: run the new setup.sql (STEP 116) once.' : esc(e.message)) + '</div></div>';
   });
 }
 function renderSummary(s, quiet) {
@@ -4134,11 +4153,11 @@ function sePasteSave(part) {
   part.forEach(function (it, i) {
     var mw = seWsMatch(it.r[0]), id = mw === null ? null : SE.map[mw]; if (mw !== null) it.r[0] = mw;
     if (id === null) { res.skipped++; var k1 = String(it.r[0] || '(empty)').trim(); gNo[k1] = (gNo[k1] || 0) + 1; return; }
-    var x = SE.byId[id]; if (!x.perms || !x.perms.paste) { res.skipped++; var k2 = x.name || x.label; gPm[k2] = (gPm[k2] || 0) + 1; return; }
+    var x = SE.byId[id]; if (!x.perms || !x.perms.paste) { res.skipped++; var k2 = x.name || x.label, gw = (gPm[k2] || (gPm[k2] = { n: 0, w: {} })); gw.n++; gw.w[mw] = (gw.w[mw] || 0) + 1; return; }
     var g = by[id] || (by[id] = { it: [], ix: [] }); g.it.push(it); g.ix.push(i);
   });
   Object.keys(gNo).forEach(function (k) { res.notes.push(gNo[k] + ' row(s) skipped: workshop "' + k + '" is not in your divisions.'); });
-  Object.keys(gPm).forEach(function (k) { res.notes.push(gPm[k] + ' row(s) skipped: ' + k + ' - pasting is not switched on for this division.'); });
+  Object.keys(gPm).forEach(function (k) { res.notes.push(gPm[k].n + ' row(s) skipped: ' + k + ' - pasting is not switched on for this division (' + Object.keys(gPm[k].w).sort().map(function (w) { return esc(w) + ' ' + gPm[k].w[w]; }).join(', ') + ').'); });
   return Promise.all(Object.keys(by).map(function (id) {
     var g = by[id], x = SE.byId[id];
     return SE.cl[id].rpc('se_save_rows', { p_code: x.code, p_items: g.it }).then(function (r) {
