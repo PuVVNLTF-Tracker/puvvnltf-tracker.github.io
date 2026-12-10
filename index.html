@@ -2345,7 +2345,7 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 #mkxp input.xfi[data-f=party]{min-width:190px}#mkxp input.xfi[data-f=remark]{min-width:200px}
 #mkxp input.xfi:focus,#mkxp select.xfi:focus{outline:2px solid #217346;outline-offset:-2px;background:#fff}
 #mkxp .xfdel{border:0;background:transparent;color:#c00000;cursor:pointer;font-size:15px;padding:0 6px}
-@media (max-width:700px){.ewd{display:none}}
+@media (max-width:900px){.ewd{display:none!important}}
 #mkuo{font-family:Calibri,"Segoe UI",Arial,sans-serif}
 #mkuo table.xgx{border-collapse:collapse;background:#fff;font-size:13.5px;width:auto;min-width:760px}
 #mkuo table.xgx th,#mkuo table.xgx td{border:1px solid #d0d0d0;padding:3px 6px;color:#000;background:#fff;text-align:center;vertical-align:middle;height:26px}
@@ -2976,7 +2976,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
   <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel</h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
-  <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel (with the heading row, or without it) and paste them here. Column order without a heading row: <b>Workshop, Division, Substation, Feeder, Place of damage, Capacity, Complain no, PR NO, PR DATE, JE name, JE mobile, Firm, Issue date, Driver, Driver mobile, Replacement date, Return date, Remark</b>. With a heading row the columns are found by their names. Dates: DD.MM.YYYY.</div>
+  <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. JE mobile, Firm, Issue date, Driver, Driver mobile, Replacement date, Return date and Remark are typed by hand. Dates: DD.MM.YYYY.</div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
   <div id="xmsg"></div>
   <div class="bar" style="margin-top:8px"><button class="btn" id="xgo">Save these rows</button></div>
@@ -3570,24 +3570,24 @@ function zSpec(r, o) { o.divs = r.keys; if (r.ws) o.ws = r.ws; return o; }      
 /* PROTECTION SUMMARY (STEP 132): the very last card of the R&R Summary.  Source = the HT / LT protection (Yes / No) typed in the Data Sheet, counted by the REPLACEMENT DATE:
  *   TODAY = replacement date is the chosen date, TILL DATE = replacement date from the From to the To date.  "Survey done" = a transformer whose HT or LT protection (Yes / No) is filled. */
 var PROTC = {};
-function protZ() { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
+function protZ() { return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
 function protMap(raw, WS) {
-  var m = {}; (raw || []).forEach(function (r) { var k = (WS.indexOf(r[0]) >= 0 ? r[0] : '') + '\u0001' + r[1], v = m[k] || (m[k] = protZ()); for (var i = 0; i < 10; i++) v[i] += (+r[2 + i] || 0); });
+  var m = {}; (raw || []).forEach(function (r) { var k = (WS.indexOf(r[0]) >= 0 ? r[0] : '') + '\u0001' + r[1], v = m[k] || (m[k] = protZ()); for (var i = 0; i < 12; i++) v[i] += (+r[2 + i] || 0); });
   return m;
 }
-function protSum(m, test) { var v = protZ(); for (var k in m) if (test(k)) for (var i = 0; i < 10; i++) v[i] += m[k][i]; return v; }
+function protSum(m, test) { var v = protZ(); for (var k in m) if (test(k)) for (var i = 0; i < 12; i++) v[i] += m[k][i]; return v; }
 function protPc(y, n) { return (y + n) ? (Math.round(y * 1000 / (y + n)) / 10).toFixed(1) + '%' : '-'; }
 function protRow(label, v, cls) {
-  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + label + '</td>' + v.map(function (x) { return '<td>' + (x ? x : '<span class="z">0</span>') + '</td>'; }).join('') + '<td>' + protPc(v[6], v[7]) + '</td><td>' + protPc(v[8], v[9]) + '</td></tr>';
+  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + label + '</td>' + v.map(function (x) { return '<td>' + (x ? x : '<span class="z">0</span>') + '</td>'; }).join('') + '<td>' + protPc(v[8], v[9]) + '</td><td>' + protPc(v[10], v[11]) + '</td></tr>';
 }
 function protHead(first, s) {
-  return '<thead><tr><th class="l" rowspan="3">' + first + '</th><th class="g1" colspan="5">TODAY (' + esc(s.date) + ')</th><th class="g2" colspan="5">TILL DATE (' + esc(s.from) + ' - ' + esc(s.to) + ')</th><th rowspan="2" colspan="2">PERCENTAGE OF PROTECTION INSTALLED</th></tr>' +
-    '<tr><th class="g1" rowspan="2">SURVEY DONE</th><th class="g1" colspan="2">LT PROTECTION</th><th class="g1" colspan="2">HT PROTECTION</th><th class="g2" rowspan="2">SURVEY DONE</th><th class="g2" colspan="2">LT PROTECTION</th><th class="g2" colspan="2">HT PROTECTION</th></tr>' +
+  return '<thead><tr><th class="l" rowspan="3">' + first + '</th><th class="g1" colspan="6">TODAY (' + esc(s.date) + ')</th><th class="g2" colspan="6">TILL DATE (' + esc(s.from) + ' - ' + esc(s.to) + ')</th><th rowspan="2" colspan="2">PERCENTAGE OF PROTECTION INSTALLED</th></tr>' +
+    '<tr><th class="g1" rowspan="2">TOTAL PR</th><th class="g1" rowspan="2">SURVEY DONE</th><th class="g1" colspan="2">LT PROTECTION</th><th class="g1" colspan="2">HT PROTECTION</th><th class="g2" rowspan="2">TOTAL PR</th><th class="g2" rowspan="2">SURVEY DONE</th><th class="g2" colspan="2">LT PROTECTION</th><th class="g2" colspan="2">HT PROTECTION</th></tr>' +
     '<tr><th class="g1">YES</th><th class="g1">NO</th><th class="g1">YES</th><th class="g1">NO</th><th class="g2">YES</th><th class="g2">NO</th><th class="g2">YES</th><th class="g2">NO</th><th>LT</th><th>HT</th></tr></thead>';
 }
 /* the 10 numbers of a row: TODAY [survey, LT yes, LT no, HT yes, HT no], TILL DATE [same]  (server order: survey, ly, ln, hy, hn) -> the display order is survey, LT yes, LT no, HT yes, HT no; % = LT / HT of TILL DATE */
 function protBuild(s, raw) {      // the very last card of the R&R Summary.  Admin / User: WORKSHOP wise.  SE Workshop: DIVISION wise (EWD AZAMGARH, EWD BASTI ...) and the workshops under "WORKSHOP WISE - tap to open"
-  var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 13, se = (typeof seIsSE === 'function') && seIsSE();
+  var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 15, se = (typeof seIsSE === 'function') && seIsSE();
   var hd = protHead(se ? 'DIVISION' : 'WORKSHOP NAME', s), rows = hd.replace(/^<thead>|<\/thead>$/g, '');
   var wsRow = function (r, cls) { return protRow(ewdH(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), cls); };
   var h;
@@ -3607,7 +3607,7 @@ function protBuild(s, raw) {      // the very last card of the R&R Summary.  Adm
   return h + '</tbody></table></div></div>';
 }
 /* counted in the browser by the REPLACEMENT DATE (no SQL): the PRs replaced from the From to the To date (list_json metric 8), their HT / LT Yes-No from prot_map_json.
-   Output = the same rows the old server function gave: [workshop, division, survey, LT yes, LT no, HT yes, HT no] for TODAY, then the same 5 for TILL DATE. */
+   Output = [workshop, division, TOTAL PR, survey, LT yes, LT no, HT yes, HT no] for TODAY, then the same 6 for TILL DATE. */
 function protCompute(s) {
   return lmpFetch({ metric: 8, date: s.date, from: s.from, to: s.to }).then(function (rows) {
     var keys = rows.map(function (r) { return [r[0], r[8]]; }), parts = [];
@@ -3616,10 +3616,12 @@ function protCompute(s) {
       var m = {}; a.forEach(function (x) { (x || []).forEach(function (y) { m[y[0] + '\u0001' + y[1]] = y; }); });
       var out = {};
       rows.forEach(function (r) {
-        var y = m[r[0] + '\u0001' + r[8]]; if (!y) return;      // survey not done: not counted
-        var ht = y[2], lt = y[3], k = r[0] + '\u0001' + (r[1] || ''), v = out[k] || (out[k] = [r[0], r[1] || '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        var add = function (o) { v[2 + o]++; if (lt === 'Yes') v[3 + o]++; if (lt === 'No') v[4 + o]++; if (ht === 'Yes') v[5 + o]++; if (ht === 'No') v[6 + o]++; };
-        add(5); if (r[16] === s.date) add(0);
+        var y = m[r[0] + '\u0001' + r[8]], k = r[0] + '\u0001' + (r[1] || ''), v = out[k] || (out[k] = [r[0], r[1] || '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), td = r[16] === s.date;
+        v[8]++; if (td) v[2]++;      // TOTAL PR: every PR replaced in the period / today
+        if (!y) return;      // survey not done: only in TOTAL PR
+        var ht = y[2], lt = y[3];
+        var add = function (o) { v[3 + o]++; if (lt === 'Yes') v[4 + o]++; if (lt === 'No') v[5 + o]++; if (ht === 'Yes') v[6 + o]++; if (ht === 'No') v[7 + o]++; };
+        add(6); if (td) add(0);
       });
       return Object.keys(out).map(function (k) { return out[k]; });
     });
@@ -4014,9 +4016,8 @@ $('dt').addEventListener('paste', function (e) {       // several rows copied fr
   var t = (e.clipboardData || window.clipboardData).getData('text');
   if (!/[\t\n\r]/.test(String(t).replace(/[\r\n]+$/, ''))) { if (rgMulti() && sheetFill(String(t).trim())) e.preventDefault(); return; }      // one single value: normal paste (into a selected range: fills all of it)
   e.preventDefault();
-  var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (er) { return msg('dmsg', esc(er.message), 'err'); }
-  var src = rows.slice(m.start); if (!src.length) return;
-  if (m.start === 0 && rows[0].length < 8) { sheetPasteBlock(inp, rows); return; }      // a small block (a column or two): pasted at the cell, like Excel
+  var rows, m; try { rows = parseTSV(t); if (!mapHead(rows) && rows[0].length < 8) { sheetPasteBlock(inp, rows); return; } m = mapCols(rows); } catch (er) { return msg('dmsg', er.message, 'err'); }
+  var src = rows.slice(m.start); if (!src.length) return;      // a small block (a column or two): pasted at the cell, like Excel
   if (src.length > 300) return msg('dmsg', 'More than 300 rows: please use the "Paste from Excel" button.', 'err');
   DROWS = DROWS.filter(function (r) { return !isBlankNew(r); });
   var add = src.map(function (s2) {
@@ -4092,29 +4093,36 @@ $('dpr').onclick = function () {
   printHtml('PR list ' + DLOADED + ' (' + v.length + ' records)', h + '</tbody></table>');
 };
 /* ---- paste from Excel ---- */
+/* Paste from Excel: the columns are found by the NAMES in the heading row, in ANY order.  Only these 10 columns are taken (the SAP report names; the sheet's own names work too).
+   If one of them is missing nothing is pasted.  JE mobile, Firm, Issue date, Driver, Driver mobile, Replacement date, Return date and Remark are always typed by hand (they are ignored in a paste). */
+var PASTE_COLS = [
+  [0, 'Workshop Plant Name', ['WORKSHOPPLANTNAME', 'WORKSHOP']],
+  [1, 'Receiving Plant Name', ['RECEIVINGPLANTNAME', 'DIVISION']],
+  [2, 'Substation Name', ['SUBSTATIONNAME', 'SUBSTATION']],
+  [3, 'Feeder Name', ['FEEDERNAME', 'FEEDER']],
+  [4, 'Place of Damaged Transformer', ['PLACEOFDAMAGEDTRANSFORMER', 'PLACEOFDAMAGE']],
+  [5, 'Repaired Mat. Desc.', ['REPAIREDMATDESC', 'REPAIREDMATERIALDESC', 'CAPACITY']],
+  [7, 'Complaint No', ['COMPLAINTNO', 'COMPLAINTNUMBER', 'COMPLAINNUMBER', 'COMPLAINNO']],
+  [8, 'Indent No.', ['INDENTNO', 'INDENTNUMBER', 'PRNO']],
+  [9, 'Indent Created Date', ['INDENTCREATEDDATE', 'PRDATE']],
+  [10, 'Indent Creator Name', ['INDENTCREATORNAME', 'JENAME']]
+];
+function mapHead(rows) {      // null = no heading row in the first 5 rows
+  for (var h = 0; h < Math.min(5, rows.length); h++) {
+    var hdr = rows[h].map(function (c) { return String(c == null ? '' : c).toUpperCase().replace(/[^A-Z0-9]/g, ''); }), idx = ALLCOLS.map(function () { return -1; }), found = 0, missing = [];
+    PASTE_COLS.forEach(function (pc) {
+      var j = -1; pc[2].some(function (al) { var q = hdr.indexOf(al); if (q >= 0) { j = q; return true; } return false; });
+      if (j >= 0) { idx[pc[0]] = j; found++; } else missing.push(pc[1]);
+    });
+    if (found >= 3) return { start: h + 1, idx: idx, missing: missing };
+  }
+  return null;
+}
 function mapCols(rows) {
-  for (var h = 0; h < Math.min(3, rows.length); h++) {
-    var hdr = rows[h].map(function (c) { return String(c).replace(/\s+/g, ' ').trim().toUpperCase(); });
-    if (hdr.indexOf('PR NO') >= 0 || hdr.indexOf('PR NO.') >= 0) {
-      var idx = ALLCOLS.map(function (c) { return hdr.indexOf(c.toUpperCase()); });
-      if (idx[8] < 0) idx[8] = Math.max(hdr.indexOf('PR NO'), hdr.indexOf('PR NO.'));
-      if (idx[9] < 0) throw new Error('The "PR DATE" column was not found in the header.');
-      return { start: h + 1, idx: idx };
-    }
-  }
-  var hasWs = function (v) { var t = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return WSL.some(function (w) { return w.toUpperCase().replace(/[^A-Z0-9]/g, '') === t; }); };
-  var off = (rows[0] && !hasWs(rows[0][0]) && (hasWs(rows[0][1]) || (/^#?\d*$/.test(String(rows[0][0]).trim()) && String(rows[0][1] || '').trim() !== '' && !/^\d+$/.test(String(rows[0][1]).trim())))) ? 1 : 0;      // a "#" column in front
-  // no heading row: find the PR DATE column (the first date after the PR NO) to know which layout was copied
-  var isD = function (v) { v = String(v == null ? '' : v).trim(); return /^\d{1,2}[.\/-]\d{1,2}[.\/-]\d{2,4}$/.test(v) || /^\d{4}-\d{2}-\d{2}/.test(v); };
-  var nR = Math.min(rows.length, 40), dc = -1;
-  for (var c = off + 6; c <= off + 11 && dc < 0; c++) {
-    var tot = 0, ok = 0; for (var k = 0; k < nR; k++) { var v = rows[k][c]; if (v == null || String(v).trim() === '') continue; tot++; if (isD(v)) ok++; }
-    if (tot && ok / tot >= 0.8) dc = c;
-  }
-  var rel = dc - off;
-  if (dc >= 0 && rel === 9) return { start: 0, idx: ALLCOLS.map(function (c, i) { return i + off; }) };       // an old sheet WITH the Category column
-  // normal layout (no Category, no TIME): Workshop, Division, Substation, Feeder, Place, Capacity, Complain no, PR NO, PR DATE, JE name ...
-  return { start: 0, idx: ALLCOLS.map(function (c, i) { var j = i < 6 ? i : i === 6 || i === 17 ? -1 : i < 17 ? i - 1 : i - 2; return j < 0 ? -1 : j + off; }) };
+  var m = mapHead(rows);
+  if (!m) throw new Error('Nothing was pasted: the heading row is missing. Copy the rows WITH the heading row (' + PASTE_COLS.map(function (c) { return c[1]; }).join(', ') + ').');
+  if (m.missing.length) throw new Error('Nothing was pasted: these column(s) are missing in the heading row: <b>' + m.missing.map(esc).join(', ') + '</b>. Copy all the columns (any order is fine).');
+  return { start: m.start, idx: m.idx };
 }
 function pasteDiag(items) {      // plain-words reason summary of the pasted rows (checked in the browser) - shown when rows are skipped
   var nk = function (v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, mine = WSL.map(nk), badWs = {}, noPr = 0, badDt = 0, badDtEx = {}, nWs = 0;
@@ -4169,7 +4177,7 @@ function sePasteSave(part) {
 }
 $('xgo').onclick = function () {
   var t = $('xta').value; if (!t.trim()) return msg('xmsg', 'Paste the rows first.', 'err');
-  var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (e) { return msg('xmsg', esc(e.message), 'err'); }
+  var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (e) { return msg('xmsg', e.message, 'err'); }
   var items = [], lines = [];
   for (var k = m.start; k < rows.length; k++) {
     var src = rows[k]; if (!src.some(function (v) { return String(v).trim() !== ''; })) continue;
@@ -9981,7 +9989,7 @@ function seSumCell(base, cells, dv) {          // a copy of one cell holding the
   else if (lk) { lk.ws = dv === '*' ? null : 'DIV::' + dv; lk.t = (dv === '*' ? 'TOTAL' : dv) + (lk.t && lk.t.indexOf(' - ') >= 0 ? lk.t.slice(lk.t.indexOf(' - ')) : ''); txt = '<a class="n" data-s=\'' + esc(JSON.stringify(lk)).replace(/'/g, '&#39;') + '\'>' + txt + '</a>'; }
   c.innerHTML = txt; return c;
 }
-function ewdH(n) { return esc(n).replace(/^(EWD[\s\-]*)/i, '<span class="ewd">$1</span>'); }
+function ewdH(n) { return esc(n).replace(/^((?:EWD|EWC)[\s\-]*)/i, '<span class="ewd">$1</span>'); }
 function seDivRow(name, wsRows, tpl, cls) {
   var tr = tpl.cloneNode(true); tr.className = cls || ''; var i, n = tr.cells.length, dvn = name === 'TOTAL' ? '*' : String(name).replace(/ TOTAL$/, '');
   for (i = 0; i < n; i++) {
