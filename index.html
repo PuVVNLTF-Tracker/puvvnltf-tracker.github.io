@@ -3582,7 +3582,7 @@ function protRow(label, v, cls) {
 }
 function protHead(first, s) {
   return '<thead><tr><th class="l" rowspan="3">' + first + '</th><th class="g1" colspan="6">TODAY (' + esc(s.date) + ')</th><th class="g2" colspan="6">TILL DATE (' + esc(s.from) + ' - ' + esc(s.to) + ')</th><th rowspan="2" colspan="2">PERCENTAGE OF PROTECTION INSTALLED</th></tr>' +
-    '<tr><th class="g1" rowspan="2">TOTAL PR</th><th class="g1" rowspan="2">SURVEY DONE</th><th class="g1" colspan="2">LT PROTECTION</th><th class="g1" colspan="2">HT PROTECTION</th><th class="g2" rowspan="2">TOTAL PR</th><th class="g2" rowspan="2">SURVEY DONE</th><th class="g2" colspan="2">LT PROTECTION</th><th class="g2" colspan="2">HT PROTECTION</th></tr>' +
+    '<tr><th class="g1" rowspan="2">TOTAL REPLACED</th><th class="g1" rowspan="2">SURVEY DONE</th><th class="g1" colspan="2">LT PROTECTION</th><th class="g1" colspan="2">HT PROTECTION</th><th class="g2" rowspan="2">TOTAL REPLACED</th><th class="g2" rowspan="2">SURVEY DONE</th><th class="g2" colspan="2">LT PROTECTION</th><th class="g2" colspan="2">HT PROTECTION</th></tr>' +
     '<tr><th class="g1">YES</th><th class="g1">NO</th><th class="g1">YES</th><th class="g1">NO</th><th class="g2">YES</th><th class="g2">NO</th><th class="g2">YES</th><th class="g2">NO</th><th>LT</th><th>HT</th></tr></thead>';
 }
 /* the 10 numbers of a row: TODAY [survey, LT yes, LT no, HT yes, HT no], TILL DATE [same]  (server order: survey, ly, ln, hy, hn) -> the display order is survey, LT yes, LT no, HT yes, HT no; % = LT / HT of TILL DATE */
@@ -3617,7 +3617,7 @@ function protCompute(s) {
       var out = {};
       rows.forEach(function (r) {
         var y = m[r[0] + '\u0001' + r[8]], k = r[0] + '\u0001' + (r[1] || ''), v = out[k] || (out[k] = [r[0], r[1] || '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), td = r[16] === s.date;
-        v[8]++; if (td) v[2]++;      // TOTAL PR: every PR replaced in the period / today
+        v[8]++; if (td) v[2]++;      // TOTAL REPLACED: every PR replaced in the period / today
         if (!y) return;      // survey not done: only in TOTAL PR
         var ht = y[2], lt = y[3];
         var add = function (o) { v[3 + o]++; if (lt === 'Yes') v[4 + o]++; if (lt === 'No') v[5 + o]++; if (ht === 'Yes') v[6 + o]++; if (ht === 'No') v[7 + o]++; };
