@@ -3640,7 +3640,7 @@ function protLoad(s) {
 function renderSummary(s, quiet) {
   var multi = s.ws.length > 1, h = '';
   h += '<div class="card k-ws"><h3>Workshop wise summary</h3><div class="wrap tbl11d"><table>' + head11('WORKSHOP NAME', s) + '<tbody>';
-  s.top.rows.forEach(function (r) { h += '<tr><td class="l">' + esc(r.label) + '</td>' + cells11(r.v, S({ ws: r.ws }), r.label) + '</tr>'; });
+  s.top.rows.forEach(function (r) { h += '<tr><td class="l">' + ewdH(r.label) + '</td>' + cells11(r.v, S({ ws: r.ws }), r.label) + '</tr>'; });
   if (multi) h += '<tr class="t"><td class="l">TOTAL</td>' + cells11(s.top.total, S({}), 'TOTAL') + '</tr>';
   h += '</tbody></table></div></div>';
   h += '<div class="card k-div' + (DIVOPEN ? '' : ' col') + '"><h3 title="Click to open / close">Division wise summary</h3><div class="wrap tbl11d"><table>' + head11('DIVISION', s) + '<tbody>';
@@ -3652,7 +3652,7 @@ function renderSummary(s, quiet) {
   var tot = [0, 0, 0, 0, 0];
   s.age.forEach(function (r) {
     var sum = 0; r.v.forEach(function (v, i) { sum += v; tot[i] += v; });
-    h += '<tr><td class="l">' + esc(r.ws) + '</td>' + r.v.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, ws: r.ws, prdFrom: g[0], prdTo: g[1] }), r.ws + ' - pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td class="sub"><b>' + N(sum, S({ metric: 9, ws: r.ws }), r.ws + ' - pending for issue') + '</b></td></tr>';
+    h += '<tr><td class="l">' + ewdH(r.ws) + '</td>' + r.v.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, ws: r.ws, prdFrom: g[0], prdTo: g[1] }), r.ws + ' - pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td class="sub"><b>' + N(sum, S({ metric: 9, ws: r.ws }), r.ws + ' - pending for issue') + '</b></td></tr>';
   });
   if (multi) { var all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4]; h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, prdFrom: g[0], prdTo: g[1] }), 'Pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td>' + N(all, S({ metric: 9 }), 'Pending for issue') + '</td></tr>'; }
   h += '</tbody></table></div></div>';
@@ -7753,7 +7753,7 @@ function mrSumKitDraw(K0, el0, p0) {
     '<div class="wrap"><table class="mkt" id="' + P + 'itt"><thead><tr><th class="l">KITTY</th>' + KCAPS.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '<th>TOTAL</th></tr></thead><tbody>';
   ord.forEach(function (w) {
     var j = r.ws.indexOf(w) + 1, s2 = 0;
-    h += '<tr><td class="l"' + wsAttr(w) + '>' + esc(w) + '</td>' + KCAPS.map(function (c, i) { var v = V[c] ? V[c][j] : null; if (v == null) return '<td class="muted">-</td>'; s2 += v; tot[i] += v; return '<td class="' + (v < 0 ? 'neg' : '') + '">' + v + '</td>'; }).join('') + '<td class="' + (s2 < 0 ? 'neg' : '') + '"><b>' + s2 + '</b></td></tr>'; gt += s2;
+    h += '<tr><td class="l"' + wsAttr(w) + '>' + ewdH(w) + '</td>' + KCAPS.map(function (c, i) { var v = V[c] ? V[c][j] : null; if (v == null) return '<td class="muted">-</td>'; s2 += v; tot[i] += v; return '<td class="' + (v < 0 ? 'neg' : '') + '">' + v + '</td>'; }).join('') + '<td class="' + (s2 < 0 ? 'neg' : '') + '"><b>' + s2 + '</b></td></tr>'; gt += s2;
   });
   h += '<tr class="t kgt"><td class="l">TOTAL</td>' + tot.map(function (v) { return '<td class="' + (v < 0 ? 'neg' : '') + '"><b>' + v + '</b></td>'; }).join('') + '<td class="' + (gt < 0 ? 'neg' : '') + '"><b>' + gt + '</b></td></tr></tbody></table></div>';
   if ((r.nobase || []).length) h += '<div class="muted" style="font-size:12px;margin-top:6px">Kitty not started on this date for: ' + esc(r.nobase.join(', ')) + '.</div>';

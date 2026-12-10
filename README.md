@@ -605,3 +605,4 @@ Step 111 - Keeping time: R&R 3 years (oldest 12 months go in the 4th year), comp
 160. v94 (NO SQL, cache tt-mr163): Protection summary - column heading TOTAL PR renamed TOTAL REPLACED.
 161. v95 (NO SQL, cache tt-mr164): Paste from Excel without a heading row is accepted when the data has the 10 columns in the standard order (Workshop, Receiving Plant, Substation, Feeder, Place, Capacity, Complaint No, PR No, PR Date, JE name) and the 9th column is a date. With a heading row the names still decide (any order).
 162. v96 (NO SQL, cache tt-mr165): Capacity wise summary - AVERAGE PR PER DAY is under "tap to open" (Admin: below the table; SE: division wise first, then the workshops). EWD / EWC prefix is hidden on mobile in the capacity table headings too.
+163. v97 (NO SQL, cache tt-mr166): mobile - EWC / EWD prefix also hidden in the workshop names of the Workshop wise, Pending for issue age wise and Pending summary tables.
