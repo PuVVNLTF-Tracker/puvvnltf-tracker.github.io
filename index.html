@@ -3519,7 +3519,7 @@ function LK(label, spec, title) { spec.t = title; return '<a class="n" data-s=\'
 function heat(v, mx, p) { if (!v || !mx) return ''; var r = v / mx; return p + (r > 0.75 ? 4 : r > 0.5 ? 3 : r > 0.25 ? 2 : 1); }
 function tdx(cls, html) { cls = cls.filter(Boolean).join(' '); return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>'; }
 function capLbl(c) { return c ? c : 'Unknown'; }
-function capAll(s) {
+function capAll(s, part) {      // part: 'main' = without the AVERAGE group, 'avg' = only the AVERAGE group, none = all
   var cols = s.ws, multi = cols.length > 1, idx = cols.map(function (w) { return s.wsAll.indexOf(w); });
   var G = [
     { t: 'PENDING FOR ISSUE', m: s.capIssue, metric: 9, name: 'Pending for Issue', c: 'g1' },
@@ -3527,11 +3527,11 @@ function capAll(s) {
     { t: 'PENDING FOR RETURN', m: s.capPendRet, metric: 13, name: 'Pending for Return', c: 'g1' },
     { t: 'PR RECEIVED', m: s.capPR, metric: 6, name: 'PR Received', c: 'g2' },
     { t: 'AVERAGE PR PER DAY', m: s.capPR, avg: true, c: 'g2' }
-  ].filter(function (g) { return g.m || g.avg; }), span = cols.length + (multi ? 1 : 0);
+  ].filter(function (g) { return (g.m || g.avg) && (part === 'avg' ? g.avg : part === 'main' ? !g.avg : true); }), span = cols.length + (multi ? 1 : 0);
   var mxG = G.map(function (g) { var mx = 0; s.caps.forEach(function (cp) { idx.forEach(function (i) { if (g.m[cp][i] > mx) mx = g.m[cp][i]; }); }); return mx; });
   var h = '<div class="card k-cap"><h3>Capacity wise summary <span class="muted" style="text-transform:none">(pending till ' + s.to + ' &middot; PR ' + s.from + ' to ' + s.to + ' &middot; ' + s.days + ' days)</span></h3><div class="wrap tbl11d capt"><table><tr><th class="l" rowspan="2">CAPACITY IN KVA</th>' +
     G.map(function (g) { return '<th class="' + g.c + '" colspan="' + span + '">' + ((g.metric === 9 || g.metric === 10 || g.metric === 13) ? LK(g.t, S({ metric: g.metric }), g.name + ' - all') : g.t) + '</th>'; }).join('') + '</tr><tr>' +
-    G.map(function () { return cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + (multi ? '<th>TOTAL</th>' : ''); }).join('') + '</tr>';
+    G.map(function () { return cols.map(function (c) { return '<th>' + ewdH(c) + '</th>'; }).join('') + (multi ? '<th>TOTAL</th>' : ''); }).join('') + '</tr>';
   var tot = G.map(function () { return cols.map(function () { return 0; }); });
   s.caps.forEach(function (cp) {
     var any = false, cells = '';
@@ -3656,7 +3656,8 @@ function renderSummary(s, quiet) {
   });
   if (multi) { var all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4]; h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, prdFrom: g[0], prdTo: g[1] }), 'Pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td>' + N(all, S({ metric: 9 }), 'Pending for issue') + '</td></tr>'; }
   h += '</tbody></table></div></div>';
-  h += capAll(s);
+  if (seIsSE()) h += capAll(s);      // SE: the division / workshop split is done afterwards (seCapCard)
+  else { var cm = capAll(s, 'main'), ca = capAll(s, 'avg'); h += cm.slice(0, cm.length - 6) + '<div class="setog">AVERAGE PR PER DAY</div><div class="sebody"><div class="sedn">AVERAGE PR PER DAY</div>' + ca.slice(ca.indexOf('<div class="wrap'), ca.length - 6) + '</div></div>'; }
   h += '<div id="protbox"></div>';
   var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); protLoad(s); if (typeof renderRingCard === 'function') renderRingCard(s);
   if (typeof hsFitSoon === 'function') { hsFitSoon(); hsCount(); }
@@ -10047,7 +10048,7 @@ function seColTable(src, mode, keep) {      // mode = 'div' (a column per divisi
     for (i = 0; i < gr.n; i++) ws.push({ w: names[gr.start + i], c: cells[gr.start + i + off] });
     var totc = gr.tot ? cells[gr.start + gr.n + off] : null;
     if (mode === 'div') {
-      divs.forEach(function (d) { var m = ws.filter(function (x) { return seDivOf(x.w) === d; }); if (!m.length) return; if (isHead1) { var th = m[0].c.cloneNode(true); th.textContent = d; th.removeAttribute('data-ws'); out.push(th); } else out.push(seSumCell(m[0].c, m.map(function (x) { return x.c; }), d)); });
+      divs.forEach(function (d) { var m = ws.filter(function (x) { return seDivOf(x.w) === d; }); if (!m.length) return; if (isHead1) { var th = m[0].c.cloneNode(true); th.innerHTML = ewdH(d); th.removeAttribute('data-ws'); out.push(th); } else out.push(seSumCell(m[0].c, m.map(function (x) { return x.c; }), d)); });
       if (totc) out.push(totc);
     } else {
       var m2 = ws.filter(function (x) { return seDivOf(x.w) === mode; }); m2.forEach(function (x) { out.push(x.c); });
@@ -10071,9 +10072,10 @@ function seColTable(src, mode, keep) {      // mode = 'div' (a column per divisi
 function seCapCard(card, keep) {              // capacity table -> division columns; the workshop columns of each division under "tap to open"
   var wrap = card.querySelector('.wrap'), src = wrap && wrap.querySelector('table'); if (!src) return;
   [].forEach.call(card.querySelectorAll('.capsplit'), function (x) { x.parentNode.removeChild(x); }); wrap.classList.remove('capfull');
-  var top = seColTable(src, 'div', keep); if (!top) return;
-  var tg = document.createElement('div'); tg.className = 'setog'; tg.textContent = 'WORKSHOP WISE';
+  var avgRe = /AVERAGE PR PER DAY/, hasAvg = keep && keep.test('AVERAGE PR PER DAY'), top = seColTable(src, 'div', hasAvg ? /^(?!.*AVERAGE)(?=.*(PENDING FOR ISSUE|PR RECEIVED))/ : keep); if (!top) return;
+  var tg = document.createElement('div'); tg.className = 'setog'; tg.textContent = hasAvg ? 'AVERAGE PR PER DAY & WORKSHOP WISE' : 'WORKSHOP WISE';
   var body = document.createElement('div'); body.className = 'sebody';
+  if (hasAvg) { var at = seColTable(src, 'div', avgRe); if (at) { var aw = document.createElement('div'); aw.className = 'wrap tbl11d capt'; var an = document.createElement('div'); an.className = 'sedn'; an.textContent = 'AVERAGE PR PER DAY - division wise'; aw.appendChild(at); body.appendChild(an); body.appendChild(aw); } }
   seDivListT([].slice.call(src.rows[1] ? src.rows[1].cells : []).map(seTxt)).forEach(function (d) {
     var tb = seColTable(src, d, keep); if (!tb) return; var w = document.createElement('div'); w.className = 'wrap tbl11d capt';
     var nm = document.createElement('div'); nm.className = 'sedn'; nm.textContent = d; w.appendChild(tb); body.appendChild(nm); body.appendChild(w);
