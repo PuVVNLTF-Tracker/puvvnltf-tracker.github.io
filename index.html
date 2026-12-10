@@ -2976,7 +2976,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
   <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel</h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
-  <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. JE mobile, Firm, Issue date, Driver, Driver mobile, Replacement date, Return date and Remark are typed by hand. Dates: DD.MM.YYYY.</div>
+  <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. JE mobile, Firm, Issue date, Driver, Driver mobile, Replacement date, Return date and Remark are typed by hand. Dates: DD.MM.YYYY.</div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
   <div id="xmsg"></div>
   <div class="bar" style="margin-top:8px"><button class="btn" id="xgo">Save these rows</button></div>
@@ -4120,7 +4120,14 @@ function mapHead(rows) {      // null = no heading row in the first 5 rows
 }
 function mapCols(rows) {
   var m = mapHead(rows);
-  if (!m) throw new Error('Nothing was pasted: the heading row is missing. Copy the rows WITH the heading row (' + PASTE_COLS.map(function (c) { return c[1]; }).join(', ') + ').');
+  if (!m) {      // no heading row: accepted when the data is in the standard order of the 10 columns (PASTE_COLS order) - the 9th column must look like a date
+    var r0 = rows.filter(function (r) { return r.some(function (v) { return String(v).trim() !== ''; }); })[0];
+    if (r0 && r0.length >= PASTE_COLS.length && /^(\d{1,2}[.\-\/]\d{1,2}[.\-\/]\d{2,4}|\d{4}-\d{2}-\d{2}.*|\d{5})$/.test(String(r0[8] == null ? '' : r0[8]).trim())) {
+      var ix = ALLCOLS.map(function () { return -1; }); PASTE_COLS.forEach(function (pc, i) { ix[pc[0]] = i; });
+      return { start: 0, idx: ix };
+    }
+  }
+  if (!m) throw new Error('Nothing was pasted: the heading row is missing. Copy the rows WITH the heading row, or paste the data WITHOUT heading in this order: ' + PASTE_COLS.map(function (c) { return c[1]; }).join(', ') + '.');
   if (m.missing.length) throw new Error('Nothing was pasted: these column(s) are missing in the heading row: <b>' + m.missing.map(esc).join(', ') + '</b>. Copy all the columns (any order is fine).');
   return { start: m.start, idx: m.idx };
 }

@@ -603,3 +603,4 @@ Step 111 - Keeping time: R&R 3 years (oldest 12 months go in the 4th year), comp
 158. v92 (NO SQL, cache tt-mr161): Protection summary - new TOTAL PR column before SURVEY DONE in both TODAY and TILL DATE (all PRs replaced in that day / period, survey done or not).
 159. v93 (NO SQL, cache tt-mr162): on mobile the EWD / EWC prefix is hidden in division and workshop names (Summary, Protection summary).
 160. v94 (NO SQL, cache tt-mr163): Protection summary - column heading TOTAL PR renamed TOTAL REPLACED.
+161. v95 (NO SQL, cache tt-mr164): Paste from Excel without a heading row is accepted when the data has the 10 columns in the standard order (Workshop, Receiving Plant, Substation, Feeder, Place, Capacity, Complaint No, PR No, PR Date, JE name) and the 9th column is a date. With a heading row the names still decide (any order).
