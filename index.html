@@ -2654,7 +2654,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
             <button class="btn sm" id="dfgo" type="button" title="Show the data of every day from the From date to the To date">Show</button>
           </div>
           <div class="tg">
-            <select id="dws"><option value="">All workshops</option></select>
+            <select id="dws"><option value="">All workshops</option></select><button class="btn sec sm" id="dagency" type="button" title="Agency (firm) and driver performance">&#128202; Agency performance</button>
             <input type="text" class="q" id="dq" placeholder="Search PR no, place, firm...">
           </div>
           <div class="tg r">
@@ -3664,10 +3664,11 @@ function renderSummary(s, quiet) {
   });
   if (multi) { var all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4]; h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, prdFrom: g[0], prdTo: g[1] }), 'Pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td>' + N(all, S({ metric: 9 }), 'Pending for issue') + '</td></tr>'; }
   h += '</tbody></table></div></div>';
+  h += '<div id="cmpbox"></div>';      // WRONG COMPLAINT SUMMARY (cmpLoad)
   if (seIsSE()) h += capAll(s);      // SE: the division / workshop split is done afterwards (seCapCard)
   else { var cm = capAll(s, 'main'), ca = capAll(s, 'avg'); h += cm.slice(0, cm.length - 6) + '<div class="setog">AVERAGE PR PER DAY</div><div class="sebody"><div class="sedn">AVERAGE PR PER DAY</div>' + ca.slice(ca.indexOf('<div class="wrap'), ca.length - 6) + '</div></div>'; }
   h += '<div id="protbox"></div>';
-  var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); protLoad(s); if (typeof renderRingCard === 'function') renderRingCard(s);
+  var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); protLoad(s); if (typeof cmpLoad === 'function') cmpLoad(s); if (typeof renderRingCard === 'function') renderRingCard(s);
   if (typeof hsFitSoon === 'function') { hsFitSoon(); hsCount(); }
   if (typeof emgSiren === 'function') emgSiren();
 }
@@ -4093,6 +4094,7 @@ $('dmpop').addEventListener('click', function (e) {
 document.addEventListener('click', function (e) { var P = $('dmpop'); if (P && !P.classList.contains('hide') && !e.target.closest('.dmw')) P.classList.add('hide'); });
 /* From ... To ... boxes (the DT Pendency way): type or pick both dates, press Show -> every day between is loaded */
 function dfShow() {
+  if (typeof AG !== 'undefined' && AG.on) { agLoad(); return; }
   var f = normDate($('dff').value.trim()), t = normDate($('dfto').value.trim());
   if (validD(f)) $('dff').value = f; if (validD(t)) $('dfto').value = t;
   if (!validD(f) || !validD(t)) { msg('dmsg', 'Write the From date and the To date (DD.MM.YYYY).', 'err'); return; }
@@ -10026,7 +10028,7 @@ var SE = { list: [], byId: {}, cl: {}, map: {}, warn: {} }, SEG = null, SE_NEW =
 var SE_PERMS = [['sum', 'R&R Summary (division wise, capacity wise, age wise)'], ['rrs', 'R&R Repair / Assembly / Oven daily report'], ['mrs', 'M&R Summary and Kitty'], ['scrap', 'Scrap'],
   ['mat_ws', 'Material Management: Wire & Strip consumption'], ['mat_oil', 'Material Management: Oil Recovery Sheet'], ['test', 'Testing Register (view and download only)'], ['mat_ins', 'Material Management: Insulating Material'], ['mat_rcv', 'Material Management: Oil Receive list'], ['mat_req', 'Material Management: Material Requirement'],
   ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view; the SE can also DELETE an emergency line)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop; can also DELETE)'], ['paste', 'Data Sheet: SE can also PASTE data from Excel (each row goes to its own workshop of this division)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
-var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json prot_summary_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_oil_days mat_rep_d mat_dtc_d mat_low_adj_d mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
+var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json prot_summary_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_oil_days mat_rep_d mat_dtc_d mat_low_adj_d mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json cmpchk_json agency_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
 var _rpcBase = rpc;
 rpc = function (fn, args) { if (ME && ME.role === 'se' && fn === 'emg_workshops') return Promise.resolve([]); return (ME && ME.role === 'se' && SE_FED[fn]) ? seFed(fn, args || {}) : _rpcBase(fn, args); };
 var _wsSelBase = wsSelect;
@@ -11318,10 +11320,10 @@ function dtrFull() {
       });
   });
 }
-function dtrPrep() {
+function dtrPrep(only) {           // only = a list of keys (Wrong complaint summary); none = the rows of the Data Sheet
   if (!dtrOn()) return Promise.resolve();
-  var need = {}, list = [];
-  DROWS.forEach(function (r) { if (!r.k) return; var k = dtrKey(r.c[7]); if (k && !need[k]) { need[k] = 1; if (!DTR.tried[k] || Date.now() - DTR.at > 3e5) list.push(k); } });
+  var need = {}, list = [], add = function (k) { if (k && !need[k]) { need[k] = 1; if (!DTR.tried[k] || Date.now() - DTR.at > 3e5) list.push(k); } };
+  if (only) only.forEach(add); else DROWS.forEach(function (r) { if (r.k) add(dtrKey(r.c[7])); });
   if (!list.length) return Promise.resolve();
   var done = function (keys, map, ov) { keys.forEach(function (k) { DTR.tried[k] = 1; if (map[k]) DTR.map[k] = map[k]; else delete DTR.map[k]; }); if (ov) DTR.ov = ov; DTR.at = Date.now(); DTR.err = ''; };
   var viaFn = function () {
@@ -11333,7 +11335,7 @@ function dtrPrep() {
   };
   var viaFull = function () { return dtrFull().then(function (F) { DTR.mode = 'full'; done(list, F.map, F.ov); }); };
   return (DTR.mode === 'full' ? viaFull() : viaFn().catch(function (e) { if (e.status === 404 || /dt_lookup|Could not find|schema cache|PGRST202/i.test(e.message + ' ' + (e.code || ''))) return viaFull(); throw e; }))
-    .catch(function (e) { DTR.err = e.message || 'failed'; try { dstat('Complaint status not loaded (DT report: ' + DTR.err + ')', 'bad'); } catch (x) { } });
+    .catch(function (e) { DTR.err = e.message || 'failed'; if (only) return; try { dstat('Complaint status not loaded (DT report: ' + DTR.err + ')', 'bad'); } catch (x) { } });
 }
 function dtrCls(t) { return t === 'COMPLAINT CLOSED' ? 'ok' : t === DTCAT[3] ? 'am' : t === DTCAT[2] ? 'bl' : t === DTCAT[1] || t === DTCAT[0] ? 'rd' : 'gr'; }
 function dtrStatus(r) {              // -> {t, cl, ovr} or null (not looked up yet)
@@ -11386,6 +11388,169 @@ $('dt').addEventListener('click', function (e) {
   if (!DTR.tried[dtrKey(r.c[7])] && !DTR.err) { dtrOpen(r); dtrPrep().then(function () { if (!$('dcov').classList.contains('hide')) dtrOpen(r); }); return; }
   dtrOpen(r);
 }, true);
+</script>
+
+<style id="cmpag-css">
+#cmpbox td.cn{cursor:pointer}#cmpbox td.cn:hover{text-decoration:underline}
+#agwrap .agk{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:4px 0 12px}
+#agwrap .agk div{background:#f3f5fa;border:1px solid var(--line);border-radius:10px;padding:8px 12px}#agwrap .agk small{display:block;font-size:11px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.3px}#agwrap .agk b{font-size:20px}
+#agwrap .agh{font-weight:800;font-size:12.5px;color:var(--pri);text-transform:uppercase;letter-spacing:.4px;margin:12px 2px 6px}
+#agwrap table{border-collapse:collapse;width:100%;font-size:13px}#agwrap th,#agwrap td{border:1px solid #cfd6e4;padding:5px 8px;text-align:center}
+#agwrap th{background:#eef2fb;font-size:11px;text-transform:uppercase;white-space:normal!important;line-height:1.2;min-width:0}#agwrap td{white-space:nowrap}#agwrap td.l{white-space:normal;min-width:150px}#agwrap td.l,#agwrap th.l{text-align:left}#agwrap td.l{font-weight:700}
+#agwrap tr.t td{background:#e3e9fb;font-weight:800}#agwrap td.ok{color:#15803d;font-weight:700}#agwrap td.bad{color:#b91c1c;font-weight:700}#agwrap td.z{color:#9ca3af}
+#agwrap tr.ftot td{font-weight:800}
+#t-data.agon .gwrap,#t-data.agon #dmore,#t-data.agon #dmsg,#t-data.agon #dprev,#t-data.agon #dnext,#t-data.agon #dtoday,#t-data.agon .dt:has(#dd),#t-data.agon #dq,#t-data.agon #dclean,#t-data.agon #dxl,#t-data.agon #dpr,#t-data.agon #ddel,#t-data.agon #dpaste,#t-data.agon #dsave,#t-data.agon #ddrv,#t-data.agon #dmsel,#t-data.agon #dcnt,#t-data.agon #dro{display:none!important}
+#dagency.on{background:var(--pri);color:#fff}
+#cmplov{z-index:80}#cmplov .md{max-width:900px}#cmplov table{border-collapse:collapse;width:100%;font-size:12.5px}#cmplov th,#cmplov td{border:1px solid #d5dbe7;padding:4px 7px;text-align:left}#cmplov th{background:#eef2fb;font-size:11px;text-transform:uppercase}
+@media(max-width:700px){#agwrap table{font-size:12px}#agwrap th,#agwrap td{padding:4px 5px}}
+</style>
+<div id="cmplov" class="ov hide"><div class="md"><div class="bar" style="justify-content:space-between;align-items:center"><h2 id="cmplt" style="margin:0;font-size:15px"></h2><span><button class="btn sec sm" id="cmplx" type="button">&#11015; Excel</button> <button class="btn sec" id="cmplc" type="button">Close &#10005;</button></span></div><div class="wrap" id="cmplb" style="margin-top:8px"></div></div></div>
+<script id="cmpag-js">
+/* =====================  WRONG COMPLAINT SUMMARY (R&R Summary, after "Pending for issue - age wise")  =====================
+   PRs of the From - To period (cmpchk_json, STEP 136).  Right complaint no. = PU + date + month + year + 5 digits (PU 21 10 26 02492; spaces / dashes are ignored).
+   WRONG / BLANK = empty or not in that format (or the date inside is not a real date).  NOT LINKED = right format, but the DT report app has no such
+   complaint in its 1912 data.  TODAY = PR date = the Date of the Summary, TILL TODAY = From - To.  Admin / JE: workshop wise.  SE: division wise +
+   "WORKSHOP WISE - tap to open" (seRows).  A number opens the list of those PRs. */
+var CMPC = {}, CMPV = null;
+function cmpWhy(v) {
+  var raw = String(v == null ? '' : v).trim(); if (!raw) return 'BLANK';
+  var t = raw.toUpperCase().replace(/[\s\-\/.]/g, ''), m = /^PU(\d{2})(\d{2})(\d{2})(\d{5})$/.exec(t);
+  if (!m) return /^\d{11}$/.test(t) ? 'PU MISSING' : 'WRONG FORMAT';
+  var d = +m[1], mo = +m[2], y = 2000 + (+m[3]), dt = new Date(y, mo - 1, d);
+  return dt.getDate() === d && dt.getMonth() === mo - 1 && y >= 2015 && y <= 2040 ? '' : 'WRONG DATE IN NUMBER';
+}
+function cmpKind(r) { if (r._w) return 'W'; if (!dtrOn() || DTR.err) return ''; var k = dtrKey(r[3]); return DTR.tried[k] && !DTR.map[k] ? 'N' : ''; }
+function cmpLoad(s) {
+  var box = $('cmpbox'); if (!box) return;
+  var key = s.from + '|' + s.to + '|' + s.date, c = CMPC[key];
+  if (c && Date.now() - c.t < 120000) { cmpDraw(s, c.v); return; }
+  box.innerHTML = '<div class="card k-cmp"><h3>Wrong complaint summary</h3><div class="muted" style="padding:6px">Loading...</div></div>';
+  rpc('cmpchk_json', { p_from: d2i(s.from), p_to: d2i(s.to) }).then(function (rows) {
+    rows = Array.isArray(rows) ? rows : []; var keys = [];
+    rows.forEach(function (r) { r._y = cmpWhy(r[3]); r._w = !!r._y; if (!r._w) keys.push(dtrKey(r[3])); });
+    return (keys.length ? dtrPrep(keys) : Promise.resolve()).then(function () { return rows; });
+  }).then(function (rows) {
+    CMPC[key] = { t: Date.now(), v: rows }; if (SUM !== s) return; cmpDraw(s, rows);
+  }).catch(function (e) {
+    var b = $('cmpbox'); if (b) b.innerHTML = '<div class="card k-cmp"><h3>Wrong complaint summary</h3><div class="msg info">' + (/cmpchk_json|schema cache|Could not find/i.test(e.message || '') ? 'Run the new <b>setup.sql</b> (STEP 136) once in the Supabase SQL Editor, then reload.' : esc(e.message)) + '</div></div>';
+  });
+}
+function cmpDraw(s, rows) {
+  var box = $('cmpbox'); if (!box) return;
+  var td = d2i(s.date), ws = (s.top && s.top.rows ? s.top.rows.map(function (r) { return r.ws; }) : s.ws || []).filter(Boolean), C = {}, dtOk = dtrOn() && !DTR.err;
+  ws.forEach(function (w) { C[w] = [0, 0, 0, 0]; });
+  rows.forEach(function (r) { var k = cmpKind(r), v = C[r[0]] || (C[r[0]] = [0, 0, 0, 0]), t = r[2] === td; if (k === 'W') { v[1]++; if (t) v[0]++; } else if (k === 'N') { v[3]++; if (t) v[2]++; } });
+  var names = ws.slice(); Object.keys(C).forEach(function (w) { if (names.indexOf(w) < 0) names.push(w); });
+  CMPV = { s: s, rows: rows };
+  var cell = function (v, j) { return '<td class="' + (v > 0 ? 'cn' : '') + '" data-j="' + j + '">' + (j >= 2 && !dtOk ? '-' : v > 0 ? v : '<span class="z">0</span>') + '</td>'; };
+  var tot = [0, 0, 0, 0], h = '<div class="card k-cmp"><h3>Wrong complaint summary <span class="muted" style="text-transform:none">(right no. = PU + date + month + year + 5 digits &middot; not linked = not in the 1912 data of the DT report' + (dtOk ? '' : ': DT report not reachable') + ' &middot; today = ' + esc(s.date) + ' &middot; till today = ' + esc(s.from) + ' to ' + esc(s.to) + ')</span></h3>' +
+    '<div class="wrap tbl11d"><table class="pdtb cmptb"><thead><tr><th class="l" rowspan="2">WORKSHOP</th><th colspan="2">WRONG / BLANK COMPLAINT NO.</th><th colspan="2">NOT LINKED (NOT IN 1912)</th></tr><tr><th>TODAY</th><th>TILL TODAY</th><th>TODAY</th><th>TILL TODAY</th></tr></thead><tbody>';
+  names.forEach(function (w) { var v = C[w]; v.forEach(function (x, i) { tot[i] += x; }); h += '<tr><td class="l">' + ewdH(w) + '</td>' + v.map(cell).join('') + '</tr>'; });
+  if (names.length > 1) h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(cell).join('') + '</tr>';
+  box.innerHTML = h + '</tbody></table></div></div>';
+  var t = box.querySelector('table'); if (typeof seIsSE === 'function' && seIsSE()) { try { seRows(t, true, 'DIVISION NAME'); } catch (e) { } }
+  [].forEach.call(t.querySelectorAll('tbody tr'), function (tr) { [].forEach.call(tr.cells, function (c, i) { if (i > 0 && !tr.classList.contains('setog')) { c.setAttribute('data-j', i - 1); if (seNum(seTxt(c)) > 0) c.classList.add('cn'); } }); });
+}
+function cmpWsOf(label) {
+  label = String(label || '').replace(/\s+/g, ' ').trim(); var all = CMPV.rows.map(function (r) { return r[0]; });
+  if (/^TOTAL$/i.test(label)) return null;
+  if (all.indexOf(label) >= 0 || (typeof WSDIV !== 'undefined' && WSDIV[label] !== undefined)) return [label];
+  var d = label.replace(/ TOTAL$/i, ''); return typeof seDivWs === 'function' ? seDivWs(d) : [label];
+}
+document.addEventListener('click', function (e) {
+  var c = e.target.closest && e.target.closest('#cmpbox td.cn'); if (!c || !CMPV) return;
+  var tr = c.closest('tr'), j = +c.dataset.j, lab = seTxt(tr.cells[0]), set = cmpWsOf(lab), td = d2i(CMPV.s.date), want = j < 2 ? 'W' : 'N', today = j % 2 === 0;
+  var L = CMPV.rows.filter(function (r) { return (!set || set.indexOf(r[0]) >= 0) && cmpKind(r) === want && (!today || r[2] === td); });
+  L.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0; });
+  var title = lab + ' - ' + (want === 'W' ? 'wrong / blank complaint no.' : 'not linked (not in 1912)') + ' - ' + (today ? 'today ' + CMPV.s.date : CMPV.s.from + ' to ' + CMPV.s.to) + ' (' + L.length + ')';
+  var dm = function (x) { return x ? x.split('-').reverse().join('.') : ''; }, why = function (r) { return want === 'N' ? 'NOT IN 1912 DATA' : r._y; };
+  $('cmplt').textContent = title;
+  $('cmplb').innerHTML = '<table><thead><tr><th>#</th><th>Workshop</th><th>PR no</th><th>PR date</th><th>Complaint no. (as typed)</th><th>Problem</th></tr></thead><tbody>' +
+    L.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td><td>' + esc(dm(r[2])) + '</td><td>' + (r[3] ? esc(r[3]) : '<span class="z">(blank)</span>') + '</td><td>' + esc(why(r)) + '</td></tr>'; }).join('') + '</tbody></table>';
+  $('cmplx').onclick = function () { xlsxDownload(fileSafe('Wrong_complaint_' + lab) + '.xlsx', [{ name: 'LIST', rows: [['#', 'WORKSHOP', 'PR NO', 'PR DATE', 'COMPLAINT NO', 'PROBLEM']].concat(L.map(function (r, i) { return [i + 1, r[0], r[1], dm(r[2]), r[3], why(r)]; })), hdr: 1, freeze: true }]); };
+  $('cmplov').classList.remove('hide');
+});
+$('cmplc').onclick = function () { $('cmplov').classList.add('hide'); };
+$('cmplov').addEventListener('click', function (e) { if (e.target === this) this.classList.add('hide'); });
+
+/* =====================  AGENCY PERFORMANCE (Data Sheet, button beside "All workshops")  =====================
+   Uses the Data Sheet's From / To boxes (default: this month) and the workshop chosen in "All workshops".  agency_json (STEP 136):
+   per workshop / firm / driver (the same driver = same mobile, else same name): days the vehicle ran (a day with an issue or a replacement in the period),
+   transformers issued, transformers replaced (replacement date in the period), LT / HT protection filled (both HT and LT filled for a replaced one). */
+var AG = { on: false, data: null };
+function agEnsure() {
+  if ($('agwrap')) return; var d = document.createElement('div'); d.id = 'agwrap'; d.className = 'hide';
+  var dc = $('dcard'); dc.parentNode.insertBefore(d, dc.nextSibling);
+}
+function agToggle(on) {
+  agEnsure(); AG.on = on; $('t-data').classList.toggle('agon', on); $('agwrap').classList.toggle('hide', !on);
+  var b = $('dagency'); b.classList.toggle('on', on); b.innerHTML = on ? '&larr; Back to Data Sheet' : '&#128202; Agency performance';
+  if (on) agLoad();
+}
+$('dagency').onclick = function () { agToggle(!AG.on); };
+$('dws').addEventListener('change', function () { if (AG.on) agLoad(); });
+function agTotLabel() { var w = $('dws').value; return w ? w + ' TOTAL' : (typeof seIsSE === 'function' && seIsSE()) ? 'PUVVNL TOTAL' : (ME && ME.div ? String(ME.div).toUpperCase() + ' TOTAL' : 'TOTAL'); }
+function agLoad() {
+  agEnsure();
+  var f = normDate($('dff').value.trim()), t = normDate($('dfto').value.trim());
+  if (!validD(f) || !validD(t)) { $('agwrap').innerHTML = '<div class="msg err">Write the From date and the To date (DD.MM.YYYY), then press Show.</div>'; return; }
+  if (parseD(t) < parseD(f)) { var x = f; f = t; t = x; } $('dff').value = f; $('dfto').value = t;
+  var w = $('dws').value || null, seq = (AG.seq = (AG.seq || 0) + 1);
+  $('agwrap').innerHTML = '<div class="card"><div class="muted" style="padding:6px">Loading...</div></div>';
+  rpc('agency_json', { p_from: d2i(f), p_to: d2i(t), p_ws: w }).then(function (rows) {
+    if (seq !== AG.seq) return; AG.data = { f: f, t: t, w: w, rows: Array.isArray(rows) ? rows : [] }; agDraw();
+  }).catch(function (e) {
+    if (seq !== AG.seq) return; $('agwrap').innerHTML = '<div class="msg ' + (/agency_json|schema cache|Could not find/i.test(e.message || '') ? 'info">Run the new <b>setup.sql</b> (STEP 136) once in the Supabase SQL Editor, then reload.' : 'err">' + esc(e.message)) + '</div>';
+  });
+}
+function agModel() {
+  var F = {}, D = {};
+  AG.data.rows.forEach(function (r) {
+    var fk = r[1] || '(FIRM NOT FILLED)', dk = fk + '\u0001' + (r[2] || '-');
+    var d = D[dk] || (D[dk] = { firm: fk, name: '', days: 0, iss: 0, rep: 0, lt: 0 });
+    if (!d.name && r[3]) d.name = String(r[3]).toUpperCase(); d.days += +r[4] || 0; d.rep += +r[5] || 0; d.iss += +r[6] || 0; d.lt += +r[7] || 0;
+  });
+  Object.keys(D).forEach(function (k) {
+    var d = D[k]; if (!d.name) d.name = /^\d{10}$/.test(k.split('\u0001')[1]) ? '(NAME NOT FILLED) ' + k.split('\u0001')[1] : '(DRIVER NOT FILLED)';
+    var f = F[d.firm] || (F[d.firm] = { firm: d.firm, veh: 0, days: 0, iss: 0, rep: 0, lt: 0, dr: [] });
+    f.veh++; f.days += d.days; f.iss += d.iss; f.rep += d.rep; f.lt += d.lt; f.dr.push(d);
+  });
+  var L = Object.keys(F).map(function (k) { return F[k]; }).sort(function (a, b) { return b.rep - a.rep || b.days - a.days || (a.firm < b.firm ? -1 : 1); });
+  L.forEach(function (f) { f.dr.sort(function (a, b) { return b.rep - a.rep || b.days - a.days || (a.name < b.name ? -1 : 1); }); });
+  var T = { veh: 0, days: 0, iss: 0, rep: 0, lt: 0, gave: 0, drv: 0 };
+  L.forEach(function (f) { T.veh += f.veh; T.days += f.days; T.iss += f.iss; T.rep += f.rep; T.lt += f.lt; f.dr.forEach(function (d) { if (d.rep > 0) { T.drv++; if (d.lt > 0) T.gave++; } }); });
+  return { L: L, T: T };
+}
+function agPer(rep, days) { return days ? (Math.round(rep / days * 100) / 100).toFixed(2) : '-'; }
+function agTables(M, forPrint) {
+  var z = function (v, cls) { return '<td class="' + (v ? cls || '' : 'z') + '">' + v + '</td>'; }, tl = esc(agTotLabel());
+  var a = '<div class="agh">Agency wise</div><div class="wrap"><table><thead><tr><th class="l">Agency (firm)</th><th>Vehicles</th><th>Vehicle days run</th><th>Transformers issued</th><th>Transformers replaced</th><th>Per vehicle-day</th><th>LT/HT details given</th><th>LT/HT not given</th></tr></thead><tbody>';
+  M.L.forEach(function (f) { a += '<tr><td class="l">' + esc(f.firm) + '</td><td>' + f.veh + '</td>' + z(f.days) + z(f.iss) + z(f.rep) + '<td>' + agPer(f.rep, f.days) + '</td>' + z(f.lt, 'ok') + z(f.rep - f.lt, 'bad') + '</tr>'; });
+  var T = M.T; a += '<tr class="t"><td class="l">' + tl + '</td><td>' + T.veh + '</td><td>' + T.days + '</td><td>' + T.iss + '</td><td>' + T.rep + '</td><td>' + agPer(T.rep, T.days) + '</td><td>' + T.lt + '</td><td>' + (T.rep - T.lt) + '</td></tr></tbody></table></div>';
+  var d = '<div class="agh">Driver wise</div><div class="wrap"><table><thead><tr><th class="l">Driver</th><th>Days run</th><th>Transformers issued</th><th>Transformers replaced</th><th>Per day</th><th>LT/HT details given</th><th>LT/HT not given</th></tr></thead><tbody>';
+  M.L.forEach(function (f, i) {
+    f.dr.forEach(function (x) { d += '<tr><td class="l">' + esc(x.name) + '</td>' + z(x.days) + z(x.iss) + z(x.rep) + '<td>' + agPer(x.rep, x.days) + '</td>' + z(x.lt, 'ok') + z(x.rep - x.lt, 'bad') + '</tr>'; });
+    d += '<tr class="dtot dtc' + (i % 4) + ' ftot"><td class="l">' + esc(f.firm) + ' TOTAL (' + f.veh + ' vehicle' + (f.veh > 1 ? 's' : '') + ')</td><td>' + f.days + '</td><td>' + f.iss + '</td><td>' + f.rep + '</td><td>' + agPer(f.rep, f.days) + '</td><td>' + f.lt + '</td><td>' + (f.rep - f.lt) + '</td></tr>';
+  });
+  d += '<tr class="t"><td class="l">' + tl + '</td><td>' + T.days + '</td><td>' + T.iss + '</td><td>' + T.rep + '</td><td>' + agPer(T.rep, T.days) + '</td><td>' + T.lt + '</td><td>' + (T.rep - T.lt) + '</td></tr></tbody></table></div>';
+  return a + d;
+}
+function agDraw() {
+  var A = AG.data, M = agModel(), T = M.T, wl = A.w || 'All workshops';
+  var h = '<div class="card"><div class="bar" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Agency performance <span class="muted" style="text-transform:none">(' + esc(wl) + ' &middot; ' + esc(A.f) + ' to ' + esc(A.t) + ' &middot; vehicle day = a day with an issue or a replacement &middot; LT/HT given = both HT and LT protection filled)</span></h3><span><button class="btn sec sm" id="agxl" type="button">&#11015; Excel</button> <button class="btn sec sm" id="agpr" type="button">Print</button></span></div>';
+  if (!M.L.length) { $('agwrap').innerHTML = h + '<div class="muted" style="padding:10px">No transformer issued or replaced in this period.</div></div>'; return; }
+  h += '<div class="agk"><div><small>Agencies</small><b>' + M.L.length + '</b></div><div><small>Drivers (vehicles)</small><b>' + T.veh + '</b></div><div><small>Vehicle days run</small><b>' + T.days + '</b></div><div><small>Transformers replaced</small><b>' + T.rep + '</b></div><div><small>Drivers who gave LT/HT details</small><b>' + T.gave + ' of ' + T.drv + '</b></div></div>';
+  $('agwrap').innerHTML = h + agTables(M) + '</div>';
+}
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t || !AG.data) return;
+  if (t.id === 'agxl') {
+    var M = agModel(), T = M.T, tl = agTotLabel(), A = [['AGENCY (FIRM)', 'VEHICLES', 'VEHICLE DAYS RUN', 'TRANSFORMERS ISSUED', 'TRANSFORMERS REPLACED', 'PER VEHICLE-DAY', 'LT/HT DETAILS GIVEN', 'LT/HT NOT GIVEN']], D = [['DRIVER', 'DAYS RUN', 'TRANSFORMERS ISSUED', 'TRANSFORMERS REPLACED', 'PER DAY', 'LT/HT DETAILS GIVEN', 'LT/HT NOT GIVEN']];
+    M.L.forEach(function (f) { A.push([f.firm, f.veh, f.days, f.iss, f.rep, agPer(f.rep, f.days), f.lt, f.rep - f.lt]); f.dr.forEach(function (x) { D.push([x.name, x.days, x.iss, x.rep, agPer(x.rep, x.days), x.lt, x.rep - x.lt]); }); D.push([f.firm + ' TOTAL (' + f.veh + ' vehicles)', f.days, f.iss, f.rep, agPer(f.rep, f.days), f.lt, f.rep - f.lt]); });
+    A.push([tl, T.veh, T.days, T.iss, T.rep, agPer(T.rep, T.days), T.lt, T.rep - T.lt]); D.push([tl, T.days, T.iss, T.rep, agPer(T.rep, T.days), T.lt, T.rep - T.lt]);
+    xlsxDownload(fileSafe('Agency_performance_' + (AG.data.w || 'All') + '_' + AG.data.f + '_to_' + AG.data.t) + '.xlsx', [{ name: 'AGENCY WISE', rows: A, hdr: 1, freeze: true }, { name: 'DRIVER WISE', rows: D, hdr: 1, freeze: true }]);
+  } else if (t.id === 'agpr') printHtml('Agency performance - ' + (AG.data.w || 'All workshops') + ' - ' + AG.data.f + ' to ' + AG.data.t, agTables(agModel(), true));
+});
 </script>
 
 </body>

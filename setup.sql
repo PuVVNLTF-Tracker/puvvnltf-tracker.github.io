@@ -6100,3 +6100,72 @@ end $$;
 revoke all on function public.se_emg_del(text, bigint) from public;
 grant execute on function public.se_emg_del(text, bigint) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+
+-- ================================================================================================================
+-- STEP 136 : (1) WRONG COMPLAINT SUMMARY of the R&R Summary: the complaint number of every PR of the period (cmpchk_json; the app checks the format
+--                PU + date + month + year + 5 digits and asks the DT report app whether it is in the 1912 data)
+--            (2) AGENCY PERFORMANCE (Data Sheet): firm and driver wise - days the vehicle ran (a day with an issue or a replacement), transformers
+--                replaced, LT / HT protection filled (agency_json)
+--            Both only READ (same rules as the Data Sheet: each login sees only its own workshops).  The SE Workshop gets them where the division
+--            shares the R&R Summary or the Data Sheet.  Run this in EVERY division project (and the default project).  Safe to run again.
+-- ================================================================================================================
+create or replace function public.cmpchk_json(p_from date, p_to date) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_array(d.workshop, d.pr_no, to_char(d.pr_date, 'YYYY-MM-DD'), coalesce(d.complain_no, ''))), '[]'::jsonb)
+    from public.data d
+   where not coalesce(d.dup, false) and d.pr_date between p_from and p_to
+$$;
+
+create or replace function public.agency_json(p_from date, p_to date, p_ws text default null) returns jsonb
+language sql stable security invoker set search_path = public as $$
+  with r as (
+    select d.workshop,
+           upper(regexp_replace(btrim(coalesce(nullif(btrim(d.firm), ''), '(FIRM NOT FILLED)')), '\s+', ' ', 'g')) as firm,
+           coalesce(nullif(right(regexp_replace(coalesce(d.driver_mobile, ''), '\D', '', 'g'), 10), ''),
+                    upper(regexp_replace(btrim(coalesce(d.driver_name, '')), '\s+', ' ', 'g'))) as dk,
+           btrim(coalesce(d.driver_name, '')) as dn, d.issue_date, d.repl_date, d.ht_prot, d.lt_prot
+      from public.data d
+     where not coalesce(d.dup, false)
+       and (p_ws is null or d.workshop = p_ws)
+       and ((d.issue_date between p_from and p_to) or (d.repl_date between p_from and p_to))
+  ), dd as (
+    select workshop, firm, dk, issue_date as dt from r where issue_date between p_from and p_to
+    union
+    select workshop, firm, dk, repl_date from r where repl_date between p_from and p_to
+  ), days as (
+    select workshop, firm, dk, count(distinct dt) as n from dd group by 1, 2, 3
+  ), g as (
+    select workshop, firm, dk, max(dn) as dn,
+           count(*) filter (where repl_date between p_from and p_to) as repl,
+           count(*) filter (where issue_date between p_from and p_to) as iss,
+           count(*) filter (where repl_date between p_from and p_to and coalesce(ht_prot, '') <> '' and coalesce(lt_prot, '') <> '') as ltht
+      from r group by 1, 2, 3
+  )
+  select coalesce(jsonb_agg(jsonb_build_array(g.workshop, g.firm, g.dk, g.dn, coalesce(days.n, 0), g.repl, g.iss, g.ltht) order by g.workshop, g.firm, g.dk), '[]'::jsonb)
+    from g left join days using (workshop, firm, dk)
+$$;
+revoke all on function public.cmpchk_json(date, date), public.agency_json(date, date, text) from public, anon;
+grant execute on function public.cmpchk_json(date, date), public.agency_json(date, date, text) to authenticated;
+
+create or replace function public.se_perm_of(p_fn text) returns text[] language sql immutable as $$
+  select case p_fn
+    when 'summary_json' then array['sum'] when 'dashboard_json' then array['sum'] when 'test_std_json' then array['test'] when 'test_list_json' then array['test'] when 'test_report_json' then array['test'] when 'test_firms_json' then array['test'] when 'list_json' then array['sum'] when 'struct_json' then array['sum', 'cmp'] when 'rr_json' then array['rrs'] when 'mr_list_json' then array['mrs']
+    when 'rr_summary_json' then array['rrs'] when 'prot_summary_json' then array['sum']
+    when 'ch_report_json' then array['mrs'] when 'mr_summary_json' then array['mrs'] when 'mr_repair_json' then array['mrs'] when 'mr_pending_json' then array['mrs']
+    when 'kitty_range_json' then array['mrs'] when 'kitty_json' then array['mrs'] when 'kitty_cmp_json' then array['mrs'] when 'kitty_lyk_json' then array['mrs'] when 'kitty_need_json' then array['mrs']
+    when 'scrap_json' then array['scrap'] when 'scrap_range_json' then array['scrap'] when 'scrap_cap_json' then array['scrap']
+    when 'mat_get' then array['mat_ws', 'mat_oil', 'mat_ins', 'mat_rcv', 'mat_req']
+    when 'mat_rep' then array['mat_ws', 'mat_oil', 'mat_ins', 'mat_req']
+    when 'mat_dtc' then array['mat_oil'] when 'mat_low_adj' then array['mat_oil'] when 'mat_low_list' then array['mat_oil']
+    when 'mat_oil_days' then array['mat_oil'] when 'mat_rep_d' then array['mat_oil'] when 'mat_dtc_d' then array['mat_oil'] when 'mat_low_adj_d' then array['mat_oil']
+    when 'mat_recv_list' then array['mat_rcv'] when 'mat_req_pr' then array['mat_req']
+    when 'sir_prs_json' then array['sir'] when 'sir_cfg_get' then array['sir'] when 'sir_prs' then array['sir'] when 'sir_rows_json' then array['sir'] when 'sir_list_json' then array['sir']
+    when 'data_json' then array['data'] when 'dtc_map_json' then array['data'] when 'prot_map_json' then array['data']
+    when 'emg_json' then array['emg', 'emg_add'] when 'emg_open_prs' then array['emg', 'data']
+    when 'compare_all' then array['cmp'] when 'installed_all_json' then array['cmp']
+    when 'daywise_json' then array['day'] when 'plinth_json' then array['plinth']
+    when 'cmpchk_json' then array['sum', 'data'] when 'agency_json' then array['data', 'sum']
+    else null end $$;
+revoke all on function public.se_perm_of(text) from public, anon, authenticated;
+notify pgrst, 'reload schema';
