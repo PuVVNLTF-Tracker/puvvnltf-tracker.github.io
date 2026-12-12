@@ -1236,6 +1236,7 @@ table.cmpt input.ci{width:92%!important;min-width:0}
  #mrout .card h3 .muted{color:#4f4234!important;font-weight:700!important;font-size:12px!important}
  #sout .k-ws,#sout .k-cap{grid-column:1/-1}
  #sout #protbox{grid-column:1/-1;order:99;min-width:0}#sout #protbox:empty{display:none}
+ #sout #cmpbox{grid-column:1;order:100;min-width:0}#sout #cmpbox:empty{display:none}
  #sout .k-pd{grid-column:1;order:2}#sout .k-div{grid-column:2;order:3}#sout .k-div:not(.col){grid-column:1/-1}#sout .k-cap{order:4}
  #sout .k-div.col{padding:0!important}#sout .k-div>h3{margin:0!important;padding:14px 16px!important}
  :is(#sout .k-ws,#sout .k-pd,#sout .k-cap) table{width:100%;border-collapse:collapse}
@@ -3664,10 +3665,10 @@ function renderSummary(s, quiet) {
   });
   if (multi) { var all = tot[0] + tot[1] + tot[2] + tot[3] + tot[4]; h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(function (v, i) { var g = ageRange(s, i); return '<td>' + N(v, S({ metric: 9, prdFrom: g[0], prdTo: g[1] }), 'Pending for issue - ' + AGEH[i].toLowerCase()) + '</td>'; }).join('') + '<td>' + N(all, S({ metric: 9 }), 'Pending for issue') + '</td></tr>'; }
   h += '</tbody></table></div></div>';
-  h += '<div id="cmpbox"></div>';      // WRONG COMPLAINT SUMMARY (cmpLoad)
   if (seIsSE()) h += capAll(s);      // SE: the division / workshop split is done afterwards (seCapCard)
   else { var cm = capAll(s, 'main'), ca = capAll(s, 'avg'); h += cm.slice(0, cm.length - 6) + '<div class="setog">AVERAGE PR PER DAY</div><div class="sebody"><div class="sedn">AVERAGE PR PER DAY</div>' + ca.slice(ca.indexOf('<div class="wrap'), ca.length - 6) + '</div></div>'; }
   h += '<div id="protbox"></div>';
+  h += '<div id="cmpbox"></div>';      // WRONG COMPLAINT SUMMARY (cmpLoad) - the last card of the Summary
   var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); protLoad(s); if (typeof cmpLoad === 'function') cmpLoad(s); if (typeof renderRingCard === 'function') renderRingCard(s);
   if (typeof hsFitSoon === 'function') { hsFitSoon(); hsCount(); }
   if (typeof emgSiren === 'function') emgSiren();
