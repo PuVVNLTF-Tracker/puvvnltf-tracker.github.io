@@ -606,7 +606,7 @@ Step 111 - Keeping time: R&R 3 years (oldest 12 months go in the 4th year), comp
 161. v95 (NO SQL, cache tt-mr164): Paste from Excel without a heading row is accepted when the data has the 10 columns in the standard order (Workshop, Receiving Plant, Substation, Feeder, Place, Capacity, Complaint No, PR No, PR Date, JE name) and the 9th column is a date. With a heading row the names still decide (any order).
 162. v96 (NO SQL, cache tt-mr165): Capacity wise summary - AVERAGE PR PER DAY is under "tap to open" (Admin: below the table; SE: division wise first, then the workshops). EWD / EWC prefix is hidden on mobile in the capacity table headings too.
 163. v97 (NO SQL, cache tt-mr166): mobile - EWC / EWD prefix also hidden in the workshop names of the Workshop wise, Pending for issue age wise and Pending summary tables.
-164. v98 (cache tt-mr168; SQL: setup.sql STEP 135 in EVERY division project):
+164. v98 (cache tt-mr169; SQL: setup.sql STEP 135 in EVERY division project):
    - Data Sheet: "From [date] To [date] Show" boxes like the DT Pendency (in place of the "From - To dates" calendar button). Up to 62 days.
    - Data Sheet > Paste from Excel: new "Choose Excel file" button (.xlsx or .csv). The file is read in the browser and its rows go into the box; then "Save these rows" as before. Old .xls: save it as .xlsx first.
    - Emergency card: WhatsApp button beside the JE mobile and Driver mobile, with a ready Hinglish message (Namaste <name> ji, complaint / PR, issue date, place, capacity, substation, feeder ... status batayein).
@@ -616,3 +616,4 @@ Step 111 - Keeping time: R&R 3 years (oldest 12 months go in the 4th year), comp
      The complaint number (blue, with a phone icon) opens a phone-friendly card: JE, Driver, Consumer (and SDO / XEN when the 1912 report has them) with Call and WhatsApp (ready Hinglish message with place, capacity, consumer name, mobile, address). Consumer name / mobile / address / remarks are shown only in the card, never as columns.
      Server: config.js DT_SB_URL / DT_SB_KEY (the DT app's publishable key). Works for Admin, JE and the SE Workshop (all 6 division servers: the complaint numbers of all rows are looked up in the one DT server).
      Faster (optional): run dt-report-lookup.sql once in the DT report app's Supabase (function dt_lookup). Without it the last 45 days of reports are downloaded.
+   - WhatsApp messages: JE / SDO / XEN / Consumer messages also carry the Driver name + mobile; SDO and XEN get the message in English; the Driver message asks whether the LT and HT fuse sets are fitted and to post the photo with place, complaint no. and PR no. in the 1912 Workshop group.

@@ -5528,23 +5528,50 @@ function emgTel(m) { var d = String(m || '').replace(/\D/g, ''); return d.length
 function waNum(m) { var d = String(m || '').replace(/\D/g, ''); if (d.length === 12 && d.slice(0, 2) === '91') d = d.slice(2); else if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1); return /^[6-9]\d{9}$/.test(d) ? d : ''; }
 function waHref(m, text) { var d = waNum(m); return d ? 'https://wa.me/91' + d + '?text=' + encodeURIComponent(text) : ''; }
 function waBtn(m, text) { var h = waHref(m, text); return h ? ' <a class="ewa" href="' + esc(h) + '" target="_blank" rel="noopener" title="WhatsApp with a ready message">&#128172; WhatsApp</a>' : ''; }
-/* who: 'je' | 'drv' | 'con'.  i: {name, complaint, pr, pr_date, issue, repl, firm, place, village, cap, substation, feeder, division, ws, cname, cmob, addr, emg} */
+/* who: 'je' | 'drv' | 'con' (Hinglish)  |  'off' (SDO / XEN, English).
+   i: {name, complaint, pr, pr_date, issue, repl, firm, place, village, cap, substation, feeder, division, ws, cname, cmob, addr, emg, drv, drv_mob, je, je_mob}
+   JE / SDO / XEN / Consumer messages also carry the DRIVER name + number.  The Driver message asks about the LT / HT fuse set and the photo in the 1912 Workshop group. */
 function tfWaMsg(who, i) {
-  var nm = String(i.name || '').trim(), hi = 'Namaste ' + (nm ? nm + ' ji' : who === 'je' ? 'JE sahab' : who === 'drv' ? 'Driver ji' : 'ji') + ',',
-      ref = [i.complaint ? 'Complaint no. ' + i.complaint : '', i.pr ? 'PR no. ' + i.pr : ''].filter(Boolean).join(' / ') || 'is complaint',
-      cap = i.cap ? ' (' + String(i.cap).replace(/\s*kva\s*$/i, '') + ' kVA)' : '', kva = i.cap ? ' ' + String(i.cap).replace(/\s*kva\s*$/i, '') + ' kVA ka' : '', place = i.place || i.village || '', L = [hi];
+  var nm = String(i.name || '').trim(), en = who === 'off', mob = function (m) { return (typeof waNum === 'function' && waNum(m)) || String(m || '').trim(); },
+      ref = [i.complaint ? (en ? 'Complaint No. ' : 'Complaint no. ') + i.complaint : '', i.pr ? (en ? 'PR No. ' : 'PR no. ') + i.pr : ''].filter(Boolean).join(' / ') || (en ? 'this complaint' : 'is complaint'),
+      capN = i.cap ? String(i.cap).replace(/\s*kva\s*$/i, '') : '', cap = capN ? ' (' + capN + ' kVA)' : '', kva = capN ? ' ' + capN + ' kVA ka' : '', place = i.place || i.village || '',
+      drvTxt = i.drv || mob(i.drv_mob) ? [String(i.drv || '').trim(), mob(i.drv_mob)].filter(Boolean).join(', ') + (i.firm ? ' (' + i.firm + ')' : '') : '',
+      loc = [place ? (en ? 'Location: ' : 'Sthan: ') + place : '', i.substation ? 'S/S: ' + i.substation : '', i.feeder ? 'Feeder: ' + i.feeder : ''].filter(Boolean).join(', '),
+      emg = i.emg ? 'EMERGENCY' + (i.emg !== true ? ' (refer: ' + i.emg + ')' : '') + ' - ' : '', L = [];
+  if (en) {
+    L.push('Dear ' + (nm ? nm + ' Sir' : 'Sir') + ',');
+    L.push(emg + ref + cap + ': ' + (i.repl ? 'transformer shown as replaced on ' + i.repl + '.' : i.issue ? 'transformer issued on ' + i.issue + (i.firm ? ' to ' + i.firm : '') + ', installation pending.' : 'transformer not issued yet' + (i.pr_date ? ' (PR date ' + i.pr_date + ')' : '') + '.'));
+    if (loc) L.push(loc);
+    if (i.cname || i.cmob) L.push('Consumer: ' + [i.cname, mob(i.cmob)].filter(Boolean).join(', '));
+    if (i.addr) L.push('Address: ' + i.addr);
+    if (i.je || i.je_mob) L.push('JE: ' + [i.je, mob(i.je_mob)].filter(Boolean).join(', '));
+    if (drvTxt) L.push('Driver: ' + drvTxt);
+    L.push(i.repl ? 'Kindly confirm the installation and get the complaint closed.' : 'Kindly get the transformer installed at the earliest and share the status.');
+    L.push('Regards' + (i.ws ? ' - ' + i.ws + ' Workshop' : ''));
+    return L.join('\n');
+  }
+  L.push('Namaste ' + (nm ? nm + ' ji' : who === 'je' ? 'JE sahab' : who === 'drv' ? 'Driver ji' : 'ji') + ',');
   if (who === 'con') {
     L.push('Aapki bijli complaint' + (i.complaint ? ' no. ' + i.complaint : '') + (place ? ' (' + place + ')' : '') + ' ke liye' +
       (i.repl ? kva + ' transformer ' + i.repl + ' ko lag chuka hai (hamare record ke anusaar).' : i.issue ? kva + ' transformer ' + i.issue + ' ko issue ho chuka hai.' : ' PR' + (i.pr ? ' no. ' + i.pr : '') + ' ban chuka hai' + (i.pr_date ? ' (' + i.pr_date + ')' : '') + ', transformer jaldi issue hoga.'));
+    if (drvTxt && (i.issue || i.repl)) L.push('Transformer lagane wale driver: ' + drvTxt);
     L.push(i.repl || i.issue ? 'Kripya batayein naya transformer lag gaya hai aur bijli aa gayi hai ya nahi?' : 'Kripya batayein abhi ki sthiti kya hai?');
   } else {
-    L.push((i.emg ? 'EMERGENCY' + (i.emg !== true ? ' (refer: ' + i.emg + ')' : '') + ' - ' : '') + ref + cap + ' ka transformer ' +
+    L.push(emg + ref + cap + ' ka transformer ' +
       (i.repl ? i.repl + ' ko replace dikh raha hai.' : i.issue ? (who === 'drv' ? 'aapko ' : '') + i.issue + ' ko issue hua hai' + (i.firm && who !== 'drv' ? ' (' + i.firm + ')' : '') + '.' : 'abhi issue nahi hua hai' + (i.pr_date ? ' (PR date ' + i.pr_date + ')' : '') + '.'));
-    var loc = [place ? 'Sthan: ' + place : '', i.substation ? 'S/S: ' + i.substation : '', i.feeder ? 'Feeder: ' + i.feeder : ''].filter(Boolean).join(', ');
     if (loc) L.push(loc);
-    if (i.cname || i.cmob) L.push('Consumer: ' + [i.cname, i.cmob].filter(Boolean).join(', '));
+    if (i.cname || i.cmob) L.push('Consumer: ' + [i.cname, mob(i.cmob)].filter(Boolean).join(', '));
     if (i.addr) L.push('Pata: ' + i.addr);
-    L.push(i.repl ? 'Kripya confirm karein ki installation ho gaya hai aur complaint close karwa dein.' : who === 'drv' ? 'Kripya batayein transformer laga ya nahi, aur kab tak lagega?' : 'Kripya transformer installation ka status batayein.');
+    if (who === 'drv') {
+      if (i.je || i.je_mob) L.push('JE: ' + [i.je, mob(i.je_mob)].filter(Boolean).join(', '));
+      L.push('Kripya batayein:');
+      L.push('1. Transformer laga ya nahi? Nahi laga to kab tak lagega?');
+      L.push('2. LT fuse set aur HT fuse set lage hain ya nahi?');
+      L.push('3. Transformer lagne ke baad uski photo, place ka naam' + (place ? ' (' + place + ')' : '') + ', complaint no.' + (i.complaint ? ' ' + i.complaint : '') + ' aur PR no.' + (i.pr ? ' ' + i.pr : '') + ' likh kar 1912 Workshop group mein daalein.');
+    } else {
+      if (drvTxt) L.push('Driver: ' + drvTxt);
+      L.push(i.repl ? 'Kripya confirm karein ki installation ho gaya hai aur complaint close karwa dein.' : 'Kripya transformer installation ka status batayein.');
+    }
   }
   L.push('Dhanyavaad' + (i.ws ? ' - ' + i.ws + ' Workshop' : ''));
   return L.join('\n');
@@ -5584,7 +5611,7 @@ function emgRender() {
     var ROLE = { admin: 'Admin', je: 'JE', discom: 'DISCOM', creator: 'Creator' };
     EMG.forEach(function (r) {
       var s = emgState(r), ed = r.can_edit, ro = ed ? '' : ' readonly tabindex="-1"';
-      var wi = { complaint: r.complaint || r.complain, pr: r.pr, pr_date: r.pr_date, issue: r.issue, repl: r.repl, firm: r.firm, place: r.place, village: r.village, cap: r.cap, substation: r.substation, feeder: r.feeder, ws: r.ws, emg: r.by || true },
+      var wi = { complaint: r.complaint || r.complain, pr: r.pr, pr_date: r.pr_date, issue: r.issue, repl: r.repl, firm: r.firm, place: r.place, village: r.village, cap: r.cap, substation: r.substation, feeder: r.feeder, ws: r.ws, emg: r.by || true, drv: r.drv, drv_mob: r.drv_mob, je: r.found ? r.je : '', je_mob: r.found ? r.je_mob : '' },
           waJe = r.found ? waBtn(r.je_mob, tfWaMsg('je', Object.assign({ name: r.je }, wi))) : '', waDrv = waBtn(r.drv_mob, tfWaMsg('drv', Object.assign({ name: r.drv }, wi)));
       h += '<div class="ecard e' + s + '" data-id="' + r.id + '"><div class="etop"><span class="est">' + emgStatus(r) + '</span></div>' +
         '<div class="eby">Added by <b>' + esc(r.addby || r.by || '-') + '</b>' + (r.addrole && r.addrole !== 'se' ? ' (' + (ROLE[r.addrole] || esc(r.addrole)) + ')' : '') + ' &middot; ' + esc((r.created || '').replace(/^(\d\d)\.(\d\d)\.(\d{4})/, '$1/$2/$3')) + '</div>' +
@@ -11333,14 +11360,14 @@ function dtrPerson(role, name, mob, text) {
 }
 function dtrOpen(r) {
   var k = dtrKey(r.c[7]), c = DTR.map[k] || {}, s = dtrStatus(r) || { t: DTR.err ? 'DT report not reachable' : 'Loading...', cl: 'gr' }, g = function (l, v, w) { return v ? '<div' + (w ? ' class="w2"' : '') + '><small>' + l + '</small><b>' + esc(v) + '</b></div>' : ''; };
-  var info = { complaint: c.n || r.c[7], pr: r.c[8], pr_date: r.c[9], issue: r.c[13], repl: r.c[16], firm: r.c[12], place: r.c[4], cap: r.c[5], substation: r.c[2], feeder: r.c[3], division: r.c[1], ws: r.c[0], cname: c.nm, cmob: dtrMob(c.mb), addr: c.ad };
+  var info = { complaint: c.n || r.c[7], pr: r.c[8], pr_date: r.c[9], issue: r.c[13], repl: r.c[16], firm: r.c[12], place: r.c[4], cap: r.c[5], substation: r.c[2], feeder: r.c[3], division: r.c[1], ws: r.c[0], cname: c.nm, cmob: dtrMob(c.mb), addr: c.ad, drv: r.c[14], drv_mob: r.c[15], je: r.c[10] || c.je, je_mob: r.c[11] || c.jm };
   var h = '<div class="dcst dcsb ' + s.cl + '" style="display:block">' + esc(s.t) + (s.ovr ? ' <small style="font-weight:600">(picked by workshop in DT Pendency)</small>' : '') + '</div>' +
     '<div class="dc1">' + [c.s ? '1912: ' + esc(c.s) : '', c.reg ? 'Registered ' + esc(dtrDmy(c.reg)) : '', c.cl ? 'Closed ' + esc(dtrDmy(c.cl)) : '', c._day ? 'report of ' + esc(c._day.split('-').reverse().join('.')) : ''].filter(Boolean).join(' &middot; ') + '</div>';
   h += '<div class="dsec">Call / WhatsApp</div>' +
     dtrPerson('JE', r.c[10] || c.je, r.c[11] || c.jm, tfWaMsg('je', Object.assign({ name: r.c[10] || c.je }, info))) +
     (String(r.c[13] || '').trim() || r.c[14] || r.c[15] ? dtrPerson('Driver' + (r.c[12] ? ' · ' + r.c[12] : ''), r.c[14], r.c[15], tfWaMsg('drv', Object.assign({ name: r.c[14] }, info))) : '') +
     dtrPerson('Consumer', c.nm, c.mb, tfWaMsg('con', Object.assign({ name: c.nm }, info))) +
-    (c.sm ? dtrPerson('SDO', c.sd, c.sm, tfWaMsg('je', Object.assign({ name: c.sd }, info))) : '') + (c.xm ? dtrPerson('XEN', c.xn, c.xm, tfWaMsg('je', Object.assign({ name: c.xn }, info))) : '');
+    (c.sm ? dtrPerson('SDO', c.sd, c.sm, tfWaMsg('off', Object.assign({ name: c.sd }, info))) : '') + (c.xm ? dtrPerson('XEN', c.xn, c.xm, tfWaMsg('off', Object.assign({ name: c.xn }, info))) : '');
   h += '<div class="dsec">Consumer (from 1912)</div><div class="dgrid">' + (c.nm || c.mb || c.ad ? g('Name', c.nm) + g('Mobile', dtrMob(c.mb) || c.mb) + g('Consumer type', c.ct) + g('Address', c.ad, 1) + g('Remarks', c.rm, 1) + g('Staff remark', c.cm, 1)
     : '<div class="w2"><b style="font-weight:500;color:#6b7280">' + (DTR.err ? 'DT report not reachable: ' + esc(DTR.err) : 'This complaint is not in the DT report (1912) data.') + '</b></div>') + '</div>';
   h += '<div class="dsec">Transformer / PR</div><div class="dgrid">' + g('PR no', r.c[8]) + g('PR date', r.c[9]) + g('Capacity', r.c[5] ? String(r.c[5]).replace(/\s*kva\s*$/i, '') + ' kVA' : '') + g('Workshop', r.c[0]) +
