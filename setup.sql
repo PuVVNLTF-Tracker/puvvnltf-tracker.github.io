@@ -6136,7 +6136,7 @@ language sql stable security invoker set search_path = public as $$
   ), days as (
     select workshop, firm, dk, count(distinct dt) as n from dd group by 1, 2, 3
   ), g as (
-    select workshop, firm, dk, max(dn) as dn,
+    select workshop, firm, dk, coalesce(mode() within group (order by nullif(dn, '')), '') as dn,
            count(*) filter (where repl_date between p_from and p_to) as repl,
            count(*) filter (where issue_date between p_from and p_to) as iss,
            count(*) filter (where repl_date between p_from and p_to and coalesce(ht_prot, '') <> '' and coalesce(lt_prot, '') <> '') as ltht

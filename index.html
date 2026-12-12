@@ -11399,9 +11399,9 @@ $('dt').addEventListener('click', function (e) {
 #agwrap table{border-collapse:collapse;width:100%;font-size:13px}#agwrap th,#agwrap td{border:1px solid #cfd6e4;padding:5px 8px;text-align:center}
 #agwrap th{background:#eef2fb;font-size:11px;text-transform:uppercase;white-space:normal!important;line-height:1.2;min-width:0}#agwrap td{white-space:nowrap}#agwrap td.l{white-space:normal;min-width:150px}#agwrap td.l,#agwrap th.l{text-align:left}#agwrap td.l{font-weight:700}
 #agwrap tr.t td{background:#e3e9fb;font-weight:800}#agwrap td.ok{color:#15803d;font-weight:700}#agwrap td.bad{color:#b91c1c;font-weight:700}#agwrap td.z{color:#9ca3af}
-#agwrap tr.ftot td{font-weight:800}
+#agwrap tr.ftot td{font-weight:800}#agwrap tr.agw td{font-size:12px;color:#475569;background:#fafbfe}#agwrap tr.agw td.l{font-weight:600;padding-left:22px}#agwrap tr.agwt td{font-weight:700;background:#f1f5fb}#agwrap tr.agsep td{background:#eef2ff;color:#3b5bdb;font-weight:800;letter-spacing:.3px}#agwrap .agsub{display:block;font-size:10.5px;font-weight:500;color:#64748b}
 #t-data.agon .gwrap,#t-data.agon #dmore,#t-data.agon #dmsg,#t-data.agon #dprev,#t-data.agon #dnext,#t-data.agon #dtoday,#t-data.agon .dt:has(#dd),#t-data.agon #dq,#t-data.agon #dclean,#t-data.agon #dxl,#t-data.agon #dpr,#t-data.agon #ddel,#t-data.agon #dpaste,#t-data.agon #dsave,#t-data.agon #ddrv,#t-data.agon #dmsel,#t-data.agon #dcnt,#t-data.agon #dro{display:none!important}
-#dagency.on{background:var(--pri);color:#fff}
+#dagency.on{background:var(--pri);color:#fff}#t-data:not(.agon) #agdv{display:none!important}#agdv{max-width:200px}
 #cmplov{z-index:80}#cmplov .md{max-width:900px}#cmplov table{border-collapse:collapse;width:100%;font-size:12.5px}#cmplov th,#cmplov td{border:1px solid #d5dbe7;padding:4px 7px;text-align:left}#cmplov th{background:#eef2fb;font-size:11px;text-transform:uppercase}
 @media(max-width:700px){#agwrap table{font-size:12px}#agwrap th,#agwrap td{padding:4px 5px}}
 </style>
@@ -11483,62 +11483,170 @@ function agEnsure() {
   if ($('agwrap')) return; var d = document.createElement('div'); d.id = 'agwrap'; d.className = 'hide';
   var dc = $('dcard'); dc.parentNode.insertBefore(d, dc.nextSibling);
 }
+function agIsSE() { return typeof seIsSE === 'function' && seIsSE(); }
+function agDvFill() {                 // SE Workshop: a DIVISION filter beside the workshop list (Agency performance only)
+  var s = $('agdv');
+  if (!s) { s = document.createElement('select'); s.id = 'agdv'; s.title = 'Division'; $('dws').parentNode.insertBefore(s, $('dws')); s.addEventListener('change', function () { agWsFill(); agLoad(); }); }
+  var cur = s.value, L = typeof seDivList === 'function' ? seDivList() : [];
+  s.innerHTML = '<option value="">All divisions</option>' + L.map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('');
+  s.value = L.indexOf(cur) >= 0 ? cur : ''; s.classList.toggle('hide', !(AG.on && agIsSE() && L.length > 1));
+}
+function agWsFill() {
+  var d = $('agdv') ? $('agdv').value : '', w = $('dws').value, L = d ? seDivWs(d) : WSL;
+  $('dws').innerHTML = '<option value="">All workshops</option>' + L.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+  $('dws').value = L.indexOf(w) >= 0 ? w : '';
+}
 function agToggle(on) {
-  agEnsure(); AG.on = on; $('t-data').classList.toggle('agon', on); $('agwrap').classList.toggle('hide', !on);
+  agEnsure(); AG.on = on;
+  if (agIsSE()) { agDvFill(); if (on) agWsFill(); else { var w0 = $('dws').value; fillWs(); $('dws').value = w0; } } $('t-data').classList.toggle('agon', on); $('agwrap').classList.toggle('hide', !on);
   var b = $('dagency'); b.classList.toggle('on', on); b.innerHTML = on ? '&larr; Back to Data Sheet' : '&#128202; Agency performance';
   if (on) agLoad();
 }
 $('dagency').onclick = function () { agToggle(!AG.on); };
 $('dws').addEventListener('change', function () { if (AG.on) agLoad(); });
-function agTotLabel() { var w = $('dws').value; return w ? w + ' TOTAL' : (typeof seIsSE === 'function' && seIsSE()) ? 'PUVVNL TOTAL' : (ME && ME.div ? String(ME.div).toUpperCase() + ' TOTAL' : 'TOTAL'); }
+function agTotLabel() { var w = $('dws').value, dv = AG.data && AG.data.dv; return w ? w + ' TOTAL' : dv ? dv + ' TOTAL' : (typeof seIsSE === 'function' && seIsSE()) ? 'PUVVNL TOTAL' : (ME && ME.div ? String(ME.div).toUpperCase() + ' TOTAL' : 'TOTAL'); }
 function agLoad() {
   agEnsure();
   var f = normDate($('dff').value.trim()), t = normDate($('dfto').value.trim());
   if (!validD(f) || !validD(t)) { $('agwrap').innerHTML = '<div class="msg err">Write the From date and the To date (DD.MM.YYYY), then press Show.</div>'; return; }
   if (parseD(t) < parseD(f)) { var x = f; f = t; t = x; } $('dff').value = f; $('dfto').value = t;
-  var w = $('dws').value || null, seq = (AG.seq = (AG.seq || 0) + 1);
+  var w = $('dws').value || null, dv = (!w && agIsSE() && $('agdv') && $('agdv').value) || '', seq = (AG.seq = (AG.seq || 0) + 1);
   $('agwrap').innerHTML = '<div class="card"><div class="muted" style="padding:6px">Loading...</div></div>';
-  rpc('agency_json', { p_from: d2i(f), p_to: d2i(t), p_ws: w }).then(function (rows) {
-    if (seq !== AG.seq) return; AG.data = { f: f, t: t, w: w, rows: Array.isArray(rows) ? rows : [] }; agDraw();
+  rpc('agency_json', { p_from: d2i(f), p_to: d2i(t), p_ws: w || (dv ? 'DIV::' + dv : null) }).then(function (rows) {
+    if (seq !== AG.seq) return; AG.data = { f: f, t: t, w: w, dv: dv, rows: Array.isArray(rows) ? rows : [] }; agDraw();
   }).catch(function (e) {
     if (seq !== AG.seq) return; $('agwrap').innerHTML = '<div class="msg ' + (/agency_json|schema cache|Could not find/i.test(e.message || '') ? 'info">Run the new <b>setup.sql</b> (STEP 136) once in the Supabase SQL Editor, then reload.' : 'err">' + esc(e.message)) + '</div>';
   });
 }
+/* ---- the same firm / driver written in different ways is counted as ONE ----
+   Firm: "M/S." taken off, CONTRUCTION / CONSTRUCTIONG / CONTRUCTI ... = CONSTRUCTION, then (1) the same name, (2) a near spelling (1-2 letters different),
+   (3) a short name that fits only ONE longer name (A V POWER = M/S A V POWER), (4) a name whose drivers (same mobile) work for another spelling.
+   Driver: same mobile = same driver; a driver without mobile is joined to a driver of the same firm with a near / same name. */
+function agLev(a, b) { if (a === b) return 0; var m = a.length, n = b.length, d = [], i, j; if (Math.abs(m - n) > 3) return 9; for (i = 0; i <= m; i++) d[i] = [i]; for (j = 1; j <= n; j++) d[0][j] = j; for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+var AG_GEN = { CONSTRUCTION: 1, ENTERPRISES: 1, TRADERS: 1, ELECTRICALS: 1, CO: 1, AND: 1, THE: 1, FIRM: 1, PVT: 1, LTD: 1, PRIVATE: 1, LIMITED: 1, WORKS: 1, SERVICES: 1, CONTRACTOR: 1, CONTRACTORS: 1 };
+function agWords(f) {
+  return String(f || '').toUpperCase().replace(/\bM\s*[\/.]\s*S\b\.?|\bMESSRS\b/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean).map(function (w) {
+    if (/^CONS?TR?U?C?T?I?O?N?G?S?$/.test(w) && w.length >= 5) return 'CONSTRUCTION';
+    if (/^ENTERPRI[SZ]E?S?$/.test(w)) return 'ENTERPRISES'; if (/^TRADERS?$/.test(w)) return 'TRADERS'; if (/^ELECTRICA?LS?$/.test(w)) return 'ELECTRICALS'; if (/^SERVICES?$/.test(w)) return 'SERVICES';
+    return w;
+  });
+}
+function agCore(f) { var w = agWords(f), c = w.filter(function (x) { return !AG_GEN[x]; }); return (c.length ? c : w); }
+function agUF(n) { var p = []; for (var i = 0; i < n; i++) p.push(i); var f = function (x) { while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; } return x; }; return { find: f, join: function (a, b) { a = f(a); b = f(b); if (a !== b) p[b] = a; } }; }
 function agModel() {
-  var F = {}, D = {};
-  AG.data.rows.forEach(function (r) {
-    var fk = r[1] || '(FIRM NOT FILLED)', dk = fk + '\u0001' + (r[2] || '-');
-    var d = D[dk] || (D[dk] = { firm: fk, name: '', days: 0, iss: 0, rep: 0, lt: 0 });
-    if (!d.name && r[3]) d.name = String(r[3]).toUpperCase(); d.days += +r[4] || 0; d.rep += +r[5] || 0; d.iss += +r[6] || 0; d.lt += +r[7] || 0;
+  var rows = AG.data.rows, names = [], ix = {}, wt = {};
+  rows.forEach(function (r) { var f = r[1] || '(FIRM NOT FILLED)'; if (ix[f] === undefined) { ix[f] = names.length; names.push(f); } wt[f] = (wt[f] || 0) + (+r[5] || 0) + (+r[6] || 0); });
+  var U = agUF(names.length), core = names.map(agCore), key = core.map(function (c) { return c.join(''); }), fixed = names.map(function (n) { return /^\(FIRM NOT FILLED\)$/.test(n) || /^JE\s*\(?D\)?$/i.test(n.replace(/\s+/g, '')); });
+  var i, j;
+  for (i = 0; i < names.length; i++) for (j = i + 1; j < names.length; j++) {
+    if (fixed[i] || fixed[j]) continue; var a = key[i], b = key[j], mn = Math.min(a.length, b.length);
+    if (a === b || (mn >= 5 && agLev(a, b) <= (mn >= 8 ? 2 : 1))) U.join(i, j);
+  }
+  for (i = 0; i < names.length; i++) {                // a short name that fits only one longer name: CHANDRA fits CHANDRA MOHAN and CHANDRA JYOTI -> not joined
+    if (fixed[i] || !core[i].length) continue; var hit = {};
+    for (j = 0; j < names.length; j++) { if (i === j || fixed[j] || core[j].length <= core[i].length) continue; if (core[i].every(function (w, k) { return core[j][k] === w; })) hit[U.find(j)] = 1; }
+    var hk = Object.keys(hit); if (hk.length === 1) U.join(+hk[0], i);
+  }
+  var mob = {}; rows.forEach(function (r) { if (/^\d{10}$/.test(r[2] || '')) { var c = U.find(ix[r[1] || '(FIRM NOT FILLED)']); (mob[r[2]] = mob[r[2]] || {})[c] = (mob[r[2]][c] || 0) + (+r[5] || 0) + (+r[6] || 0) + 1; } });
+  Object.keys(mob).forEach(function (m) {            // the same driver (mobile) under two spellings of a firm: the smaller spelling joins the bigger one (not the "not filled" / JE(D) lines)
+    var cs = Object.keys(mob[m]).filter(function (c) { return !fixed[+c]; }); if (cs.length < 2) return;
+    cs.sort(function (a, b) { return mob[m][b] - mob[m][a]; }); var big = cs[0];
+    cs.slice(1).forEach(function (c) { var s1 = core[U.find(+c)][0], s2 = core[U.find(+big)][0]; if (s1 && s2 && (s1 === s2 || agLev(s1, s2) <= 1)) U.join(+big, +c); });
   });
-  Object.keys(D).forEach(function (k) {
-    var d = D[k]; if (!d.name) d.name = /^\d{10}$/.test(k.split('\u0001')[1]) ? '(NAME NOT FILLED) ' + k.split('\u0001')[1] : '(DRIVER NOT FILLED)';
-    var f = F[d.firm] || (F[d.firm] = { firm: d.firm, veh: 0, days: 0, iss: 0, rep: 0, lt: 0, dr: [] });
-    f.veh++; f.days += d.days; f.iss += d.iss; f.rep += d.rep; f.lt += d.lt; f.dr.push(d);
+  var cl = {}; names.forEach(function (n, k) { var r = U.find(k); (cl[r] = cl[r] || []).push(n); });
+  var firmOf = {}, label = {};
+  Object.keys(cl).forEach(function (r) {
+    var L = cl[r].slice().sort(function (a, b) { return (wt[b] || 0) - (wt[a] || 0) || b.length - a.length; }), fx = fixed[ix[L[0]]];
+    var full = L.map(agWords).sort(function (a, b) { return b.length - a.length; })[0] || [], ms = L.some(function (n) { return /^\s*M\s*[\/.]\s*S\b/i.test(n); });
+    var nm = fx ? L[0] : ((ms ? 'M/S ' : '') + full.join(' ')).trim() || L[0];
+    L.forEach(function (n) { firmOf[n] = nm; }); label[nm] = L;
   });
-  var L = Object.keys(F).map(function (k) { return F[k]; }).sort(function (a, b) { return b.rep - a.rep || b.days - a.days || (a.firm < b.firm ? -1 : 1); });
-  L.forEach(function (f) { f.dr.sort(function (a, b) { return b.rep - a.rep || b.days - a.days || (a.name < b.name ? -1 : 1); }); });
-  var T = { veh: 0, days: 0, iss: 0, rep: 0, lt: 0, gave: 0, drv: 0 };
-  L.forEach(function (f) { T.veh += f.veh; T.days += f.days; T.iss += f.iss; T.rep += f.rep; T.lt += f.lt; f.dr.forEach(function (d) { if (d.rep > 0) { T.drv++; if (d.lt > 0) T.gave++; } }); });
-  return { L: L, T: T };
+  /* drivers inside each firm */
+  var E = {}; rows.forEach(function (r) { var f = firmOf[r[1] || '(FIRM NOT FILLED)'], dk = r[2] || ''; (E[f] = E[f] || []).push({ ws: r[0], dk: dk, dn: String(r[3] || '').toUpperCase().replace(/\s+/g, ' ').trim(), days: +r[4] || 0, rep: +r[5] || 0, iss: +r[6] || 0, lt: +r[7] || 0 }); });
+  var nk = function (s) { return String(s || '').replace(/[^A-Z]/g, ''); };
+  var A = { veh: 0, days: 0, iss: 0, rep: 0, lt: 0 }, add = function (o, e) { o.days += e.days; o.iss += e.iss; o.rep += e.rep; o.lt += e.lt; }, z = function () { return { veh: 0, days: 0, iss: 0, rep: 0, lt: 0, _d: {} }; };
+  var F = [], WS = {}, T = z(); T.gave = 0; T.drv = 0;
+  Object.keys(E).forEach(function (f) {
+    var D = {}, keyOf = {};
+    E[f].forEach(function (e) { var k = /^\d{10}$/.test(e.dk) ? e.dk : ''; if (k) { keyOf[e.dk] = k; D[k] = D[k] || { names: {}, mob: true, e: [] }; } });
+    E[f].forEach(function (e) {
+      var k = keyOf[e.dk];
+      if (!k) {                                       // no mobile: same / near name of a driver of this firm, else its own line
+        var n = nk(e.dn || e.dk), best = null;
+        if (n.length >= 4) Object.keys(D).forEach(function (q) { if (best) return; Object.keys(D[q].names).some(function (x) { var m = nk(x), mn = Math.min(m.length, n.length); if (m && (m === n || (mn >= 4 && (m.indexOf(n) === 0 || n.indexOf(m) === 0)) || (mn >= 5 && agLev(m, n) <= (mn >= 8 ? 2 : 1)))) { best = q; return true; } return false; }); });
+        k = best || ('N:' + (n || '-')); D[k] = D[k] || { names: {}, mob: false, e: [] };
+      }
+      if (e.dn) D[k].names[e.dn] = (D[k].names[e.dn] || 0) + e.rep + e.iss + 1; D[k].e.push(e);
+    });
+    var fo = z(); fo.name = f; fo.alias = label[f] || [f]; fo.ws = {}; fo.dr = [];
+    Object.keys(D).forEach(function (k) {
+      var d = D[k], nm = Object.keys(d.names).sort(function (a, b) { return d.names[b] - d.names[a]; })[0];
+      var dr = z(); dr.name = nm || (/^\d{10}$/.test(k) ? '(NAME NOT FILLED) ' + k : '(DRIVER NOT FILLED)'); dr.ws = {};
+      d.e.forEach(function (e) {
+        add(dr, e); add(fo, e); add(T, e);
+        var fw = fo.ws[e.ws] || (fo.ws[e.ws] = z()); add(fw, e); fw._d[k] = 1;
+        var ww = WS[e.ws] || (WS[e.ws] = z()); add(ww, e); ww._d[f + '|' + k] = 1; dr.ws[e.ws] = 1;
+      });
+      dr.veh = 1; fo.dr.push(dr);
+      if (dr.rep > 0) { T.drv++; if (dr.lt > 0) T.gave++; }
+    });
+    fo.veh = fo.dr.length; Object.keys(fo.ws).forEach(function (w) { fo.ws[w].veh = Object.keys(fo.ws[w]._d).length; });
+    fo.dr.sort(function (a, b) { return b.rep - a.rep || b.days - a.days || (a.name < b.name ? -1 : 1); });
+    F.push(fo);
+  });
+  F.sort(function (a, b) { return b.rep - a.rep || b.days - a.days || (a.name < b.name ? -1 : 1); });
+  Object.keys(WS).forEach(function (w) { WS[w].veh = Object.keys(WS[w]._d).length; });
+  T.veh = F.reduce(function (s, f) { return s + f.veh; }, 0);
+  return { L: F, T: T, WS: WS };
 }
 function agPer(rep, days) { return days ? (Math.round(rep / days * 100) / 100).toFixed(2) : '-'; }
-function agTables(M, forPrint) {
-  var z = function (v, cls) { return '<td class="' + (v ? cls || '' : 'z') + '">' + v + '</td>'; }, tl = esc(agTotLabel());
-  var a = '<div class="agh">Agency wise</div><div class="wrap"><table><thead><tr><th class="l">Agency (firm)</th><th>Vehicles</th><th>Vehicle days run</th><th>Transformers issued</th><th>Transformers replaced</th><th>Per vehicle-day</th><th>LT/HT details given</th><th>LT/HT not given</th></tr></thead><tbody>';
-  M.L.forEach(function (f) { a += '<tr><td class="l">' + esc(f.firm) + '</td><td>' + f.veh + '</td>' + z(f.days) + z(f.iss) + z(f.rep) + '<td>' + agPer(f.rep, f.days) + '</td>' + z(f.lt, 'ok') + z(f.rep - f.lt, 'bad') + '</tr>'; });
-  var T = M.T; a += '<tr class="t"><td class="l">' + tl + '</td><td>' + T.veh + '</td><td>' + T.days + '</td><td>' + T.iss + '</td><td>' + T.rep + '</td><td>' + agPer(T.rep, T.days) + '</td><td>' + T.lt + '</td><td>' + (T.rep - T.lt) + '</td></tr></tbody></table></div>';
-  var d = '<div class="agh">Driver wise</div><div class="wrap"><table><thead><tr><th class="l">Driver</th><th>Days run</th><th>Transformers issued</th><th>Transformers replaced</th><th>Per day</th><th>LT/HT details given</th><th>LT/HT not given</th></tr></thead><tbody>';
+function agDivOf(w) { var d = typeof WSDIV !== 'undefined' && WSDIV ? WSDIV[w] : ''; return d || (ME && ME.div ? String(ME.div).toUpperCase() : 'DIVISION'); }
+function agWsOrder(list) { var all = typeof mrWs === 'function' ? mrWs() : WSL || []; return list.slice().sort(function (a, b) { var i = all.indexOf(a), j = all.indexOf(b); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j) || (a < b ? -1 : 1); }); }
+/* rows of both tables: {lab, o (figures), cls, k: 'f' firm / 'w' workshop line / 'd' driver / 'ft' firm total / 'wt' workshop total / 'dv' division total / 't' grand total / 'sep'} */
+function agRows(M, drivers) {
+  var multi = !AG.data.w && Object.keys(M.WS).length > 1, out = [], se = typeof seIsSE === 'function' && seIsSE();
   M.L.forEach(function (f, i) {
-    f.dr.forEach(function (x) { d += '<tr><td class="l">' + esc(x.name) + '</td>' + z(x.days) + z(x.iss) + z(x.rep) + '<td>' + agPer(x.rep, x.days) + '</td>' + z(x.lt, 'ok') + z(x.rep - x.lt, 'bad') + '</tr>'; });
-    d += '<tr class="dtot dtc' + (i % 4) + ' ftot"><td class="l">' + esc(f.firm) + ' TOTAL (' + f.veh + ' vehicle' + (f.veh > 1 ? 's' : '') + ')</td><td>' + f.days + '</td><td>' + f.iss + '</td><td>' + f.rep + '</td><td>' + agPer(f.rep, f.days) + '</td><td>' + f.lt + '</td><td>' + (f.rep - f.lt) + '</td></tr>';
+    var wl = agWsOrder(Object.keys(f.ws));
+    if (drivers) {
+      f.dr.forEach(function (d) { out.push({ lab: d.name, sub: multi ? agWsOrder(Object.keys(d.ws)).join(', ') : '', o: d, k: 'd' }); });
+      if (multi) wl.forEach(function (w) { out.push({ lab: f.name + ' - ' + w, o: f.ws[w], k: 'w' }); });
+      out.push({ lab: f.name + ' TOTAL (' + f.veh + ' vehicle' + (f.veh > 1 ? 's' : '') + ')', o: f, k: 'ft', c: i % 4 });
+    } else {
+      var al = f.alias.filter(function (x) { return x !== f.name; }); out.push({ lab: f.name, sub: al.length ? 'written as: ' + al.join(' / ') : '', o: f, k: 'f' });
+      if (multi) wl.forEach(function (w) { out.push({ lab: w, o: f.ws[w], k: 'w' }); });
+    }
   });
-  d += '<tr class="t"><td class="l">' + tl + '</td><td>' + T.days + '</td><td>' + T.iss + '</td><td>' + T.rep + '</td><td>' + agPer(T.rep, T.days) + '</td><td>' + T.lt + '</td><td>' + (T.rep - T.lt) + '</td></tr></tbody></table></div>';
+  if (multi) {
+    var divs = {}, order = []; agWsOrder(Object.keys(M.WS)).forEach(function (w) { var d = agDivOf(w); if (!divs[d]) { divs[d] = []; order.push(d); } divs[d].push(w); });
+    out.push({ lab: 'TOTAL - WORKSHOP WISE', k: 'sep' });
+    order.forEach(function (d, di) {
+      var dv = { veh: 0, days: 0, iss: 0, rep: 0, lt: 0 }, ds = {};
+      divs[d].forEach(function (w) { var o = M.WS[w]; out.push({ lab: w + ' TOTAL', o: o, k: 'wt' }); ['days', 'iss', 'rep', 'lt'].forEach(function (x) { dv[x] += o[x]; }); Object.keys(o._d).forEach(function (k) { ds[k] = 1; }); });
+      dv.veh = Object.keys(ds).length;
+      out.push({ lab: d + ' TOTAL', o: dv, k: order.length > 1 ? 'dv' : 't', c: di % 4 });
+    });
+    if (order.length > 1) out.push({ lab: se ? 'PUVVNL TOTAL' : 'TOTAL', o: M.T, k: 't' });
+  } else out.push({ lab: agTotLabel(), o: M.T, k: 't' });
+  return out;
+}
+function agTables(M) {
+  var z = function (v, cls) { return '<td class="' + (v ? cls || '' : 'z') + '">' + v + '</td>'; };
+  var line = function (r, drv) {
+    if (r.k === 'sep') return '<tr class="agsep"><td class="l" colspan="' + (drv ? 7 : 8) + '">' + esc(r.lab) + '</td></tr>';
+    var o = r.o, cls = r.k === 't' ? 't' : r.k === 'ft' || r.k === 'dv' ? 'dtot dtc' + r.c + ' ftot' : r.k === 'w' ? 'agw' : r.k === 'wt' ? 'agwt' : r.k === 'f' ? 'agf' : '';
+    var lab = (r.k === 'w' ? '&#8627; ' : '') + esc(r.lab) + (r.sub ? '<small class="agsub">' + esc(r.sub) + '</small>' : ''), plain = r.k === 't' || r.k === 'ft' || r.k === 'dv' || r.k === 'wt';
+    var c = function (v, k) { return plain ? '<td>' + v + '</td>' : z(v, k); };
+    return '<tr class="' + cls + '"><td class="l">' + lab + '</td>' + (drv ? '' : '<td>' + o.veh + '</td>') + c(o.days) + c(o.iss) + c(o.rep) + '<td>' + agPer(o.rep, o.days) + '</td>' + c(o.lt, 'ok') + c(o.rep - o.lt, 'bad') + '</tr>';
+  };
+  var a = '<div class="agh">Agency wise</div><div class="wrap"><table><thead><tr><th class="l">Agency (firm)</th><th>Vehicles</th><th>Vehicle days run</th><th>Transformers issued</th><th>Transformers replaced</th><th>Per vehicle-day</th><th>LT/HT details given</th><th>LT/HT not given</th></tr></thead><tbody>' +
+    agRows(M, false).map(function (r) { return line(r, false); }).join('') + '</tbody></table></div>';
+  var d = '<div class="agh">Driver wise</div><div class="wrap"><table><thead><tr><th class="l">Driver</th><th>Days run</th><th>Transformers issued</th><th>Transformers replaced</th><th>Per day</th><th>LT/HT details given</th><th>LT/HT not given</th></tr></thead><tbody>' +
+    agRows(M, true).map(function (r) { return line(r, true); }).join('') + '</tbody></table></div>';
   return a + d;
 }
 function agDraw() {
-  var A = AG.data, M = agModel(), T = M.T, wl = A.w || 'All workshops';
-  var h = '<div class="card"><div class="bar" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Agency performance <span class="muted" style="text-transform:none">(' + esc(wl) + ' &middot; ' + esc(A.f) + ' to ' + esc(A.t) + ' &middot; vehicle day = a day with an issue or a replacement &middot; LT/HT given = both HT and LT protection filled)</span></h3><span><button class="btn sec sm" id="agxl" type="button">&#11015; Excel</button> <button class="btn sec sm" id="agpr" type="button">Print</button></span></div>';
+  var A = AG.data, M = agModel(), T = M.T, wl = A.w || (A.dv ? A.dv + ' (all workshops)' : 'All workshops');
+  var h = '<div class="card"><div class="bar" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Agency performance <span class="muted" style="text-transform:none">(' + esc(wl) + ' &middot; ' + esc(A.f) + ' to ' + esc(A.t) + ' &middot; vehicle day = a day with an issue or a replacement &middot; LT/HT given = both HT and LT protection filled &middot; the same firm / driver written differently is counted as one)</span></h3><span><button class="btn sec sm" id="agxl" type="button">&#11015; Excel</button> <button class="btn sec sm" id="agpr" type="button">Print</button></span></div>';
   if (!M.L.length) { $('agwrap').innerHTML = h + '<div class="muted" style="padding:10px">No transformer issued or replaced in this period.</div></div>'; return; }
   h += '<div class="agk"><div><small>Agencies</small><b>' + M.L.length + '</b></div><div><small>Drivers (vehicles)</small><b>' + T.veh + '</b></div><div><small>Vehicle days run</small><b>' + T.days + '</b></div><div><small>Transformers replaced</small><b>' + T.rep + '</b></div><div><small>Drivers who gave LT/HT details</small><b>' + T.gave + ' of ' + T.drv + '</b></div></div>';
   $('agwrap').innerHTML = h + agTables(M) + '</div>';
@@ -11546,11 +11654,11 @@ function agDraw() {
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t || !AG.data) return;
   if (t.id === 'agxl') {
-    var M = agModel(), T = M.T, tl = agTotLabel(), A = [['AGENCY (FIRM)', 'VEHICLES', 'VEHICLE DAYS RUN', 'TRANSFORMERS ISSUED', 'TRANSFORMERS REPLACED', 'PER VEHICLE-DAY', 'LT/HT DETAILS GIVEN', 'LT/HT NOT GIVEN']], D = [['DRIVER', 'DAYS RUN', 'TRANSFORMERS ISSUED', 'TRANSFORMERS REPLACED', 'PER DAY', 'LT/HT DETAILS GIVEN', 'LT/HT NOT GIVEN']];
-    M.L.forEach(function (f) { A.push([f.firm, f.veh, f.days, f.iss, f.rep, agPer(f.rep, f.days), f.lt, f.rep - f.lt]); f.dr.forEach(function (x) { D.push([x.name, x.days, x.iss, x.rep, agPer(x.rep, x.days), x.lt, x.rep - x.lt]); }); D.push([f.firm + ' TOTAL (' + f.veh + ' vehicles)', f.days, f.iss, f.rep, agPer(f.rep, f.days), f.lt, f.rep - f.lt]); });
-    A.push([tl, T.veh, T.days, T.iss, T.rep, agPer(T.rep, T.days), T.lt, T.rep - T.lt]); D.push([tl, T.days, T.iss, T.rep, agPer(T.rep, T.days), T.lt, T.rep - T.lt]);
-    xlsxDownload(fileSafe('Agency_performance_' + (AG.data.w || 'All') + '_' + AG.data.f + '_to_' + AG.data.t) + '.xlsx', [{ name: 'AGENCY WISE', rows: A, hdr: 1, freeze: true }, { name: 'DRIVER WISE', rows: D, hdr: 1, freeze: true }]);
-  } else if (t.id === 'agpr') printHtml('Agency performance - ' + (AG.data.w || 'All workshops') + ' - ' + AG.data.f + ' to ' + AG.data.t, agTables(agModel(), true));
+    var M = agModel(), conv = function (rows, drv) { return rows.filter(function (r) { return r.k !== 'sep'; }).map(function (r) { var o = r.o, a = [(r.k === 'w' ? '   ' : '') + r.lab + (r.sub && drv ? ' (' + r.sub + ')' : '')]; if (!drv) a.push(o.veh); return a.concat([o.days, o.iss, o.rep, agPer(o.rep, o.days), o.lt, o.rep - o.lt]); }); };
+    var A = [['AGENCY (FIRM)', 'VEHICLES', 'VEHICLE DAYS RUN', 'TRANSFORMERS ISSUED', 'TRANSFORMERS REPLACED', 'PER VEHICLE-DAY', 'LT/HT DETAILS GIVEN', 'LT/HT NOT GIVEN']].concat(conv(agRows(M, false), false));
+    var D = [['DRIVER', 'DAYS RUN', 'TRANSFORMERS ISSUED', 'TRANSFORMERS REPLACED', 'PER DAY', 'LT/HT DETAILS GIVEN', 'LT/HT NOT GIVEN']].concat(conv(agRows(M, true), true));
+    xlsxDownload(fileSafe('Agency_performance_' + (AG.data.w || AG.data.dv || 'All') + '_' + AG.data.f + '_to_' + AG.data.t) + '.xlsx', [{ name: 'AGENCY WISE', rows: A, hdr: 1, freeze: true }, { name: 'DRIVER WISE', rows: D, hdr: 1, freeze: true }]);
+  } else if (t.id === 'agpr') printHtml('Agency performance - ' + (AG.data.w || AG.data.dv || 'All workshops') + ' - ' + AG.data.f + ' to ' + AG.data.t, agTables(agModel()));
 });
 </script>
 
