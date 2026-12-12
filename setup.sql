@@ -6081,3 +6081,22 @@ end $$;
 revoke all on function public.se_save_rows(text, jsonb) from public;
 grant execute on function public.se_save_rows(text, jsonb) to anon, authenticated;
 notify pgrst, 'reload schema';
+
+
+-- ================================================================================================================
+-- STEP 135 : SE WORKSHOP can DELETE an emergency line (all workshops of the division).  It works where the Admin of the division shares the
+--            Emergency with the SE ("Emergency (view)" or "Emergency: also ADD" ticked in Admin > Share with SE).  Run this in EVERY division
+--            project.  Safe to run again.
+-- ================================================================================================================
+create or replace function public.se_emg_del(p_code text, p_id bigint) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare s public.se_share := public.se_chk(p_code);
+begin
+  if not (coalesce((s.perms->>'emg')::boolean, false) or coalesce((s.perms->>'emg_add')::boolean, false)) then
+    raise exception 'Emergency is not shared with the SE Workshop in this division.'; end if;
+  delete from public.emergency where id = p_id;
+  return found;
+end $$;
+revoke all on function public.se_emg_del(text, bigint) from public;
+grant execute on function public.se_emg_del(text, bigint) to anon, authenticated;
+notify pgrst, 'reload schema';

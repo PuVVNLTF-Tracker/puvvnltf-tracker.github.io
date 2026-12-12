@@ -41,6 +41,7 @@ main{padding:10px 12px;max-width:1600px;margin:0 auto}
 input[type=text],input[type=password],textarea,select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;color:var(--ink);width:100%}
 input:focus,select:focus,textarea:focus{outline:2px solid #bcc9fb;border-color:var(--pri)}
 .dtx{width:100px;text-align:center}
+.dfr{align-items:center}.dfr .dfl,html #t-data #dcard .dfr .dfl{color:#c2410c;font-weight:800;font-size:12.5px;letter-spacing:.2px}
 .calw{position:relative;display:inline-block;border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 7px;cursor:pointer;overflow:hidden}
 .calw input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .calw input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
@@ -1809,6 +1810,7 @@ a.pscall{background:#16a34a;color:#fff!important;text-decoration:none;font-weigh
  .etag{font-weight:700;font-size:12px}.etag.r{color:#b91c1c}.etag.g{color:#15803d}.etag.o{color:#6b7280}
  .eleft{display:block;color:#6b7280;font-size:11px}
  a.ecall{color:#0369a1;font-weight:600;text-decoration:none;white-space:nowrap}
+ a.ewa,html.hs-t a.ewa,#emt a.ewa{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#dcfce7!important;color:#15803d!important;font-weight:700;font-size:.92em;text-decoration:none;white-space:nowrap;border:1px solid #86efac}
  #emt .rx{border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;cursor:pointer;padding:3px 7px}
  html.hs-t #emt td.lk{background:rgba(128,128,128,.12);color:inherit}html.hs-t #emt td.ein{background:rgba(250,204,21,.25)}html.hs-t #emt td.ein input{color:inherit}
  @media (max-width:760px){#siren{flex-wrap:wrap}#siren .sgo{width:100%;text-align:center}#siren .sl{display:none}}
@@ -2644,7 +2646,12 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
             <div class="dt"><input type="text" class="dtx" id="dd" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="dd"></span></div>
             <button class="ib" id="dnext" title="Next day">&#9654;</button>
             <button class="btn sec sm" id="dtoday">Today</button>
-            <input type="checkbox" id="dall" class="hide" tabindex="-1"><span class="dmw"><button class="btn sec sm" id="dmulti" type="button" title="Choose a From and a To date: the data of every day between is shown">&#128197; From - To dates</button><div id="dmpop" class="hide"></div></span><span id="dmsel" class="muted hide"></span>
+            <input type="checkbox" id="dall" class="hide" tabindex="-1"><span class="dmw"><button class="btn sec sm hide" id="dmulti" type="button" tabindex="-1">&#128197; From - To dates</button><div id="dmpop" class="hide"></div></span><span id="dmsel" class="muted hide"></span>
+          </div>
+          <div class="tg dfr">
+            <b class="dfl">From</b><div class="dt"><input type="text" class="dtx" id="dff" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="dff"></span></div>
+            <b class="dfl">To</b><div class="dt"><input type="text" class="dtx" id="dfto" inputmode="numeric" placeholder="DD.MM.YYYY"><span class="calw">&#128197;<input type="date" data-c="dfto"></span></div>
+            <button class="btn sm" id="dfgo" type="button" title="Show the data of every day from the From date to the To date">Show</button>
           </div>
           <div class="tg">
             <select id="dws"><option value="">All workshops</option></select>
@@ -2977,6 +2984,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
   <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel</h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. JE mobile, Firm, Issue date, Driver, Driver mobile, Replacement date, Return date and Remark are typed by hand. Dates: DD.MM.YYYY.</div>
+  <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
   <div id="xmsg"></div>
   <div class="bar" style="margin-top:8px"><button class="btn" id="xgo">Save these rows</button></div>
@@ -3843,7 +3851,7 @@ function cleanMob(v) {            // '' | 10 digit | null (invalid, e.g. 8.88E+0
 function dotFmt(v) { var d = String(v).replace(/\D/g, '').slice(0, 8), o = d.slice(0, 2); if (d.length > 2) o += '.' + d.slice(2, 4); if (d.length > 4) o += '.' + d.slice(4); return o; }
 // grid columns: [index in the 20-value row, heading, kind]   (Category (6) and TIME (17) are not used any more)
 var DCOL = [[0, 'WORKSHOP', 'ws'], [1, 'DIVISION'], [2, 'SUBSTATION'], [3, 'FEEDER'], [4, 'PLACE OF DAMAGE'], [5, 'CAPACITY'], [7, 'COMPLAIN NUMBER'], [8, 'PR NO'], [9, 'PR DATE', 'date'], [10, 'JE NAME'], [11, 'JE MOBILE', 'mob'],
-  [12, 'ISSUED TO FIRM'], [13, 'ISSUE DATE', 'date'], [14, 'DRIVER NAME'], [15, 'DRIVER MOBILE', 'mob'], [16, 'REPLACEMENT DATE', 'date'], [18, 'RETURN DATE', 'date'], [23, 'HT PROTECTION', 'yn'], [24, 'LT PROTECTION', 'yn'], [19, 'REMARK']];
+  [12, 'ISSUED TO FIRM'], [13, 'ISSUE DATE', 'date'], [14, 'DRIVER NAME'], [15, 'DRIVER MOBILE', 'mob'], [16, 'REPLACEMENT DATE', 'date'], [18, 'RETURN DATE', 'date'], [23, 'HT PROTECTION', 'yn'], [24, 'LT PROTECTION', 'yn'], [19, 'REMARK'], [25, 'COMPLAINT STATUS', 'cst']];
 var ALLCOLS = ['Workshop', 'DIVISION', 'SUBSTATION', 'FEEDER', 'PLACE OF DAMAGE', 'CAPACITY', 'Category of Transformer', 'COMPLAIN NUMBER', 'PR NO', 'PR DATE', 'JE Name', 'JE Mobile', 'ISSUED TO FIRM', 'ISSUE DATE', 'DRIVER NAME', 'DRIVER MOBILE', 'REPLACEMENT DATE', 'TIME', 'RETURN DATE', 'REMARK'];
 var DATE_IDX = [9, 13, 16, 18], DATE_UI = [9, 13, 16, 18, 22], EDIT_FROM = 10, DSHOW = 1500;
 var DROWS = [], DCAN = false, DTOTAL = 0, DSEQ = 0, DTM = null, DSAVING = false, DNEED = false, DLOADED = '';
@@ -3859,7 +3867,7 @@ function mlabel(t) {            // headings -> data-l of every cell (phones show
 function newRow() { var c = blank20(); c[0] = oneWs(); c[9] = $('dd').value.trim(); return { o: null, k: null, c: c, dirty: false, bad: false, ver: 0, isNew: true, keep: true }; }
 var DUP_AFTER = [13, 14, 15, 16, 18];       // issue date, driver name, driver mobile, replacement date, return date
 function dupFix(c) { if (isDupFirm(c[12])) { c[13] = ''; c[14] = 'JE(D)'; c[15] = ''; c[16] = ''; c[18] = ''; } return c; }
-function rowLocked(r, i) { if (i === 23 || i === 24) return !canWrite() || !r.k; if (i === 21 || i === 22) return !(r.did && r.ded); return i === 20 || !canWrite() || (!r.isNew && i < EDIT_FROM) || (DUP_AFTER.indexOf(i) >= 0 && isDupFirm(r.c[12])); }
+function rowLocked(r, i) { if (i === 25) return true; if (i === 23 || i === 24) return !canWrite() || !r.k; if (i === 21 || i === 22) return !(r.did && r.ded); return i === 20 || !canWrite() || (!r.isNew && i < EDIT_FROM) || (DUP_AFTER.indexOf(i) >= 0 && isDupFirm(r.c[12])); }
 var BLANKS = 20;
 function isBlankNew(r) { return r.isNew && !r.dirty && !r.k; }
 function padBlank() {      // empty rows to type or paste into, like an Excel sheet
@@ -3879,6 +3887,8 @@ function drawData() {
     var r = DROWS[ri];
     h += '<tr data-r="' + ri + '" class="' + (r.dirty ? 'dirty ' : '') + (r.bad ? 'bad ' : '') + (r.sel ? 'sel' : '') + '"><td class="ix rn" title="' + (emgHit(r) ? 'EMERGENCY PR - click to select this row' : 'Click to select this row (Shift = range)') + '">' + (emgHit(r) ? '<b class="emgno"><i>EMG</i><u>EMERGENCY</u></b>' : (n + 1)) + '</td>' + DCOL.map(function (c) {
       var i = c[0], lk = rowLocked(r, i), kind = c[2] || '';
+      if (kind === 'cst') return typeof dtrCell === 'function' ? dtrCell(r) : '<td class="gc lk"></td>';
+      if (i === 7 && lk && r.k && typeof dtrOn === 'function' && dtrOn() && dtrKey(r.c[7])) return '<td class="gc lk dcn"><input type="text" data-i="7" class="cno" value="' + esc(r.c[7]) + '" readonly tabindex="-1" title="Open: JE / Driver / Consumer - call or WhatsApp"><button type="button" class="cgo" data-ri="' + ri + '" title="Call / WhatsApp" tabindex="-1">&#128222;</button></td>';
       return '<td class="gc' + (lk ? ' lk' : '') + (i === 20 ? (r.c[20] === 'DONE' ? ' sirD' : r.c[20] ? ' sirP' : '') : (i === 21 || i === 22 ? ' dtc' : '')) + '"><input type="text" data-i="' + i + '" value="' + esc(r.c[i]) + '"' + (lk ? ' readonly tabindex="-1"' : '') + (kind === 'date' ? ' inputmode="numeric" maxlength="10" placeholder="DD.MM.YYYY"' : kind === 'mob' ? ' inputmode="numeric"' : kind === 'ws' ? ' list="wsdl"' : kind === 'yn' ? ' list="ynl" maxlength="3" placeholder="Yes / No"' : i === 12 ? ' list="frdl"' : i === 14 ? ' list="drdl"' : '') + (i === 8 || i === 9 ? ' class="b"' : '') + '>' + (i === 20 && r.c[20] === 'PENDING' && r.k && typeof sirCanFill === 'function' && sirCanFill() ? '<button type="button" class="sirgo2" data-ri="' + ri + '" title="Fill SIR for this PR" tabindex="-1">&#9998;</button>' : '') + '</td>';
     }).join('') + '<td class="ix">' + (canWrite() ? '<button class="rx" title="Delete this row">&#10005;</button>' : '') + '</td></tr>';
   });
@@ -3934,7 +3944,7 @@ function loadData(force) {
     DROWS = r.rows.map(function (a) { return { o: a.slice(0, 20), k: [a[0], a[8]], c: a.slice(0, 20), dirty: false, bad: false, ver: 0, isNew: false }; });
     DSHOW = 1500; dstat('');
     drawData();            // the rows show at once; the SIR / DTC / protection columns come a moment later (loaded together, not one after another)
-    return Promise.all([typeof sirDataPrep === 'function' ? sirDataPrep(force) : Promise.resolve(), dtcDataPrep(), protDataPrep(), emgPrep()]).then(function () { if (seq === DSEQ) drawData(); });
+    return Promise.all([typeof sirDataPrep === 'function' ? sirDataPrep(force) : Promise.resolve(), dtcDataPrep(), protDataPrep(), emgPrep(), typeof dtrPrep === 'function' ? dtrPrep() : Promise.resolve()]).then(function () { if (seq === DSEQ) drawData(); });
   }).catch(function (e) { if (seq !== DSEQ) return; dstat(''); msg('dmsg', esc(e.message), 'err'); });
 }
 function fixRow(c) {     // the values the way they are sent: dates as DD.MM.YYYY, PR no without ".0"
@@ -4081,6 +4091,22 @@ $('dmpop').addEventListener('click', function (e) {
   }
 });
 document.addEventListener('click', function (e) { var P = $('dmpop'); if (P && !P.classList.contains('hide') && !e.target.closest('.dmw')) P.classList.add('hide'); });
+/* From ... To ... boxes (the DT Pendency way): type or pick both dates, press Show -> every day between is loaded */
+function dfShow() {
+  var f = normDate($('dff').value.trim()), t = normDate($('dfto').value.trim());
+  if (validD(f)) $('dff').value = f; if (validD(t)) $('dfto').value = t;
+  if (!validD(f) || !validD(t)) { msg('dmsg', 'Write the From date and the To date (DD.MM.YYYY).', 'err'); return; }
+  var a0 = parseD(f), a1 = parseD(t); if (a1 < a0) { var x = a0; a0 = a1; a1 = x; $('dff').value = fmt(a0); $('dfto').value = fmt(a1); }
+  var nd = Math.round((a1 - a0) / 864e5) + 1;
+  if (nd > DMMAX) { msg('dmsg', 'At most ' + DMMAX + ' days at a time. Choose a shorter From - To.', 'err'); return; }
+  var L = []; for (var q = 0; q < nd; q++) L.push(fmt(new Date(a0.getFullYear(), a0.getMonth(), a0.getDate() + q)));
+  $('dall').checked = false; $('dmpop').classList.add('hide');
+  if (L.length === 1) { DMULTI = []; $('dd').value = L[0]; dmInfo(); loadData(); return; }
+  DMULTI = L; $('dd').value = L[0]; dmInfo(); loadData();
+}
+$('dfgo').onclick = dfShow;
+['dff', 'dfto'].forEach(function (id) { $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); dfShow(); } }); });
+(function () { var t = new Date(); if (!$('dff').value) $('dff').value = fmt(new Date(t.getFullYear(), t.getMonth(), 1)); if (!$('dfto').value) $('dfto').value = fmt(t); })();
 $('dprev').onclick = function () { dshift(-1); }; $('dnext').onclick = function () { dshift(1); };
 window.addEventListener('beforeunload', function (e) { if (dirtyN() || DSAVING) { e.preventDefault(); e.returnValue = ''; } });
 $('dxl').onclick = function () {
@@ -4148,7 +4174,95 @@ function pasteDiag(items) {      // plain-words reason summary of the pasted row
   if (!nWs && !badDt && !noPr) h += '<br>- The rows look fine on the screen: the reason is in the "Line ..." notes above (permission / division).';
   return h;
 }
-$('dpaste').onclick = function () { $('xta').value = ''; msg('xmsg', ''); $('xov').classList.remove('hide'); $('xta').focus(); };
+$('dpaste').onclick = function () { $('xta').value = ''; msg('xmsg', ''); $('xfile').value = ''; $('xfn').textContent = '.xlsx or .csv · or paste the rows below'; $('xov').classList.remove('hide'); $('xta').focus(); };
+/* ---- Paste from Excel: "Choose Excel file" (.xlsx / .csv). The file is read in the browser and its rows are put in the box exactly as if they were pasted;
+   then "Save these rows" works as before (same heading names, same checks). No library: the .xlsx (a zip) is opened with the browser's own DecompressionStream. ---- */
+function xzDir(buf) {
+  var v = new DataView(buf), n = buf.byteLength, e = -1, i, out = {}, td = new TextDecoder();
+  for (i = n - 22; i >= Math.max(0, n - 70000); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('This file is not an .xlsx file.');
+  var cnt = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true);
+  for (i = 0; i < cnt && p + 46 <= n; i++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    var nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true);
+    out[td.decode(new Uint8Array(buf, p + 46, nl)).replace(/^\//, '')] = { m: v.getUint16(p + 10, true), cs: v.getUint32(p + 20, true), lo: v.getUint32(p + 42, true) };
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+function xzText(buf, ent) {
+  if (!ent) return Promise.resolve('');
+  var v = new DataView(buf), lo = ent.lo, st = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = new Uint8Array(buf, st, ent.cs);
+  if (ent.m === 0) return Promise.resolve(new TextDecoder().decode(raw));
+  if (ent.m !== 8) return Promise.reject(new Error('This .xlsx file uses an unknown packing. Open it in Excel and save it again.'));
+  if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('This browser cannot open .xlsx files. Update Chrome, or save the file as CSV and choose that.'));
+  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+function xzXml(t) { return new DOMParser().parseFromString(t || '<x/>', 'application/xml'); }
+function xzAll(n, tag) { return n ? [].slice.call(n.getElementsByTagNameNS('*', tag)) : []; }
+function xlsxRows(buf) {            // -> Promise of [{name, rows:[[cell text]]}] for every sheet (dates as DD.MM.YYYY)
+  var Z = xzDir(buf), get = function (p) { return xzText(buf, Z[p]); };
+  return Promise.all([get('xl/workbook.xml'), get('xl/_rels/workbook.xml.rels'), get('xl/sharedStrings.xml'), get('xl/styles.xml')]).then(function (a) {
+    var wb = xzXml(a[0]), rel = {}, ss = [], df = [];
+    xzAll(xzXml(a[1]), 'Relationship').forEach(function (r) { var t = r.getAttribute('Target') || ''; rel[r.getAttribute('Id')] = t.charAt(0) === '/' ? t.slice(1) : 'xl/' + t.replace(/^\.\//, ''); });
+    xzAll(xzXml(a[2]), 'si').forEach(function (si) { ss.push(xzAll(si, 't').filter(function (t) { return !t.parentNode || t.parentNode.localName !== 'rPh'; }).map(function (t) { return t.textContent; }).join('')); });
+    var st = xzXml(a[3]), cf = {};
+    xzAll(st, 'numFmt').forEach(function (f) { cf[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || ''; });
+    var xfs = xzAll(st, 'cellXfs')[0];
+    (xfs ? [].filter.call(xfs.childNodes, function (x) { return x.localName === 'xf'; }) : []).forEach(function (x) {
+      var id = +x.getAttribute('numFmtId') || 0, code = String(cf[id] || '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
+      df.push((id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58) || (id >= 164 && /[dy]/i.test(code)));
+    });
+    var sheets = xzAll(wb, 'sheet').map(function (s) { var rid = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); return { name: s.getAttribute('name') || '', path: rel[rid] || '' }; }).filter(function (s) { return s.path && Z[s.path]; });
+    if (!sheets.length && Z['xl/worksheets/sheet1.xml']) sheets = [{ name: 'Sheet1', path: 'xl/worksheets/sheet1.xml' }];
+    var colN = function (r) { var m = /^([A-Z]+)/.exec(r || ''), n = 0; if (!m) return -1; for (var i = 0; i < m[1].length; i++) n = n * 26 + m[1].charCodeAt(i) - 64; return n - 1; };
+    var serial = function (x) { var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+x) * 864e5); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); };
+    return Promise.all(sheets.map(function (s) { return get(s.path).then(function (t) {
+      var rows = [];
+      xzAll(xzXml(t), 'row').forEach(function (row) {
+        var out = [], nx = 0;
+        [].forEach.call(row.childNodes, function (c) {
+          if (c.localName !== 'c') return;
+          var ci = colN(c.getAttribute('r')); if (ci < 0) ci = nx; nx = ci + 1;
+          var ty = c.getAttribute('t') || 'n', vn = xzAll(c, 'v')[0], val = vn ? vn.textContent : '';
+          if (ty === 's') val = ss[+val] || ''; else if (ty === 'inlineStr') val = xzAll(c, 't').map(function (x) { return x.textContent; }).join('');
+          else if (ty === 'b') val = val === '1' ? 'TRUE' : 'FALSE';
+          else if (ty === 'n' && val !== '' && df[+c.getAttribute('s') || 0] && +val > 20000 && +val < 80000) val = serial(val);
+          while (out.length < ci) out.push(''); out[ci] = val;
+        });
+        rows.push(out);
+      });
+      return { name: s.name, rows: rows };
+    }); }));
+  });
+}
+function csvRows(t) {
+  t = String(t).replace(/^﻿/, ''); var first = t.split(/\r?\n/)[0] || '', sep = (first.match(/\t/g) || []).length > (first.match(/,/g) || []).length ? '\t' : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
+  var rows = [], r = [], c = '', q = false;
+  for (var i = 0; i < t.length; i++) {
+    var ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { r.push(c); c = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; r.push(c); rows.push(r); r = []; c = ''; } else c += ch;
+  }
+  if (c !== '' || r.length) { r.push(c); rows.push(r); }
+  return rows;
+}
+$('xfile').addEventListener('change', function () {
+  var f = this.files && this.files[0]; if (!f) return;
+  var nm = f.name || 'file', low = nm.toLowerCase();
+  $('xfn').textContent = 'Reading ' + nm + '...'; msg('xmsg', '');
+  if (/\.xls$/.test(low)) { $('xfn').textContent = nm; msg('xmsg', 'This is an old <b>.xls</b> file. Open it in Excel, choose <b>Save As &gt; Excel Workbook (.xlsx)</b> (or CSV), then choose the new file.', 'err'); return; }
+  var isCsv = /\.(csv|txt|tsv)$/.test(low);
+  (isCsv ? f.text().then(function (t) { return [{ name: nm, rows: csvRows(t) }]; }) : f.arrayBuffer().then(xlsxRows)).then(function (sh) {
+    sh = sh.filter(function (s) { return s.rows.some(function (r) { return r.some(function (v) { return String(v).trim() !== ''; }); }); });
+    if (!sh.length) throw new Error('The file has no rows.');
+    var pick = sh.filter(function (s) { return mapHead(s.rows); })[0] || sh[0];
+    var rows = pick.rows.filter(function (r) { return r.some(function (v) { return String(v).trim() !== ''; }); });
+    $('xta').value = rows.map(function (r) { return r.map(function (v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }).join('\t'); }).join('\n');
+    $('xfn').textContent = nm + (sh.length > 1 ? ' · sheet "' + pick.name + '"' : '') + ' · ' + Math.max(0, rows.length - (mapHead(rows) ? mapHead(rows).start : 0)) + ' rows';
+    msg('xmsg', 'File read. Check the rows in the box, then press <b>Save these rows</b>.', 'ok');
+  }).catch(function (e) { $('xfn').textContent = nm; msg('xmsg', 'Could not read the file: ' + esc(e.message || 'error'), 'err'); });
+});
 $('xclose').onclick = function () { $('xov').classList.add('hide'); };
 /* workshop name matching (same rules as the server's tf_wskey): exact, without EWC/EWD/EWS prefix, one unique "contains", then one nearest spelling */
 function seWsMatch(v) {
@@ -5410,6 +5524,31 @@ setInterval(function () { if (ME && !document.hidden) { if (CURTAB === 'sum') em
 /* ---------- the tab ---------- */
 var EMGH = ['Status', 'Added on', 'Refer by', 'Village', 'Mobile no.', 'Complaint no.', 'Other detail', 'Refer to workshop', 'JE/AE remark', 'PR NO', 'PR date', 'Division', 'Substation', 'Feeder', 'Place of damage', 'Capacity', 'Complain no. (Data Sheet)', 'JE', 'JE mobile', 'Firm', 'Issue date', 'Driver', 'Driver mobile', 'Replacement date', ''];
 function emgTel(m) { var d = String(m || '').replace(/\D/g, ''); return d.length === 10 ? d : ''; }
+/* ---- WhatsApp with a ready Hinglish message (Emergency card, complaint card of the Data Sheet) ---- */
+function waNum(m) { var d = String(m || '').replace(/\D/g, ''); if (d.length === 12 && d.slice(0, 2) === '91') d = d.slice(2); else if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1); return /^[6-9]\d{9}$/.test(d) ? d : ''; }
+function waHref(m, text) { var d = waNum(m); return d ? 'https://wa.me/91' + d + '?text=' + encodeURIComponent(text) : ''; }
+function waBtn(m, text) { var h = waHref(m, text); return h ? ' <a class="ewa" href="' + esc(h) + '" target="_blank" rel="noopener" title="WhatsApp with a ready message">&#128172; WhatsApp</a>' : ''; }
+/* who: 'je' | 'drv' | 'con'.  i: {name, complaint, pr, pr_date, issue, repl, firm, place, village, cap, substation, feeder, division, ws, cname, cmob, addr, emg} */
+function tfWaMsg(who, i) {
+  var nm = String(i.name || '').trim(), hi = 'Namaste ' + (nm ? nm + ' ji' : who === 'je' ? 'JE sahab' : who === 'drv' ? 'Driver ji' : 'ji') + ',',
+      ref = [i.complaint ? 'Complaint no. ' + i.complaint : '', i.pr ? 'PR no. ' + i.pr : ''].filter(Boolean).join(' / ') || 'is complaint',
+      cap = i.cap ? ' (' + String(i.cap).replace(/\s*kva\s*$/i, '') + ' kVA)' : '', kva = i.cap ? ' ' + String(i.cap).replace(/\s*kva\s*$/i, '') + ' kVA ka' : '', place = i.place || i.village || '', L = [hi];
+  if (who === 'con') {
+    L.push('Aapki bijli complaint' + (i.complaint ? ' no. ' + i.complaint : '') + (place ? ' (' + place + ')' : '') + ' ke liye' +
+      (i.repl ? kva + ' transformer ' + i.repl + ' ko lag chuka hai (hamare record ke anusaar).' : i.issue ? kva + ' transformer ' + i.issue + ' ko issue ho chuka hai.' : ' PR' + (i.pr ? ' no. ' + i.pr : '') + ' ban chuka hai' + (i.pr_date ? ' (' + i.pr_date + ')' : '') + ', transformer jaldi issue hoga.'));
+    L.push(i.repl || i.issue ? 'Kripya batayein naya transformer lag gaya hai aur bijli aa gayi hai ya nahi?' : 'Kripya batayein abhi ki sthiti kya hai?');
+  } else {
+    L.push((i.emg ? 'EMERGENCY' + (i.emg !== true ? ' (refer: ' + i.emg + ')' : '') + ' - ' : '') + ref + cap + ' ka transformer ' +
+      (i.repl ? i.repl + ' ko replace dikh raha hai.' : i.issue ? (who === 'drv' ? 'aapko ' : '') + i.issue + ' ko issue hua hai' + (i.firm && who !== 'drv' ? ' (' + i.firm + ')' : '') + '.' : 'abhi issue nahi hua hai' + (i.pr_date ? ' (PR date ' + i.pr_date + ')' : '') + '.'));
+    var loc = [place ? 'Sthan: ' + place : '', i.substation ? 'S/S: ' + i.substation : '', i.feeder ? 'Feeder: ' + i.feeder : ''].filter(Boolean).join(', ');
+    if (loc) L.push(loc);
+    if (i.cname || i.cmob) L.push('Consumer: ' + [i.cname, i.cmob].filter(Boolean).join(', '));
+    if (i.addr) L.push('Pata: ' + i.addr);
+    L.push(i.repl ? 'Kripya confirm karein ki installation ho gaya hai aur complaint close karwa dein.' : who === 'drv' ? 'Kripya batayein transformer laga ya nahi, aur kab tak lagega?' : 'Kripya transformer installation ka status batayein.');
+  }
+  L.push('Dhanyavaad' + (i.ws ? ' - ' + i.ws + ' Workshop' : ''));
+  return L.join('\n');
+}
 function emgPerson(name, m) { var d = emgTel(m); return esc(name || '-') + (d ? ' <a class="ecall" href="tel:' + d + '">&#128222; ' + d + '</a>' : ''); }
 function emgStatus(r) {
   var t = { R0: r.pr ? (r.dup ? 'Wrong / duplicate PR' : 'PR not found in ' + r.ws) : 'Waiting for PR no.', R1: 'PR filled, not issued', G: 'Issued - replace now', D: 'Replaced' }[r.st];
@@ -5445,6 +5584,8 @@ function emgRender() {
     var ROLE = { admin: 'Admin', je: 'JE', discom: 'DISCOM', creator: 'Creator' };
     EMG.forEach(function (r) {
       var s = emgState(r), ed = r.can_edit, ro = ed ? '' : ' readonly tabindex="-1"';
+      var wi = { complaint: r.complaint || r.complain, pr: r.pr, pr_date: r.pr_date, issue: r.issue, repl: r.repl, firm: r.firm, place: r.place, village: r.village, cap: r.cap, substation: r.substation, feeder: r.feeder, ws: r.ws, emg: r.by || true },
+          waJe = r.found ? waBtn(r.je_mob, tfWaMsg('je', Object.assign({ name: r.je }, wi))) : '', waDrv = waBtn(r.drv_mob, tfWaMsg('drv', Object.assign({ name: r.drv }, wi)));
       h += '<div class="ecard e' + s + '" data-id="' + r.id + '"><div class="etop"><span class="est">' + emgStatus(r) + '</span></div>' +
         '<div class="eby">Added by <b>' + esc(r.addby || r.by || '-') + '</b>' + (r.addrole && r.addrole !== 'se' ? ' (' + (ROLE[r.addrole] || esc(r.addrole)) + ')' : '') + ' &middot; ' + esc((r.created || '').replace(/^(\d\d)\.(\d\d)\.(\d{4})/, '$1/$2/$3')) + '</div>' +
         '<span class="ehd h1">Emergency details</span><div class="erow">' + fv('Refer by', esc(r.by)) + fv('Village', esc(r.village)) + fv('Mobile no.', tel(r.mobile) || esc(r.mobile)) +
@@ -5452,9 +5593,9 @@ function emgRender() {
         '<span class="ehd h3">Workshop to fill (JE / AE)</span><div class="erow"><div class="ef"><div class="el">PR no.</div><input class="ein2" type="text" data-f="pr" data-id="' + r.id + '" value="' + esc(r.pr || '') + '" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="type PR no."' + ro + '></div>' +
           '<div class="ef w2"><div class="el">JE/AE remark</div><textarea rows="1" class="emta ein2" data-f="remark" data-id="' + r.id + '" placeholder="remark"' + ro + '>' + esc(r.remark || '') + '</textarea></div></div>' +
         '<span class="ehd h2">From Data Sheet (comes after PR no.)</span><div class="erow">' + fv('PR date', esc(r.pr_date)) + fv('Division', esc(r.division)) + fv('Substation', esc(r.substation)) + fv('Feeder', esc(r.feeder)) +
-          fv('Place of damage', esc(r.place)) + fv('Capacity', esc(r.cap)) + fv('Complain no.', esc(r.complain)) + fv('JE', esc(r.found ? r.je : '')) + fv('JE mobile', r.found ? tel(r.je_mob) : '') +
-          fv('Firm', esc(r.firm)) + fv('Issue date', esc(r.issue), 'b') + fv('Driver', esc(r.drv)) + fv('Driver mobile', tel(r.drv_mob)) + fv('Replacement date', esc(r.repl), 'b') + '</div>' +
-        (r.can_del ? '<button class="rx" data-del="' + r.id + '" title="Delete this emergency" type="button">&#10005; Delete</button>' : '') + '</div>';
+          fv('Place of damage', esc(r.place)) + fv('Capacity', esc(r.cap)) + fv('Complain no.', esc(r.complain)) + fv('JE', esc(r.found ? r.je : '')) + fv('JE mobile', r.found ? tel(r.je_mob) + waJe : '') +
+          fv('Firm', esc(r.firm)) + fv('Issue date', esc(r.issue), 'b') + fv('Driver', esc(r.drv)) + fv('Driver mobile', tel(r.drv_mob) + waDrv) + fv('Replacement date', esc(r.repl), 'b') + '</div>' +
+        (r.can_del ? '<button class="rx" data-del="' + r.id + '"' + (r._dv != null ? ' data-dv="' + esc(r._dv) + '"' : '') + ' title="Delete this emergency" type="button">&#10005; Delete</button>' : '') + '</div>';
     });
     h += '</div>';
   }
@@ -5497,7 +5638,14 @@ document.addEventListener('click', function (e) {
       .catch(function (x) { t.disabled = false; emgMsg(x.message, 1); });
   }
   var d = t.closest && t.closest('[data-del]');
-  if (d && confirm('Delete this emergency line?')) rpc('emg_del', { p_id: +d.dataset.del }).then(function () { return emgFetch(); }).then(function () { emgRender(); }).catch(function (x) { emgMsg(x.message, 1); });
+  if (d && d.dataset.dv && ME && ME.role === 'se' && window.SE && SE.byId[d.dataset.dv]) {        // SE Workshop: deleted in the project of that division
+    if (!confirm('Delete this emergency line?')) return;
+    var dx = SE.byId[d.dataset.dv];
+    SE.cl[d.dataset.dv].rpc('se_emg_del', { p_code: dx.code, p_id: +d.dataset.del }).then(function (x) { if (x.error) throw new Error(friendly(x.error)); return emgFetch(); }).then(function () { emgRender(); emgMsg('Deleted.'); })
+      .catch(function (x) { emgMsg(/se_emg_del|schema cache|Could not find/i.test(x.message) ? 'The Admin of ' + (dx.name || dx.label || 'this division') + ' must run the new setup.sql (STEP 135) once.' : x.message, 1); });
+    return;
+  }
+  if (d && confirm('Delete this emergency line?')) rpc('emg_del',{ p_id: +d.dataset.del }).then(function () { return emgFetch(); }).then(function () { emgRender(); }).catch(function (x) { emgMsg(x.message, 1); });
 });
 document.addEventListener('input', function (e) {
   var i = e.target; if (!i.dataset || !i.dataset.id || !i.dataset.f || !i.closest('#emt')) return;
@@ -7314,8 +7462,28 @@ function mrAfterLogin() {
 }
 /* the Admin adds / renames / deletes a workshop while logged in -> the M&R lists (Kitty, Repair, Scrap, Dtc) follow at once, no new login needed */
 /* phone: short workshop names (AZA, MAU, BAL ...), unique inside the list; the real name stays in the text (desktop, Excel, Print) */
+/* "EWC BHADOHI" -> BDH, "EWC FATEHPUR" -> FTH: the EWC / EWD / EWS prefix is dropped and the code is the first letter + the next two consonant sounds
+   (BH, DH, KH, GH, CH, JH, TH, PH, SH count as one sound).  Two workshops on the same word ("EWC PRAYAGRAJ NAINI" / "... JHUNSI") use their own last word. */
+function wsCode3(word) {
+  var s = String(word || '').toUpperCase().replace(/[^A-Z]/g, ''); if (s.length <= 3) return s;
+  var u = s.replace(/([BCDGJKPST])H/g, '$1'), out = u.charAt(0);
+  for (var i = 1; i < u.length && out.length < 3; i++) if (!/[AEIOU]/.test(u.charAt(i)) && u.charAt(i) !== out.charAt(out.length - 1)) out += u.charAt(i);
+  for (i = 1; i < s.length && out.length < 3; i++) if (out.indexOf(s.charAt(i)) < 0 || i === s.length - 1) out += s.charAt(i);
+  return out.slice(0, 3);
+}
+function wsEwcCode(w, all) {
+  var core = function (x) { return String(x || '').toUpperCase().replace(/^\s*EW[CDS][\s.\-]*/, '').replace(/\bWORKSHOP\b/g, '').trim().split(/[^A-Z0-9]+/).filter(Boolean); };
+  var me = core(w); if (!me.length) return '';
+  var others = all.filter(function (o) { return o !== w && /^\s*EW[CDS]\b/i.test(o); }).map(function (o) { var c = core(o); return c.length ? (c.length > 1 && c[0] === me[0] ? wsCode3(c[c.length - 1]) : wsCode3(c[0])) : ''; });
+  var shared = all.some(function (o) { return o !== w && core(o)[0] === me[0]; });
+  var c1 = shared && me.length > 1 ? wsCode3(me[me.length - 1]) : wsCode3(me[0]);
+  if (others.indexOf(c1) < 0) return c1;
+  var c2 = me.length > 1 ? (wsCode3(me[0]).charAt(0) + wsCode3(me[me.length - 1]).slice(0, 2)) : '';
+  return c2 && others.indexOf(c2) < 0 ? c2 : '';
+}
 function wsAbbr(w) {
   if (WSSH[w]) return WSSH[w];
+  if (/^\s*EW[CDS]\b/i.test(String(w || ''))) { var ec = wsEwcCode(w, mrWs()); if (ec) return ec; }
   var all = mrWs(), s = String(w || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(), n;
   for (n = Math.min(3, s.length); n <= s.length; n++) {
     var c = s.slice(0, n);
@@ -9760,7 +9928,8 @@ function sirDataFill() {
     DCOL = DCOL_BASE.slice(); var ins = [];
     if (DTCON) ins.push([21, 'DTC NO', 'dtc'], [22, 'DTC DATE', 'date']);
     if (on) ins.push([20, 'SIR', 'sir']);
-    DCOL.splice.apply(DCOL, [DCOL.length - 1, 0].concat(ins));
+    var at = -1; DCOL.forEach(function (c, j) { if (c[0] === 19) at = j; }); if (at < 0) at = DCOL.length - 1;
+    DCOL.splice.apply(DCOL, [at, 0].concat(ins));
   }
   DROWS.forEach(function (r) {
     if (!on) { r.c[20] = ''; return; }
@@ -9829,7 +9998,7 @@ new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.
 var SE = { list: [], byId: {}, cl: {}, map: {}, warn: {} }, SEG = null, SE_NEW = '';
 var SE_PERMS = [['sum', 'R&R Summary (division wise, capacity wise, age wise)'], ['rrs', 'R&R Repair / Assembly / Oven daily report'], ['mrs', 'M&R Summary and Kitty'], ['scrap', 'Scrap'],
   ['mat_ws', 'Material Management: Wire & Strip consumption'], ['mat_oil', 'Material Management: Oil Recovery Sheet'], ['test', 'Testing Register (view and download only)'], ['mat_ins', 'Material Management: Insulating Material'], ['mat_rcv', 'Material Management: Oil Receive list'], ['mat_req', 'Material Management: Material Requirement'],
-  ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop)'], ['paste', 'Data Sheet: SE can also PASTE data from Excel (each row goes to its own workshop of this division)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
+  ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view; the SE can also DELETE an emergency line)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop; can also DELETE)'], ['paste', 'Data Sheet: SE can also PASTE data from Excel (each row goes to its own workshop of this division)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
 var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json prot_summary_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_oil_days mat_rep_d mat_dtc_d mat_low_adj_d mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
 var _rpcBase = rpc;
 rpc = function (fn, args) { if (ME && ME.role === 'se' && fn === 'emg_workshops') return Promise.resolve([]); return (ME && ME.role === 'se' && SE_FED[fn]) ? seFed(fn, args || {}) : _rpcBase(fn, args); };
@@ -9858,7 +10027,7 @@ function seCall(id, fn, args) {
   var x = SE.byId[id]; if (!x) return Promise.reject(new Error('Division not found.'));
   if (fn === 'list_json') { var a2 = {}; Object.keys(args || {}).forEach(function (k) { if (args[k] !== null && args[k] !== undefined && args[k] !== '') a2[k] = args[k]; }); args = a2; }   // a null array ("cannot extract elements from a scalar") is simply left out: the function has its own defaults
   return SE.cl[id].rpc('se_call', { p_code: x.code, p_fn: fn, p_args: args || {} }).then(function (r) {
-    if (r.error) throw new Error(friendly(r.error)); var d = r.data; if (d && typeof d === 'object' && !Array.isArray(d)) { if ('edit' in d) d.edit = false; if ('canEdit' in d) d.canEdit = false; } if (fn === 'emg_json' && Array.isArray(d)) d.forEach(function (e) { e.can_edit = false; e.can_del = false; }); return d;     // the SE only looks
+    if (r.error) throw new Error(friendly(r.error)); var d = r.data; if (d && typeof d === 'object' && !Array.isArray(d)) { if ('edit' in d) d.edit = false; if ('canEdit' in d) d.canEdit = false; } if (fn === 'emg_json' && Array.isArray(d)) { var pm = x.perms || {}, cd = !!(pm.emg || pm.emg_add); d.forEach(function (e) { e.can_edit = false; e.can_del = cd; e._dv = id; }); } return d;     // the SE only looks (an emergency can be DELETED: se_emg_del of that division, STEP 135)
   });
 }
 function seMerge(list) {
@@ -11049,5 +11218,148 @@ html body #dt tr.sel td.rn::after{content:none!important}
   };
 })();
 </script>
+<style id="dtr-css">
+.gt td.dcs{min-width:190px;white-space:normal;padding:3px 6px;vertical-align:middle}
+.dcsb{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:800;line-height:1.25;letter-spacing:.1px}
+.dcsb.ok{background:#dcfce7;color:#166534}.dcsb.am{background:#fef3c7;color:#92400e}.dcsb.bl{background:#dbeafe;color:#1e40af}.dcsb.rd{background:#fee2e2;color:#991b1b}.dcsb.gr{background:#e5e7eb;color:#374151}
+.dcs small{display:block;font-size:10px;color:#6b7280;margin-top:1px}
+.gt td.dcn{position:relative;white-space:nowrap;min-width:150px}.gt td.dcn input.cno{color:#1d4ed8!important;text-decoration:underline;cursor:pointer;padding-right:26px}
+.gt td.dcn .cgo{position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:#e0f2fe;border-radius:6px;padding:1px 5px;cursor:pointer;font-size:12px;line-height:1.4}
+#dcov{z-index:80}
+#dcov .dcm{max-width:520px;padding:0;overflow:hidden;border-radius:16px}
+#dcov .dch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:14px 16px 10px;background:linear-gradient(120deg,#17224d,#3b5bdb);color:#fff}
+#dcov .dch small{display:block;font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:.4px}#dcov .dch b{font-size:18px;letter-spacing:.3px}
+#dcov .dch button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:99px;width:34px;height:34px;font-size:16px;cursor:pointer;flex:none}
+#dcov .dcb{padding:12px 14px 16px;max-height:calc(100vh - 120px);overflow:auto}
+#dcov .dcst{font-size:13px;font-weight:800;padding:8px 10px;border-radius:10px;margin-bottom:4px}
+#dcov .dc1{font-size:12px;color:#4b5563;margin:0 2px 10px}
+#dcov .dsec{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#3b5bdb;margin:12px 2px 6px}
+#dcov .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px}
+#dcov .dgrid div{min-width:0}#dcov .dgrid .w2{grid-column:1/3}
+#dcov .dgrid small{display:block;font-size:10.5px;color:#6b7280;text-transform:uppercase;letter-spacing:.3px}#dcov .dgrid b{display:block;font-size:13.5px;color:#111827;overflow-wrap:anywhere}
+#dcov .dper{display:flex;align-items:center;gap:10px;border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
+#dcov .dper .who{flex:1;min-width:0}#dcov .dper .who small{display:block;font-size:10.5px;color:#6b7280;text-transform:uppercase;letter-spacing:.3px}#dcov .dper .who b{display:block;font-size:14px;color:#111827;overflow-wrap:anywhere}#dcov .dper .who span{font-size:13px;color:#374151}
+#dcov .dper a{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px;height:40px;padding:0 12px;border-radius:10px;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
+#dcov .dper a.c{background:#dbeafe;color:#1e40af}#dcov .dper a.w{background:#dcfce7;color:#166534}
+#dcov .dper .nm{font-size:12px;color:#9ca3af}
+#dcov .dnote{font-size:11.5px;color:#6b7280;margin-top:8px}
+@media(max-width:700px){#dcov{padding:0!important;align-items:flex-end}#dcov .dcm{max-width:none;width:100%;margin:auto 0 0;border-radius:18px 18px 0 0}#dcov .dcb{max-height:78vh}#dcov .dper a span{display:none}}
+</style>
+<div id="dcov" class="ov hide"><div class="md dcm"><div class="dch"><div><small>Complaint</small><b id="dcno"></b></div><button type="button" id="dcx" title="Close">&#10005;</button></div><div class="dcb" id="dcbody"></div></div></div>
+<script id="dtr-js">
+/* =====================  DT COMPLAINT REPORT link  =====================
+   The DT Complaint Report app (Workshop Supply Bulletin) keeps the 1912 complaint reports in ITS Supabase (table dt_kv: dt_r_<day> = one day's report,
+   dt_dp_x = the status the workshop picked in DT Pendency). The Data Sheet reads them (read only) by COMPLAINT NUMBER:
+   - last column COMPLAINT STATUS (the same categories as the DT Pendency auto remark; a status picked by the workshop there wins; CLOSED when the 1912 report says so)
+   - the complaint number opens a card with JE / Driver / Consumer: Call and WhatsApp (ready Hinglish message). Consumer name, mobile, address, remarks are shown only there.
+   Server: window.DT_SB_URL / DT_SB_KEY in config.js (publishable key only). Fast way: function dt_lookup (dt-report-lookup.sql, run once in the DT report project);
+   without it the last 45 days of reports are read directly.  Works the same for an Admin, a JE and the SE Workshop (rows of all divisions). */
+var DTCAT = ['PR NOT RECEIVED', 'PR RECEIVED BUT DT YET TO BE ISSUED', 'DT ISSUED BUT YET TO BE INSTALLED', 'DT INSTALLED BUT COMPLAINT NOT CLOSED', 'DT NOT DAMAGE / REPAIRED AT SITE', 'REPEATED CASE'];
+var DTNOTDMG = /\b(NOT|NO|NAHI|NAHIN)\W*(BEEN\W*)?(DAMAG|BURN)|\bUN\W*DAMAG|(REPAIR|THEEK|SUDHAR)\w*\W*(AT|ON|IN|PAR|PE)?\W*(THE\W*)?SITE|\bSITE\W*(PAR|PE|ON|AT)?\W*(REPAIR|THEEK|SUDHAR)|ON\W*SITE\W*(REPAIR|FIX)/i;
+var DTR = { map: {}, tried: {}, ov: {}, at: 0, err: '', mode: '', full: null };
+function dtrConf() { var u = String(window.DT_SB_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, ''), k = String(window.DT_SB_KEY || '').trim(); return /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u) && k.length > 20 && !/secret|service_role/i.test(k) ? { u: u, k: k } : null; }
+function dtrOn() { return !!dtrConf(); }
+function dtrKey(s) {           // the same key as the DT app (cands()[0]): PU taken off, O->0, I/L->1, 11 digits
+  var t = String(s || '').toUpperCase().replace(/PU/g, '').replace(/O/g, '0').replace(/[IL]/g, '1'), d = t.replace(/\D/g, '');
+  return d.length === 10 ? '0' + d : d.length === 11 ? d : d.length > 11 ? d.slice(0, 11) : '';
+}
+function dtrFetch(path, body) {
+  var C = dtrConf(), o = { headers: { apikey: C.k, 'Content-Type': 'application/json' } };
+  if (body) { o.method = 'POST'; o.body = JSON.stringify(body); }
+  return fetch(C.u + '/rest/v1/' + path, o).then(function (r) {
+    if (r.ok) return r.json();
+    return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error(j.message || ('HTTP ' + r.status)); e.status = r.status; e.code = j.code; throw e; });
+  });
+}
+function dtrIsCl(c) { return /CLOS|RESOLV|COMPLET|DISPOS/.test(String(c && c.s || '').toUpperCase()) || !!(c && c.cl); }
+/* without the SQL function: read the last 45 days of reports once (kept 10 minutes), newest day wins, a CLOSED line wins inside a day (like the DT app) */
+function dtrFull() {
+  if (DTR.full && Date.now() - DTR.full.at < 6e5) return Promise.resolve(DTR.full);
+  return dtrFetch('dt_kv?select=k,t&k=like.dt_r_*').then(function (meta) {
+    var ks = (meta || []).map(function (m) { return m.k; }).filter(function (k) { return /^dt_r_\d{4}-\d{2}-\d{2}$/.test(k); }).sort().slice(-45), parts = [];
+    for (var i = 0; i < ks.length; i += 6) parts.push(ks.slice(i, i + 6));
+    return Promise.all(parts.map(function (p) { return dtrFetch('dt_kv?select=k,v&k=in.(' + encodeURIComponent(p.map(function (k) { return '"' + k + '"'; }).join(',')) + ')'); }))
+      .then(function (a) {
+        var recs = [].concat.apply([], a).sort(function (x, y) { return x.k < y.k ? -1 : 1; }), M = {}, O = {};
+        recs.forEach(function (rec) {
+          var v = rec.v || {}, day = rec.k.slice(5), put = function (T, c, typ) { var id = c.k || dtrKey(c.n); if (!id) return; var o = T[id]; if (o && o._day === day && dtrIsCl(o) && !dtrIsCl(c)) return; var x = Object.assign({}, c); x._day = day; x._typ = typ; T[id] = x; };
+          (v.rows || []).forEach(function (c) { put(M, c, 'DT'); });
+          (v.ns || []).concat(v.ot || []).forEach(function (c) { put(O, c, 'OTHER'); });
+        });
+        Object.keys(O).forEach(function (k) { if (!M[k]) M[k] = O[k]; });
+        return dtrFetch('dt_kv?select=v&k=eq.dt_dp_x').catch(function () { return []; }).then(function (x) { DTR.full = { at: Date.now(), map: M, ov: (x && x[0] && x[0].v) || {} }; return DTR.full; });
+      });
+  });
+}
+function dtrPrep() {
+  if (!dtrOn()) return Promise.resolve();
+  var need = {}, list = [];
+  DROWS.forEach(function (r) { if (!r.k) return; var k = dtrKey(r.c[7]); if (k && !need[k]) { need[k] = 1; if (!DTR.tried[k] || Date.now() - DTR.at > 3e5) list.push(k); } });
+  if (!list.length) return Promise.resolve();
+  var done = function (keys, map, ov) { keys.forEach(function (k) { DTR.tried[k] = 1; if (map[k]) DTR.map[k] = map[k]; else delete DTR.map[k]; }); if (ov) DTR.ov = ov; DTR.at = Date.now(); DTR.err = ''; };
+  var viaFn = function () {
+    var parts = []; for (var i = 0; i < list.length; i += 800) parts.push(list.slice(i, i + 800));
+    return Promise.all(parts.map(function (p) { return dtrFetch('rpc/dt_lookup', { p_keys: p }); })).then(function (a) {
+      var M = {}, ov = {}; a.forEach(function (x) { Object.assign(M, (x && x.rows) || {}); Object.assign(ov, (x && x.ov) || {}); });
+      DTR.mode = 'fn'; done(list, M, ov);
+    });
+  };
+  var viaFull = function () { return dtrFull().then(function (F) { DTR.mode = 'full'; done(list, F.map, F.ov); }); };
+  return (DTR.mode === 'full' ? viaFull() : viaFn().catch(function (e) { if (e.status === 404 || /dt_lookup|Could not find|schema cache|PGRST202/i.test(e.message + ' ' + (e.code || ''))) return viaFull(); throw e; }))
+    .catch(function (e) { DTR.err = e.message || 'failed'; try { dstat('Complaint status not loaded (DT report: ' + DTR.err + ')', 'bad'); } catch (x) { } });
+}
+function dtrCls(t) { return t === 'COMPLAINT CLOSED' ? 'ok' : t === DTCAT[3] ? 'am' : t === DTCAT[2] ? 'bl' : t === DTCAT[1] || t === DTCAT[0] ? 'rd' : 'gr'; }
+function dtrStatus(r) {              // -> {t, cl, ovr} or null (not looked up yet)
+  var k = dtrKey(r.c[7]); if (!k || !r.k) return null;
+  var c = DTR.map[k];
+  if (!c) return DTR.tried[k] ? { t: 'NOT IN 1912 REPORT', cl: 'gr' } : null;
+  if (dtrIsCl(c)) return { t: 'COMPLAINT CLOSED', cl: 'ok' };
+  var o = DTR.ov[c.k || k] || DTR.ov[k];
+  if (o && DTCAT.indexOf(o) >= 0) return { t: o, cl: dtrCls(o), ovr: 1 };
+  var t = DTNOTDMG.test(c.cm || '') ? DTCAT[4] : String(r.c[16] || '').trim() ? DTCAT[3] : String(r.c[13] || '').trim() ? DTCAT[2] : DTCAT[1];
+  return { t: t, cl: dtrCls(t) };
+}
+function dtrCell(r) {
+  var s = dtrOn() ? dtrStatus(r) : null; r.c[25] = s ? s.t : '';
+  return '<td class="gc lk dcs">' + (s ? '<span class="dcsb ' + s.cl + '">' + esc(s.t) + '</span>' + (s.ovr ? '<small>by workshop (DT Pendency)</small>' : '') : '') + '</td>';
+}
+/* ---- the card ---- */
+function dtrDmy(ms) { if (!ms) return ''; var d = new Date(+ms); return isNaN(d) ? '' : p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+function dtrMob(m) { return waNum(m) || (String(m || '').replace(/\D/g, '').length === 10 ? String(m).replace(/\D/g, '') : ''); }
+function dtrPerson(role, name, mob, text) {
+  var d = dtrMob(mob), w = waHref(mob, text);
+  return '<div class="dper"><div class="who"><small>' + esc(role) + '</small><b>' + esc(name || '-') + '</b>' + (d ? '<span>' + d + '</span>' : '<span class="nm">no mobile number</span>') + '</div>' +
+    (d ? '<a class="c" href="tel:' + d + '">&#128222;<span> Call</span></a>' : '') + (w ? '<a class="w" href="' + esc(w) + '" target="_blank" rel="noopener">&#128172;<span> WhatsApp</span></a>' : '') + '</div>';
+}
+function dtrOpen(r) {
+  var k = dtrKey(r.c[7]), c = DTR.map[k] || {}, s = dtrStatus(r) || { t: DTR.err ? 'DT report not reachable' : 'Loading...', cl: 'gr' }, g = function (l, v, w) { return v ? '<div' + (w ? ' class="w2"' : '') + '><small>' + l + '</small><b>' + esc(v) + '</b></div>' : ''; };
+  var info = { complaint: c.n || r.c[7], pr: r.c[8], pr_date: r.c[9], issue: r.c[13], repl: r.c[16], firm: r.c[12], place: r.c[4], cap: r.c[5], substation: r.c[2], feeder: r.c[3], division: r.c[1], ws: r.c[0], cname: c.nm, cmob: dtrMob(c.mb), addr: c.ad };
+  var h = '<div class="dcst dcsb ' + s.cl + '" style="display:block">' + esc(s.t) + (s.ovr ? ' <small style="font-weight:600">(picked by workshop in DT Pendency)</small>' : '') + '</div>' +
+    '<div class="dc1">' + [c.s ? '1912: ' + esc(c.s) : '', c.reg ? 'Registered ' + esc(dtrDmy(c.reg)) : '', c.cl ? 'Closed ' + esc(dtrDmy(c.cl)) : '', c._day ? 'report of ' + esc(c._day.split('-').reverse().join('.')) : ''].filter(Boolean).join(' &middot; ') + '</div>';
+  h += '<div class="dsec">Call / WhatsApp</div>' +
+    dtrPerson('JE', r.c[10] || c.je, r.c[11] || c.jm, tfWaMsg('je', Object.assign({ name: r.c[10] || c.je }, info))) +
+    (String(r.c[13] || '').trim() || r.c[14] || r.c[15] ? dtrPerson('Driver' + (r.c[12] ? ' · ' + r.c[12] : ''), r.c[14], r.c[15], tfWaMsg('drv', Object.assign({ name: r.c[14] }, info))) : '') +
+    dtrPerson('Consumer', c.nm, c.mb, tfWaMsg('con', Object.assign({ name: c.nm }, info))) +
+    (c.sm ? dtrPerson('SDO', c.sd, c.sm, tfWaMsg('je', Object.assign({ name: c.sd }, info))) : '') + (c.xm ? dtrPerson('XEN', c.xn, c.xm, tfWaMsg('je', Object.assign({ name: c.xn }, info))) : '');
+  h += '<div class="dsec">Consumer (from 1912)</div><div class="dgrid">' + (c.nm || c.mb || c.ad ? g('Name', c.nm) + g('Mobile', dtrMob(c.mb) || c.mb) + g('Consumer type', c.ct) + g('Address', c.ad, 1) + g('Remarks', c.rm, 1) + g('Staff remark', c.cm, 1)
+    : '<div class="w2"><b style="font-weight:500;color:#6b7280">' + (DTR.err ? 'DT report not reachable: ' + esc(DTR.err) : 'This complaint is not in the DT report (1912) data.') + '</b></div>') + '</div>';
+  h += '<div class="dsec">Transformer / PR</div><div class="dgrid">' + g('PR no', r.c[8]) + g('PR date', r.c[9]) + g('Capacity', r.c[5] ? String(r.c[5]).replace(/\s*kva\s*$/i, '') + ' kVA' : '') + g('Workshop', r.c[0]) +
+    g('Place of damage', r.c[4], 1) + g('Substation', r.c[2]) + g('Feeder', r.c[3]) + g('Division', r.c[1], 1) + g('Firm', r.c[12]) + g('Issue date', r.c[13]) + g('Replacement date', r.c[16]) + g('Return date', r.c[18]) + '</div>';
+  h += '<div class="dnote">WhatsApp opens with a ready message - add anything, then send.</div>';
+  $('dcno').textContent = c.n || r.c[7]; $('dcbody').innerHTML = h; $('dcov').classList.remove('hide'); $('dcbody').scrollTop = 0;
+}
+if (!dtrOn()) { DCOL = DCOL.filter(function (c) { return c[0] !== 25; }); if (DCOL_BASE) DCOL_BASE = DCOL_BASE.filter(function (c) { return c[0] !== 25; }); }      // no DT report server set: no status column
+$('dcx').onclick = function () { $('dcov').classList.add('hide'); };
+$('dcov').addEventListener('click', function (e) { if (e.target === this) this.classList.add('hide'); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('dcov').classList.contains('hide')) $('dcov').classList.add('hide'); });
+$('dt').addEventListener('click', function (e) {
+  var b = e.target.closest && (e.target.closest('.cgo') || e.target.closest('input.cno')); if (!b) return;
+  var tr = b.closest('tr'), r = tr && DROWS[+tr.dataset.r]; if (!r) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!DTR.tried[dtrKey(r.c[7])] && !DTR.err) { dtrOpen(r); dtrPrep().then(function () { if (!$('dcov').classList.contains('hide')) dtrOpen(r); }); return; }
+  dtrOpen(r);
+}, true);
+</script>
+
 </body>
 </html>
