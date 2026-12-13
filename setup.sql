@@ -6172,6 +6172,24 @@ notify pgrst, 'reload schema';
 
 
 -- ================================================================================================================
+-- STEP 137 : DT FEED for the DT Complaint Report app (it reads the PRs of the last 150 days of THIS project, read only, every 5 minutes).
+--            Note: anyone who has this project's publishable key can read these columns (including JE / driver mobile numbers).
+--            Safe to run again.
+-- ================================================================================================================
+drop view if exists public.dt_feed;
+create view public.dt_feed as
+select workshop, division, substation, feeder, place_of_damage, capacity,
+       complain_no, pr_no, pr_date, je_name, je_mobile, firm, issue_date,
+       driver_name, driver_mobile, repl_date, return_date, remark, updated_at
+from public.data
+where pr_date >= current_date - 150;
+
+grant usage on schema public to anon;
+grant select on public.dt_feed to anon;
+notify pgrst, 'reload schema';
+
+
+-- ================================================================================================================
 -- STEP 138 : EMERGENCY finds the Data Sheet line by the COMPLAINT NUMBER too.  While the workshop has not typed the PR no., the complaint no. of
 --            the emergency is matched with the complaint no. of the Data Sheet (PU, spaces, dashes and small / capital letters do not matter; the same
 --            workshop first, then the newest PR).  PR date, JE, firm, issue / replacement date and the status then come by themselves.  A PR no. typed
@@ -6234,4 +6252,22 @@ begin
     ) s), '[]'::jsonb);
 end
 $$;
+notify pgrst, 'reload schema';
+
+-- ================================================================================================================
+-- STEP 139 : SE WORKSHOP can fill the PR no. (and the JE/AE remark) of an emergency of any workshop of the division, where the Admin shares the
+--            Emergency with the SE ("Emergency (view)" or "Emergency: also ADD" ticked in Admin > Share with SE).  Run in EVERY division project.  Safe to run again.
+-- ================================================================================================================
+create or replace function public.se_emg_set(p_code text, p_id bigint, p_remark text, p_pr text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare s public.se_share := public.se_chk(p_code);
+begin
+  if not (coalesce((s.perms->>'emg')::boolean, false) or coalesce((s.perms->>'emg_add')::boolean, false)) then
+    raise exception 'Emergency is not shared with the SE Workshop in this division.'; end if;
+  update public.emergency set remark = left(btrim(coalesce(p_remark, '')), 400), pr_no = upper(left(btrim(coalesce(p_pr, '')), 40)), updated_at = now() where id = p_id;
+  if not found then raise exception 'This emergency was not found.'; end if;
+  return true;
+end $$;
+revoke all on function public.se_emg_set(text, bigint, text, text) from public;
+grant execute on function public.se_emg_set(text, bigint, text, text) to anon, authenticated;
 notify pgrst, 'reload schema';

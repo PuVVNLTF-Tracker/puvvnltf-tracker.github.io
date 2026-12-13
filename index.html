@@ -5628,7 +5628,7 @@ function emgRender() {
       var dts = emgDt(r), cons = emgCons(r);
       var wi = { complaint: r.complaint || r.complain, pr: r.pr || r.pr_auto, cname: cons ? cons.nm : '', cmob: cons ? cons.mb : '', addr: cons ? cons.ad : '', pr_date: r.pr_date, issue: r.issue, repl: r.repl, firm: r.firm, place: r.place, village: r.village, cap: r.cap, substation: r.substation, feeder: r.feeder, ws: r.ws, emg: r.by || true, drv: r.drv, drv_mob: r.drv_mob, je: r.found ? r.je : '', je_mob: r.found ? r.je_mob : '' },
           waJe = r.found ? waBtn(r.je_mob, tfWaMsg('je', Object.assign({ name: r.je }, wi))) : '', waDrv = waBtn(r.drv_mob, tfWaMsg('drv', Object.assign({ name: r.drv }, wi)));
-      h += '<div class="ecard e' + s + '" data-id="' + r.id + '"><div class="etop"><span class="est">' + emgStatus(r) + '</span></div>' +
+      h += '<div class="ecard e' + s + '" data-id="' + r.id + '"' + (r._dv != null ? ' data-dv="' + esc(r._dv) + '"' : '') + '><div class="etop"><span class="est">' + emgStatus(r) + '</span></div>' +
         '<div class="eby">Added by <b>' + esc(r.addby || r.by || '-') + '</b>' + (r.addrole && r.addrole !== 'se' ? ' (' + (ROLE[r.addrole] || esc(r.addrole)) + ')' : '') + ' &middot; ' + esc((r.created || '').replace(/^(\d\d)\.(\d\d)\.(\d{4})/, '$1/$2/$3')) + '</div>' +
         '<span class="ehd h1">Emergency details</span><div class="erow">' + fv('Refer by', esc(r.by)) + fv('Village', esc(r.village)) + fv('Mobile no.', tel(r.mobile) || esc(r.mobile)) +
           fv('Complaint no.', esc(r.complaint)) + fv('Refer to workshop', esc(r.ws)) + fv('Other detail', esc(r.detail)) + '</div>' +
@@ -5645,7 +5645,7 @@ function emgRender() {
     });
     h += '</div>';
   }
-  var keep = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.id ? [document.activeElement.dataset.f, document.activeElement.dataset.id] : null;
+  var ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.id ? [ae.dataset.f, ae.dataset.id, ae.closest && ae.closest('.ecard') ? ae.closest('.ecard').dataset.dv || '' : ''] : null;
   o.innerHTML = h;
   if ($('ef_dv')) seEmgWs();
   emgAutoAll();
@@ -5653,7 +5653,7 @@ function emgRender() {
     var ks = EMG.map(function (r) { return dtrKey(r.complain || r.complaint); }).filter(function (k) { return k && !DTR.tried[k]; });
     if (ks.length) { emgRender._busy = 1; dtrPrep(ks).then(function () { emgRender._busy = 0; if (!DTR.err) emgRender(); }); }
   }
-  if (keep) { var k = o.querySelector('[data-f="' + keep[0] + '"][data-id="' + keep[1] + '"]'); if (k) { k.focus(); try { var ln = (k.value || '').length; k.setSelectionRange(ln, ln); } catch (x) { } } }
+  if (keep) { var k = o.querySelector((keep[2] ? '.ecard[data-dv="' + keep[2] + '"] ' : '') + '[data-f="' + keep[0] + '"][data-id="' + keep[1] + '"]'); if (k) { k.focus(); try { var ln = (k.value || '').length; k.setSelectionRange(ln, ln); } catch (x) { } } }
   emgBadge();
 }
 function emgLoad(quiet) {
@@ -5699,10 +5699,17 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('input', function (e) {
   var i = e.target; if (!i.dataset || !i.dataset.id || !i.dataset.f || !i.closest('#emt')) return;
-  var id = i.dataset.id; if (i.dataset.f === 'pr') { var sp = i.selectionStart; i.value = i.value.toUpperCase(); try { i.setSelectionRange(sp, sp); } catch (x) { } } clearTimeout(EMGSAVE[id]); emgMsg('Typing...');
-  EMGSAVE[id] = setTimeout(function () {
+  var id = i.dataset.id, cdv = i.closest('.ecard') ? i.closest('.ecard').dataset.dv || '' : '', sk = cdv + ':' + id;
+  if (i.dataset.f === 'pr') { var sp = i.selectionStart; i.value = i.value.toUpperCase(); try { i.setSelectionRange(sp, sp); } catch (x) { } } clearTimeout(EMGSAVE[sk]); emgMsg('Typing...');
+  EMGSAVE[sk] = setTimeout(function () {
     var tr = i.closest('.ecard'), pr = tr.querySelector('input[data-f="pr"]').value, rm = tr.querySelector('[data-f="remark"]').value;
     emgMsg('Saving...');
+    if (cdv && ME && ME.role === 'se' && window.SE && SE.byId[cdv]) {          // SE Workshop: saved in the project of that division
+      var dx = SE.byId[cdv];
+      SE.cl[cdv].rpc('se_emg_set', { p_code: dx.code, p_id: +id, p_remark: rm, p_pr: pr }).then(function (x) { if (x.error) throw new Error(friendly(x.error)); return emgFetch(); }).then(function () { emgRender(); emgMsg('Saved.'); })
+        .catch(function (x) { emgMsg(/se_emg_set|schema cache|Could not find/i.test(x.message) ? 'The Admin of ' + (dx.name || dx.label || 'this division') + ' must run the new setup.sql (STEP 139) once.' : x.message, 1); });
+      return;
+    }
     rpc('emg_set', { p_id: +id, p_remark: rm, p_pr: pr }).then(function () { return emgFetch(); }).then(function () { emgRender(); emgMsg('Saved.'); }).catch(function (x) { emgMsg(x.message, 1); });
   }, 900);
 });
@@ -10048,7 +10055,7 @@ new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.
 var SE = { list: [], byId: {}, cl: {}, map: {}, warn: {} }, SEG = null, SE_NEW = '';
 var SE_PERMS = [['sum', 'R&R Summary (division wise, capacity wise, age wise)'], ['rrs', 'R&R Repair / Assembly / Oven daily report'], ['mrs', 'M&R Summary and Kitty'], ['scrap', 'Scrap'],
   ['mat_ws', 'Material Management: Wire & Strip consumption'], ['mat_oil', 'Material Management: Oil Recovery Sheet'], ['test', 'Testing Register (view and download only)'], ['mat_ins', 'Material Management: Insulating Material'], ['mat_rcv', 'Material Management: Oil Receive list'], ['mat_req', 'Material Management: Material Requirement'],
-  ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view; the SE can also DELETE an emergency line)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop; can also DELETE)'], ['paste', 'Data Sheet: SE can also PASTE data from Excel (each row goes to its own workshop of this division)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
+  ['sir', 'SIR Summary and Pending SIR (view only)'], ['data', 'Data Sheet (view and download only)'], ['emg', 'Emergency (view; the SE can also fill PR no. / remark and DELETE)'], ['emg_add', 'Emergency: also ADD a new emergency (SE chooses division, then workshop; can also fill PR no. and DELETE)'], ['paste', 'Data Sheet: SE can also PASTE data from Excel (each row goes to its own workshop of this division)'], ['cmp', 'Reports: PR Comparative'], ['day', 'Reports: Daywise & Division wise PR and Repair'], ['plinth', 'Reports: Same Plinth Damage']];
 var SE_FED = {}; 'summary_json dashboard_json rr_summary_json mr_summary_json mr_repair_json mr_pending_json data_json sir_prs_json sir_cfg_get sir_prs sir_rows_json sir_list_json emg_json emg_open_prs ch_report_json dtc_map_json prot_map_json prot_summary_json kitty_range_json kitty_json kitty_cmp_json kitty_lyk_json kitty_need_json scrap_json scrap_range_json scrap_cap_json mat_get mat_rep mat_dtc mat_low_adj mat_low_list mat_oil_days mat_rep_d mat_dtc_d mat_low_adj_d mat_recv_list mat_req_pr compare_all installed_all_json daywise_json plinth_json list_json struct_json rr_json mr_list_json test_std_json test_list_json test_report_json test_firms_json cmpchk_json agency_json'.split(' ').forEach(function (f) { SE_FED[f] = 1; });
 var _rpcBase = rpc;
 rpc = function (fn, args) { if (ME && ME.role === 'se' && fn === 'emg_workshops') return Promise.resolve([]); return (ME && ME.role === 'se' && SE_FED[fn]) ? seFed(fn, args || {}) : _rpcBase(fn, args); };
@@ -10077,7 +10084,7 @@ function seCall(id, fn, args) {
   var x = SE.byId[id]; if (!x) return Promise.reject(new Error('Division not found.'));
   if (fn === 'list_json') { var a2 = {}; Object.keys(args || {}).forEach(function (k) { if (args[k] !== null && args[k] !== undefined && args[k] !== '') a2[k] = args[k]; }); args = a2; }   // a null array ("cannot extract elements from a scalar") is simply left out: the function has its own defaults
   return SE.cl[id].rpc('se_call', { p_code: x.code, p_fn: fn, p_args: args || {} }).then(function (r) {
-    if (r.error) throw new Error(friendly(r.error)); var d = r.data; if (d && typeof d === 'object' && !Array.isArray(d)) { if ('edit' in d) d.edit = false; if ('canEdit' in d) d.canEdit = false; } if (fn === 'emg_json' && Array.isArray(d)) { var pm = x.perms || {}, cd = !!(pm.emg || pm.emg_add); d.forEach(function (e) { e.can_edit = false; e.can_del = cd; e._dv = id; }); } return d;     // the SE only looks (an emergency can be DELETED: se_emg_del of that division, STEP 135)
+    if (r.error) throw new Error(friendly(r.error)); var d = r.data; if (d && typeof d === 'object' && !Array.isArray(d)) { if ('edit' in d) d.edit = false; if ('canEdit' in d) d.canEdit = false; } if (fn === 'emg_json' && Array.isArray(d)) { var pm = x.perms || {}, cd = !!(pm.emg || pm.emg_add); d.forEach(function (e) { e.can_edit = cd; e.can_del = cd; e._dv = id; }); } return d;     // the SE can fill PR no. / remark (se_emg_set, STEP 139) and DELETE (se_emg_del, STEP 135)
   });
 }
 function seMerge(list) {
