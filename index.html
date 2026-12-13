@@ -9,7 +9,11 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="config.js"></script>
+<script>/* if config.js could not be read (opened from a PC folder, old cache, blocked), the default project is still known */
+window.TT_SB_URL = window.TT_SB_URL || "https://smfjkazjgjxfykbymipp.supabase.co"; window.TT_SB_KEY = window.TT_SB_KEY || "sb_publishable_4c7Py6v-c9K0-AJkBHTg0A__tAkcBCm";
+if (window.DT_SB_URL === undefined) { window.DT_SB_URL = "https://vdtjjuyhpvhcjxckwkzf.supabase.co"; window.DT_SB_KEY = "sb_publishable_AkQZvj_nFO4NJbqZDy09SA_2PEm2KwJ"; }</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>/* jsdelivr not reachable (network / office firewall / CDN down): the same library from this site */ if (!window.supabase) document.write('<script src="supabase.min.js"><\/script>');</script>
 <style>
 :root{--bg:#eef1f7;--card:#fff;--ink:#1b2437;--mut:#6a7487;--line:#e1e6ef;--pri:#3b5bdb;--pri-d:#2b44ad;--pri2:#e7ecff;--ok:#0f8a5f;--bad:#d6336c;--warn:#b36b00;--sub:#f3f5fa;--ws:#e3e9fb;--sel:#dbe4ff;--shadow:0 1px 2px rgba(20,30,60,.06),0 4px 14px rgba(20,30,60,.05)}
 *{box-sizing:border-box}
