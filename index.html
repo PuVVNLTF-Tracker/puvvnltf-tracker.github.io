@@ -3672,8 +3672,8 @@ function renderSummary(s, quiet) {
   if (seIsSE()) h += capAll(s);      // SE: the division / workshop split is done afterwards (seCapCard)
   else { var cm = capAll(s, 'main'), ca = capAll(s, 'avg'); h += cm.slice(0, cm.length - 6) + '<div class="setog">AVERAGE PR PER DAY</div><div class="sebody"><div class="sedn">AVERAGE PR PER DAY</div>' + ca.slice(ca.indexOf('<div class="wrap'), ca.length - 6) + '</div></div>'; }
   h += '<div id="protbox"></div>';
-  h += '<div id="cmpbox"></div>';      // WRONG COMPLAINT SUMMARY (cmpLoad) - the last card of the Summary
-  var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); protLoad(s); if (typeof cmpLoad === 'function') cmpLoad(s); if (typeof renderRingCard === 'function') renderRingCard(s);
+  h += '<div id="cmpbox"></div>';      // WRONG COMPLAINT SUMMARY (wcsLoad) - the last card of the Summary
+  var o = $('sout'); o.classList.toggle('noanim', !!quiet); o.innerHTML = h; splitCap(); shortHeads(); renderKpi(s); protLoad(s); if (typeof wcsLoad === 'function') wcsLoad(s); if (typeof renderRingCard === 'function') renderRingCard(s);
   if (typeof hsFitSoon === 'function') { hsFitSoon(); hsCount(); }
   if (typeof emgSiren === 'function') emgSiren();
 }
@@ -4243,7 +4243,7 @@ function xlsxRows(buf) {            // -> Promise of [{name, rows:[[cell text]]}
     }); }));
   });
 }
-function csvRows(t) {
+function xfCsvRows(t) {
   t = String(t).replace(/^﻿/, ''); var first = t.split(/\r?\n/)[0] || '', sep = (first.match(/\t/g) || []).length > (first.match(/,/g) || []).length ? '\t' : (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ';' : ',';
   var rows = [], r = [], c = '', q = false;
   for (var i = 0; i < t.length; i++) {
@@ -4260,7 +4260,7 @@ $('xfile').addEventListener('change', function () {
   $('xfn').textContent = 'Reading ' + nm + '...'; msg('xmsg', '');
   if (/\.xls$/.test(low)) { $('xfn').textContent = nm; msg('xmsg', 'This is an old <b>.xls</b> file. Open it in Excel, choose <b>Save As &gt; Excel Workbook (.xlsx)</b> (or CSV), then choose the new file.', 'err'); return; }
   var isCsv = /\.(csv|txt|tsv)$/.test(low);
-  (isCsv ? f.text().then(function (t) { return [{ name: nm, rows: csvRows(t) }]; }) : f.arrayBuffer().then(xlsxRows)).then(function (sh) {
+  (isCsv ? f.text().then(function (t) { return [{ name: nm, rows: xfCsvRows(t) }]; }) : f.arrayBuffer().then(xlsxRows)).then(function (sh) {
     sh = sh.filter(function (s) { return s.rows.some(function (r) { return r.some(function (v) { return String(v).trim() !== ''; }); }); });
     if (!sh.length) throw new Error('The file has no rows.');
     var pick = sh.filter(function (s) { return mapHead(s.rows); })[0] || sh[0];
@@ -11452,22 +11452,22 @@ function cmpWhy(v) {
   return dt.getDate() === d && dt.getMonth() === mo - 1 && y >= 2015 && y <= 2040 ? '' : 'WRONG DATE IN NUMBER';
 }
 function cmpKind(r) { if (r._w) return 'W'; if (!dtrOn() || DTR.err) return ''; var k = dtrKey(r[3]); return DTR.tried[k] && !DTR.map[k] ? 'N' : ''; }
-function cmpLoad(s) {
+function wcsLoad(s) {
   var box = $('cmpbox'); if (!box) return;
   var key = s.from + '|' + s.to + '|' + s.date, c = CMPC[key];
-  if (c && Date.now() - c.t < 120000) { cmpDraw(s, c.v); return; }
+  if (c && Date.now() - c.t < 120000) { wcsDraw(s, c.v); return; }
   box.innerHTML = '<div class="card k-cmp"><h3>Wrong complaint summary</h3><div class="muted" style="padding:6px">Loading...</div></div>';
   rpc('cmpchk_json', { p_from: d2i(s.from), p_to: d2i(s.to) }).then(function (rows) {
     rows = Array.isArray(rows) ? rows : []; var keys = [];
     rows.forEach(function (r) { r._y = cmpWhy(r[3]); r._w = !!r._y; if (!r._w) keys.push(dtrKey(r[3])); });
     return (keys.length ? dtrPrep(keys) : Promise.resolve()).then(function () { return rows; });
   }).then(function (rows) {
-    CMPC[key] = { t: Date.now(), v: rows }; if (SUM !== s) return; cmpDraw(s, rows);
+    CMPC[key] = { t: Date.now(), v: rows }; if (SUM !== s) return; wcsDraw(s, rows);
   }).catch(function (e) {
     var b = $('cmpbox'); if (b) b.innerHTML = '<div class="card k-cmp"><h3>Wrong complaint summary</h3><div class="msg info">' + (/cmpchk_json|schema cache|Could not find/i.test(e.message || '') ? 'Run the new <b>setup.sql</b> (STEP 136) once in the Supabase SQL Editor, then reload.' : esc(e.message)) + '</div></div>';
   });
 }
-function cmpDraw(s, rows) {
+function wcsDraw(s, rows) {
   var box = $('cmpbox'); if (!box) return;
   var td = d2i(s.date), ws = (s.top && s.top.rows ? s.top.rows.map(function (r) { return r.ws; }) : s.ws || []).filter(Boolean), C = {}, dtOk = dtrOn() && !DTR.err;
   ws.forEach(function (w) { C[w] = [0, 0, 0, 0]; });
