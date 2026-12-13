@@ -5490,6 +5490,17 @@ function emgFetch(plain) {
   var rg = !plain && EMGR ? { p_from: EMGR.f || null, p_to: EMGR.t || null } : {};
   return Promise.all([rpc('emg_json', rg), rpc('emg_workshops')]).then(function (a) { EMG = a[0] || []; EMGWS = a[1] || []; return EMG; });
 }
+/* complaint status of an emergency (same rules as the Data Sheet's COMPLAINT STATUS) and the consumer from the 1912 report (DT report app) */
+function emgDt(r) {
+  if (typeof dtrOn !== 'function' || !dtrOn()) return null;
+  var cno = r.complain || r.complaint, k = dtrKey(cno); if (!k) return null;
+  if (r.found && !r.dup) { var c = []; c[7] = cno; c[13] = r.issue || ''; c[16] = r.repl || ''; return dtrStatus({ k: 1, c: c }); }
+  var x = DTR.map[k]; if (!x) return DTR.tried[k] ? { t: 'NOT IN 1912 REPORT', cl: 'gr' } : null;
+  if (dtrIsCl(x)) return { t: 'COMPLAINT CLOSED', cl: 'ok' };
+  var o = DTR.ov[x.k || k]; if (o && DTCAT.indexOf(o) >= 0) return { t: o, cl: dtrCls(o), ovr: 1 };
+  return { t: DTCAT[0], cl: 'rd' };
+}
+function emgCons(r) { if (typeof dtrOn !== 'function' || !dtrOn()) return null; var x = DTR.map[dtrKey(r.complain || r.complaint)]; return x ? { nm: x.nm || '', mb: dtrMob(x.mb) || x.mb || '', ad: x.ad || '' } : null; }
 function emgState(r) { return r.st === 'D' ? 'o' : r.st === 'G' ? 'g' : 'r'; }
 function emgBadge() {
   var open = EMG.filter(function (r) { return r.st !== 'D'; }), red = EMG.filter(function (r) { return r.can_edit && (r.st === 'R0' || r.st === 'R1'); }).length;
@@ -5581,8 +5592,8 @@ function tfWaMsg(who, i) {
 }
 function emgPerson(name, m) { var d = emgTel(m); return esc(name || '-') + (d ? ' <a class="ecall" href="tel:' + d + '">&#128222; ' + d + '</a>' : ''); }
 function emgStatus(r) {
-  var t = { R0: r.pr ? (r.dup ? 'Wrong / duplicate PR' : 'PR not found in ' + r.ws) : 'Waiting for PR no.', R1: 'PR filled, not issued', G: 'Issued - replace now', D: 'Replaced' }[r.st];
-  return '<span class="edot ' + emgState(r) + '"></span><span class="etag ' + emgState(r) + '">' + t + '</span>' + (r.st === 'D' && r.left != null ? '<small class="eleft">goes in ' + r.left + ' day' + (r.left === 1 ? '' : 's') + '</small>' : '');
+  var t = { R0: r.pr ? (r.dup ? 'Wrong / duplicate PR' : 'PR not found in ' + r.ws) : 'Waiting for PR no.', R1: r.via === 'cmp' ? 'PR received, not issued' : 'PR filled, not issued', G: 'Issued - replace now', D: 'Replaced' }[r.st];
+  return '<span class="edot ' + emgState(r) + '"></span><span class="etag ' + emgState(r) + '">' + t + '</span>' + (r.via === 'cmp' ? '<small class="eleft">PR ' + esc(r.pr_auto) + ' found by complaint no.</small>' : '') + (r.st === 'D' && r.left != null ? '<small class="eleft">goes in ' + r.left + ' day' + (r.left === 1 ? '' : 's') + '</small>' : '');
 }
 function emgCell(r, f, val, lab) {
   var ed = r.can_edit;
@@ -5614,7 +5625,8 @@ function emgRender() {
     var ROLE = { admin: 'Admin', je: 'JE', discom: 'DISCOM', creator: 'Creator' };
     EMG.forEach(function (r) {
       var s = emgState(r), ed = r.can_edit, ro = ed ? '' : ' readonly tabindex="-1"';
-      var wi = { complaint: r.complaint || r.complain, pr: r.pr, pr_date: r.pr_date, issue: r.issue, repl: r.repl, firm: r.firm, place: r.place, village: r.village, cap: r.cap, substation: r.substation, feeder: r.feeder, ws: r.ws, emg: r.by || true, drv: r.drv, drv_mob: r.drv_mob, je: r.found ? r.je : '', je_mob: r.found ? r.je_mob : '' },
+      var dts = emgDt(r), cons = emgCons(r);
+      var wi = { complaint: r.complaint || r.complain, pr: r.pr || r.pr_auto, cname: cons ? cons.nm : '', cmob: cons ? cons.mb : '', addr: cons ? cons.ad : '', pr_date: r.pr_date, issue: r.issue, repl: r.repl, firm: r.firm, place: r.place, village: r.village, cap: r.cap, substation: r.substation, feeder: r.feeder, ws: r.ws, emg: r.by || true, drv: r.drv, drv_mob: r.drv_mob, je: r.found ? r.je : '', je_mob: r.found ? r.je_mob : '' },
           waJe = r.found ? waBtn(r.je_mob, tfWaMsg('je', Object.assign({ name: r.je }, wi))) : '', waDrv = waBtn(r.drv_mob, tfWaMsg('drv', Object.assign({ name: r.drv }, wi)));
       h += '<div class="ecard e' + s + '" data-id="' + r.id + '"><div class="etop"><span class="est">' + emgStatus(r) + '</span></div>' +
         '<div class="eby">Added by <b>' + esc(r.addby || r.by || '-') + '</b>' + (r.addrole && r.addrole !== 'se' ? ' (' + (ROLE[r.addrole] || esc(r.addrole)) + ')' : '') + ' &middot; ' + esc((r.created || '').replace(/^(\d\d)\.(\d\d)\.(\d{4})/, '$1/$2/$3')) + '</div>' +
@@ -5622,7 +5634,11 @@ function emgRender() {
           fv('Complaint no.', esc(r.complaint)) + fv('Refer to workshop', esc(r.ws)) + fv('Other detail', esc(r.detail)) + '</div>' +
         '<span class="ehd h3">Workshop to fill (JE / AE)</span><div class="erow"><div class="ef"><div class="el">PR no.</div><input class="ein2" type="text" data-f="pr" data-id="' + r.id + '" value="' + esc(r.pr || '') + '" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="type PR no."' + ro + '></div>' +
           '<div class="ef w2"><div class="el">JE/AE remark</div><textarea rows="1" class="emta ein2" data-f="remark" data-id="' + r.id + '" placeholder="remark"' + ro + '>' + esc(r.remark || '') + '</textarea></div></div>' +
-        '<span class="ehd h2">From Data Sheet (comes after PR no.)</span><div class="erow">' + fv('PR date', esc(r.pr_date)) + fv('Division', esc(r.division)) + fv('Substation', esc(r.substation)) + fv('Feeder', esc(r.feeder)) +
+        '<span class="ehd h2">From Data Sheet (comes by PR no. or complaint no.)</span><div class="erow">' +
+          (r.via === 'cmp' ? fv('PR no. (found by complaint no.)', '<b>' + esc(r.pr_auto) + '</b>' + (r.dws && r.dws !== r.ws ? ' <small class="muted">(' + esc(r.dws) + ')</small>' : '')) : '') +
+          (dts ? fv('Complaint status (1912)', '<span class="dcsb ' + dts.cl + '">' + esc(dts.t) + '</span>' + (dts.ovr ? ' <small class="muted">by workshop</small>' : '')) : '') +
+          (cons && (cons.nm || cons.mb) ? fv('Consumer (1912)', esc(cons.nm || '') + (cons.mb ? ' ' + (tel(cons.mb) || esc(cons.mb)) : '')) : '') +
+          fv('PR date', esc(r.pr_date)) + fv('Division', esc(r.division)) + fv('Substation', esc(r.substation)) + fv('Feeder', esc(r.feeder)) +
           fv('Place of damage', esc(r.place)) + fv('Capacity', esc(r.cap)) + fv('Complain no.', esc(r.complain)) + fv('JE', esc(r.found ? r.je : '')) + fv('JE mobile', r.found ? tel(r.je_mob) + waJe : '') +
           fv('Firm', esc(r.firm)) + fv('Issue date', esc(r.issue), 'b') + fv('Driver', esc(r.drv)) + fv('Driver mobile', tel(r.drv_mob) + waDrv) + fv('Replacement date', esc(r.repl), 'b') + '</div>' +
         (r.can_del ? '<button class="rx" data-del="' + r.id + '"' + (r._dv != null ? ' data-dv="' + esc(r._dv) + '"' : '') + ' title="Delete this emergency" type="button">&#10005; Delete</button>' : '') + '</div>';
@@ -5633,6 +5649,10 @@ function emgRender() {
   o.innerHTML = h;
   if ($('ef_dv')) seEmgWs();
   emgAutoAll();
+  if (typeof dtrOn === 'function' && dtrOn() && !DTR.err && !emgRender._busy) {      // complaint status from the DT report, then draw again
+    var ks = EMG.map(function (r) { return dtrKey(r.complain || r.complaint); }).filter(function (k) { return k && !DTR.tried[k]; });
+    if (ks.length) { emgRender._busy = 1; dtrPrep(ks).then(function () { emgRender._busy = 0; if (!DTR.err) emgRender(); }); }
+  }
   if (keep) { var k = o.querySelector('[data-f="' + keep[0] + '"][data-id="' + keep[1] + '"]'); if (k) { k.focus(); try { var ln = (k.value || '').length; k.setSelectionRange(ln, ln); } catch (x) { } } }
   emgBadge();
 }

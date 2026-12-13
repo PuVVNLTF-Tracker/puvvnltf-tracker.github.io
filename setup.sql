@@ -6169,3 +6169,69 @@ create or replace function public.se_perm_of(p_fn text) returns text[] language 
     else null end $$;
 revoke all on function public.se_perm_of(text) from public, anon, authenticated;
 notify pgrst, 'reload schema';
+
+
+-- ================================================================================================================
+-- STEP 138 : EMERGENCY finds the Data Sheet line by the COMPLAINT NUMBER too.  While the workshop has not typed the PR no., the complaint no. of
+--            the emergency is matched with the complaint no. of the Data Sheet (PU, spaces, dashes and small / capital letters do not matter; the same
+--            workshop first, then the newest PR).  PR date, JE, firm, issue / replacement date and the status then come by themselves.  A PR no. typed
+--            by the workshop still wins.  Run in EVERY division project.  Safe to run again.
+-- ================================================================================================================
+create or replace function public.cmp_key(t text) returns text language sql immutable as $$
+  select case length(d) when 10 then '0' || d when 11 then d else case when length(d) > 11 then left(d, 11) end end
+    from (select regexp_replace(upper(coalesce(t, '')), '[^0-9]', '', 'g') as d) x
+$$;
+create index if not exists data_cmp_key_idx on public.data (public.cmp_key(complain_no));
+
+create or replace function public.emg_json(p_from date default null, p_to date default null) returns jsonb language plpgsql stable security definer set search_path = public as
+$$
+declare
+  mine  text[]  := coalesce(public.my_workshops(), '{}');
+  ed    boolean := public.my_can_edit() and public.my_role() in ('admin', 'je');
+  adm   boolean := public.my_role() in ('admin', 'creator');
+  me    uuid    := auth.uid();
+  today date    := (now() at time zone 'Asia/Kolkata')::date;
+  hist  boolean := p_from is not null or p_to is not null;
+begin
+  if not public.emg_ok() then return '[]'::jsonb; end if;
+  return coalesce((
+    select jsonb_agg(x order by x->>'sort' desc) from (
+      select jsonb_build_object(
+        'sort', case when hist then to_char(d.repl_date, 'YYYYMMDD') || lpad(e.id::text, 10, '0') else to_char(e.created_at, 'YYYYMMDDHH24MISS') || lpad(e.id::text, 10, '0') end,
+        'id', e.id, 'by', e.refer_by, 'village', e.village, 'mobile', e.mobile, 'complaint', e.complaint, 'detail', e.detail, 'ws', e.workshop,
+        'remark', e.remark, 'pr', e.pr_no, 'via', d.via, 'pr_auto', d.pr_no, 'dws', d.workshop,
+        'addby', coalesce(nullif(e.added_label, ''), nullif(btrim(ap.display), ''), ap.login_id), 'addrole', case when coalesce(e.added_label, '') <> '' then 'se' else ap.role end,
+        'created', to_char(e.created_at at time zone 'Asia/Kolkata', 'DD.MM.YYYY HH24:MI'),
+        'can_edit', ed and e.workshop = any (mine),
+        'can_del',  adm and e.workshop = any (mine),
+        'found', d.id is not null, 'dup', coalesce(d.dup, false),
+        'st', case when d.id is null or coalesce(d.dup, false) then 'R0'
+                   when d.repl_date is not null then 'D'
+                   when d.issue_date is not null then 'G'
+                   else 'R1' end,
+        'left', case when d.repl_date is not null then d.repl_date + 1 - today end,
+        'pr_date', to_char(d.pr_date, 'DD.MM.YYYY'), 'division', d.division, 'substation', d.substation, 'feeder', d.feeder,
+        'place', d.place_of_damage, 'cap', d.capacity, 'complain', d.complain_no,
+        'je', d.je_name, 'je_mob', d.je_mobile, 'firm', d.firm,
+        'issue', to_char(d.issue_date, 'DD.MM.YYYY'), 'drv', d.driver_name, 'drv_mob', d.driver_mobile,
+        'repl', to_char(d.repl_date, 'DD.MM.YYYY')
+      ) as x
+      from public.emergency e
+      left join public.profiles ap on ap.user_id = e.created_by
+      left join lateral (
+        select q.* from (
+          select d0.*, 'pr'::text as via, 0 as o from public.data d0
+           where btrim(coalesce(e.pr_no, '')) <> '' and d0.workshop = e.workshop and upper(btrim(d0.pr_no)) = upper(btrim(e.pr_no))
+          union all
+          select d0.*, 'cmp'::text, 1 from public.data d0                  -- no PR no. typed: the complaint number finds the PR
+           where btrim(coalesce(e.pr_no, '')) = '' and public.cmp_key(e.complaint) is not null and public.cmp_key(d0.complain_no) = public.cmp_key(e.complaint)
+        ) q order by q.o, (q.workshop = e.workshop) desc, coalesce(q.dup, false), q.pr_date desc nulls last
+        limit 1) d on true
+      where (e.workshop = any (mine) or e.created_by = me)
+        and case when hist then d.repl_date is not null and not coalesce(d.dup, false)
+                            and d.repl_date >= coalesce(p_from, date '0001-01-01') and d.repl_date <= coalesce(p_to, date '9999-12-31')
+                 else not (d.repl_date is not null and d.repl_date + 1 <= today) end
+    ) s), '[]'::jsonb);
+end
+$$;
+notify pgrst, 'reload schema';
