@@ -2988,7 +2988,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
   <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel</h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
-  <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. JE mobile, Firm, Issue date, Driver, Driver mobile, Replacement date, Return date and Remark are typed by hand. Dates: DD.MM.YYYY.</div>
+  <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
   <div id="xmsg"></div>
@@ -4141,6 +4141,26 @@ var PASTE_COLS = [
   [9, 'Indent Created Date', ['INDENTCREATEDDATE', 'PRDATE']],
   [10, 'Indent Creator Name', ['INDENTCREATORNAME', 'JENAME']]
 ];
+/* OPTIONAL columns: taken when the heading row has them (an old-data file with JE mobile ... return date); missing = typed by hand later.
+   An existing PR only gets its cells filled / changed where the file has a value (save_rows). A wrong mobile / date here is left empty (the row is still saved). */
+var PASTE_OPT = [
+  [11, 'JE Mobile', ['JEMOBILE', 'JEMOBILENO', 'JEMOB', 'JEMOBILENUMBER']],
+  [12, 'Issued to firm', ['ISSUEDTOFIRM', 'FIRM', 'FIRMNAME']],
+  [13, 'Issue date', ['ISSUEDATE', 'DATEOFISSUE']],
+  [14, 'Driver name', ['DRIVERNAME', 'DRIVER']],
+  [15, 'Driver mobile', ['DRIVERMOBILE', 'DRIVERMOBILENO', 'DRIVERMOB', 'DRIVERMOBILENUMBER']],
+  [16, 'Replacement date', ['REPLACEMENTDATE', 'DATEOFREPLACEMENT', 'REPLDATE']],
+  [18, 'Return date', ['RETURNDATE', 'DATEOFRETURN']],
+  [19, 'Remark', ['REMARK', 'REMARKS']]
+];
+function pasteMob(v) {       // the same rule as tf_mob in the SQL: '' ok, 10 digits (+91 / 0 allowed), else null
+  var s = String(v == null ? '' : v).trim(); if (!s) return '';
+  var m = /^([0-9])(?:\.([0-9]+))?\s*[eE]\s*\+?([0-9]+)$/.exec(s);
+  if (m) { var dg = m[1] + (m[2] || ''); if (dg.length !== +m[3] + 1) return null; s = dg; }
+  var d = s.replace(/[^0-9]/g, '');
+  if (d.length === 12 && d.slice(0, 2) === '91') d = d.slice(2); else if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
+  return d.length === 10 ? d : null;
+}
 function mapHead(rows) {      // null = no heading row in the first 5 rows
   for (var h = 0; h < Math.min(5, rows.length); h++) {
     var hdr = rows[h].map(function (c) { return String(c == null ? '' : c).toUpperCase().replace(/[^A-Z0-9]/g, ''); }), idx = ALLCOLS.map(function () { return -1; }), found = 0, missing = [];
@@ -4148,7 +4168,11 @@ function mapHead(rows) {      // null = no heading row in the first 5 rows
       var j = -1; pc[2].some(function (al) { var q = hdr.indexOf(al); if (q >= 0) { j = q; return true; } return false; });
       if (j >= 0) { idx[pc[0]] = j; found++; } else missing.push(pc[1]);
     });
-    if (found >= 3) return { start: h + 1, idx: idx, missing: missing };
+    if (found >= 3) {
+      var opt = [];
+      PASTE_OPT.forEach(function (pc) { pc[2].some(function (al) { var q = hdr.indexOf(al); if (q >= 0 && idx.indexOf(q) < 0) { idx[pc[0]] = q; opt.push(pc[1]); return true; } return false; }); });
+      return { start: h + 1, idx: idx, missing: missing, opt: opt };
+    }
   }
   return null;
 }
@@ -4163,7 +4187,7 @@ function mapCols(rows) {
   }
   if (!m) throw new Error('Nothing was pasted: the heading row is missing. Copy the rows WITH the heading row, or paste the data WITHOUT heading in this order: ' + PASTE_COLS.map(function (c) { return c[1]; }).join(', ') + '.');
   if (m.missing.length) throw new Error('Nothing was pasted: these column(s) are missing in the heading row: <b>' + m.missing.map(esc).join(', ') + '</b>. Copy all the columns (any order is fine).');
-  return { start: m.start, idx: m.idx };
+  return { start: m.start, idx: m.idx, opt: m.opt || [] };
 }
 function pasteDiag(items) {      // plain-words reason summary of the pasted rows (checked in the browser) - shown when rows are skipped
   var nk = function (v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, mine = WSL.map(nk), badWs = {}, noPr = 0, badDt = 0, badDtEx = {}, nWs = 0;
@@ -4307,19 +4331,25 @@ function sePasteSave(part) {
 $('xgo').onclick = function () {
   var t = $('xta').value; if (!t.trim()) return msg('xmsg', 'Paste the rows first.', 'err');
   var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (e) { return msg('xmsg', e.message, 'err'); }
-  var items = [], lines = [];
+  var items = [], lines = [], fix = { mob: 0, mobEx: [], dt: 0, dtEx: [] };
   for (var k = m.start; k < rows.length; k++) {
     var src = rows[k]; if (!src.some(function (v) { return String(v).trim() !== ''; })) continue;
-    items.push({ r: m.idx.map(function (j, i) { var v = j >= 0 ? String(src[j] == null ? '' : src[j]).trim() : ''; return DATE_IDX.indexOf(i) >= 0 ? normDate(v) : v; }) }); lines.push(k + 1);
+    var rr = m.idx.map(function (j, i) { var v = j >= 0 ? String(src[j] == null ? '' : src[j]).trim() : ''; return DATE_IDX.indexOf(i) >= 0 ? normDate(v) : v; });
+    [11, 15].forEach(function (i) { if (rr[i] === '') return; var mb = pasteMob(rr[i]); if (mb === null) { fix.mob++; if (fix.mobEx.length < 3 && fix.mobEx.indexOf(rr[i]) < 0) fix.mobEx.push(rr[i]); rr[i] = ''; } else rr[i] = mb; });
+    [13, 16, 18].forEach(function (i) { if (rr[i] !== '' && !validD(rr[i])) { fix.dt++; if (fix.dtEx.length < 3 && fix.dtEx.indexOf(rr[i]) < 0) fix.dtEx.push(rr[i]); rr[i] = ''; } });
+    items.push({ r: rr }); lines.push(k + 1);
   }
   if (!items.length) return msg('xmsg', 'No rows found.', 'err');
+  var fixTxt = (m.opt.length ? '<br>Also taken from the file: ' + m.opt.map(esc).join(', ') + ' (an existing PR gets these cells filled / changed).' : '')
+    + (fix.mob ? '<br>' + fix.mob + ' mobile number(s) were not 10 digits (e.g. ' + fix.mobEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '')
+    + (fix.dt ? '<br>' + fix.dt + ' issue / replacement / return date(s) were not valid DD.MM.YYYY (e.g. ' + fix.dtEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '');
   var diag = pasteDiag(items);
   var b = $('xgo'), tot = { added: 0, updated: 0, same: 0, skipped: 0, datefix: 0 }, notes = [], pos = 0, B = 500;
   busy(b, true, 'Saving...');
   (function next() {
     if (pos >= items.length) {
       busy(b, false); cclear();
-      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' + tot.skipped + ' skipped.' + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
+      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' + tot.skipped + ' skipped.' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
       return loadData();
     }
     var part = items.slice(pos, pos + B), base = pos; pos += B;
