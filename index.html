@@ -3273,7 +3273,7 @@ function enter(user, again) {
       showApp(); initDates(); DROWS = []; $('dt').innerHTML = ''; fillWs(); DRV = []; drvLoad(true);
       var ok = allowedTabs(); document.querySelectorAll('nav:not(#mrnav) button').forEach(function (b) { b.classList.toggle('hide', ok.indexOf(b.dataset.t) < 0); });
       var dv = ok.indexOf('drv') >= 0, dd = ok.indexOf('data') >= 0; $('tdrv').classList.toggle('hide', !dv || dd); $('ddrv').classList.toggle('hide', !(dv && dd)); $('drvbk').classList.toggle('hide', !(dv && dd));   // Drivers live in the Data Sheet (an icon on top); its own tab only for a user who has no Data Sheet
-      var first = ok[0] || 'sum'; showTab(first);
+      var first = ok[0] || 'sum'; showTab(first); setTimeout(function () { if (typeof jeSweep === 'function') jeSweep(); }, 15000);
       if (ME.must) openPw(true);
       if (typeof mrAfterLogin === 'function') mrAfterLogin();
       if (first === 'sum') loadSummary(); else if (first === 'adm') admLoad(); else if (first === 'drv') drvLoad(); else if (first === 'emg') emgLoad(); else loadData();
@@ -4027,7 +4027,7 @@ function loadData(force) {
     DROWS = r.rows.map(function (a) { return { o: a.slice(0, 20), k: [a[0], a[8]], c: a.slice(0, 20), dirty: false, bad: false, ver: 0, isNew: false }; });
     DSHOW = 1500; dstat('');
     drawData();            // the rows show at once; the SIR / DTC / protection columns come a moment later (loaded together, not one after another)
-    return Promise.all([typeof sirDataPrep === 'function' ? sirDataPrep(force) : Promise.resolve(), dtcDataPrep(), protDataPrep(), emgPrep(), typeof dtrPrep === 'function' ? dtrPrep() : Promise.resolve()]).then(function () { if (seq === DSEQ) drawData(); });
+    return Promise.all([typeof sirDataPrep === 'function' ? sirDataPrep(force) : Promise.resolve(), dtcDataPrep(), protDataPrep(), emgPrep(), typeof dtrPrep === 'function' ? dtrPrep() : Promise.resolve()]).then(function () { if (seq === DSEQ) { drawData(); jeSheetFill(); } });
   }).catch(function (e) { if (seq !== DSEQ) return; dstat(''); msg('dmsg', esc(e.message), 'err'); });
 }
 function fixRow(c) {     // the values the way they are sent: dates as DD.MM.YYYY, PR no without ".0"
@@ -4478,6 +4478,47 @@ function jeFillNow(part, res, io) {
     }
     return send();
   }).catch(function () { return 0; });
+}
+/* JE MOBILE for the PRs ALREADY in the sheet (no new paste needed), from the same 1912 data:
+   (1) when the Data Sheet loads, its rows with an empty JE mobile whose complaint has a JE mobile are filled and saved (only that cell);
+   (2) once a day after login, all saved PRs (latest 6000 per server) are checked the same way: Admin / JE on their own server, SE Workshop on each
+       division that shares "Data" and "Paste" with him. A number that is already there is never changed. */
+function jeCan(c) { return !!c && !String(c[11] || '').trim() && !/DUPLICATE|WRONG/i.test(c[12] || '') && !!jeMobOf(c); }
+function jeEdit(st) { var o = fixRow(st), nr = o.slice(); nr[11] = jeMobOf(st); return { k: [st[0], st[8]], o: o, r: nr }; }
+function jeSend(items, save) {      // in parts of 400 -> Promise(updated)
+  var n = 0, j = 0;
+  function nx() { var ch = items.slice(j, j + 400); j += 400; if (!ch.length) return Promise.resolve(n); return save(ch).then(function (r) { n += (r && r.updated) || 0; return nx(); }); }
+  return nx();
+}
+function jeSeSave(id) { var x = SE.byId[id]; return function (it) { return SE.cl[id].rpc('se_save_rows', { p_code: x.code, p_items: it }).then(function (q) { if (q.error) throw new Error(friendly(q.error)); return q.data; }); }; }
+function jeSheetFill() {
+  if (!DROWS || !DROWS.length || !ME || typeof dtrOn !== 'function' || !dtrOn()) return;
+  var L = DROWS.filter(function (r) { return r.k && !r.isNew && !r.dirty && !r.bad && jeCan(r.c); }); if (!L.length) return;
+  if (DCAN && canWrite()) { L.forEach(function (r) { r.c[11] = jeMobOf(r.c); r.dirty = true; r.ver = (r.ver || 0) + 1; }); drawData(); return flushData(); }
+  if (ME.role !== 'se' || typeof SE === 'undefined') return;
+  var by = {};
+  L.forEach(function (r) { var id = SE.map[r.c[0]], x = id != null ? SE.byId[id] : null; if (x && x.perms && x.perms.paste) (by[id] || (by[id] = [])).push(r); });
+  Object.keys(by).forEach(function (id) {
+    var rows = by[id], items = rows.map(function (r) { return jeEdit(r.c); });
+    jeSeSave(id)(items).then(function (d) {
+      var bad = (d && d.bad) || []; rows.forEach(function (r, j) { if (bad.indexOf(j) < 0) { r.c[11] = items[j].r[11]; if (r.o) r.o[11] = items[j].r[11]; } }); drawData();
+    }).catch(function () { });
+  });
+}
+function jeSweep() {
+  var key; try { if (!ME || typeof dtrOn !== 'function' || !dtrOn()) return; key = 'tt_jefill2_' + (ME.id || ME.login || '') + '_' + new Date().toDateString(); if (localStorage.getItem(key)) return; } catch (e) { return; }
+  var one = function (load, save) {
+    return load().then(function (d) {
+      var rows = ((d && d.rows) || []).filter(function (st) { return !String(st[11] || '').trim() && !/DUPLICATE|WRONG/i.test(st[12] || ''); });
+      var keys = rows.map(function (st) { return dtrKey(st[7]); }).filter(Boolean); if (!keys.length) return 0;
+      return dtrPrep(keys).then(function () { var it = rows.filter(jeCan).map(jeEdit); return it.length ? jeSend(it, save) : 0; });
+    });
+  };
+  var jobs = [];
+  if (ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && x.perms.paste && x.perms.data && SE.cl[id]) jobs.push(one(function () { return seCall(id, 'data_json', { p_date: null, p_all: true }); }, jeSeSave(id)).catch(function () { return 0; })); });
+  else if (canWrite()) jobs.push(one(function () { return rpc('data_json', { p_date: null, p_all: true }); }, function (it) { return rpc('save_rows', { p_items: it }); }));
+  if (!jobs.length) return;
+  Promise.all(jobs).then(function (a) { try { localStorage.setItem(key, '1'); } catch (e) { } var n = a.reduce(function (x, y) { return x + (+y || 0); }, 0); if (n) { try { cclear(); } catch (e) { } if (CURTAB === 'data') loadData(); } }).catch(function () { });
 }
 $('xgo').onclick = function () {
   var t = $('xta').value; if (!t.trim()) return msg('xmsg', 'Paste the rows first.', 'err');
