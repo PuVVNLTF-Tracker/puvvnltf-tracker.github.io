@@ -4440,6 +4440,7 @@ function sePasteSave(part) {
    1. the complaint in the 1912 data of the DT report (Workshop Bulletin), any saved report day;
    2. the TF-Tracker history: the JE mobile most often saved with the same JE NAME in the same workshop (else the same JE name anywhere, if it has
       only one number). So a PR of a JE whose number was saved on any older PR gets it, even when the complaint has no JE mobile. */
+var JE_HIST_FROM = '2026-12-07';   // PR date from which a saved JE mobile is trusted as history (the 1912 data is used whatever its date)
 var JEH = null;                      // { 'WS|JENAME': mobile, '|JENAME': mobile } from the saved PRs
 function jeNm(x) { return String(x == null ? '' : x).toUpperCase().replace(/^\s*(ER|SH|SHRI|MR)\.?\s+/, '').replace(/[^A-Z]/g, ''); }
 function jeWs(x) { return String(x == null ? '' : x).toUpperCase().replace(/^\s*EW[CDS]\b/, '').replace(/[^A-Z0-9]/g, ''); }
@@ -4451,32 +4452,69 @@ function jeGood(v) {
   if ('01234567890123456789'.indexOf(m) >= 0 || '98765432109876543210'.indexOf(m) >= 0) return '';
   return m;
 }
-function jeHistAdd(rows, cnt) {
-  (rows || []).forEach(function (st) { var nm = jeNm(st[10]), m = jeGood(st[11]); if (!nm || nm.length < 3 || !m) return; [jeWs(st[0]) + '|' + nm, '|' + nm].forEach(function (k) { var o = cnt[k] || (cnt[k] = {}); o[m] = (o[m] || 0) + 1; }); });
+function jeSameJe(a, b) {             // same person? ("OM PRAKASH ." = "Om Prakash", "MERAJ KHAN MD." = "Meraj Khan")
+  var A = String(a || '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && ['MD', 'ER', 'SH', 'SHRI', 'MR', 'KR', 'KUMAR'].indexOf(w) < 0; });
+  var B = String(b || '').toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 && ['MD', 'ER', 'SH', 'SHRI', 'MR', 'KR', 'KUMAR'].indexOf(w) < 0; });
+  if (!A.length || !B.length) return true;
+  var a2 = A.join(''), b2 = B.join(''); if (a2.length >= 5 && b2.length >= 5 && (a2.indexOf(b2) === 0 || b2.indexOf(a2) === 0)) return true;   // HUKUMCHAND = HUKUM CHANDRA
+  return A[0] === B[0] && (A.length < 2 || B.length < 2 || A[A.length - 1] === B[B.length - 1]);
 }
-function jeHistMake(cnt) {
-  var H = {}; Object.keys(cnt).forEach(function (k) { var o = cnt[k], ms = Object.keys(o); if (k.charAt(0) === '|' && ms.length > 1) return; H[k] = ms.sort(function (a, b) { return o[b] - o[a]; })[0]; }); return H;
+function jeHistAdd(rows, cnt) {       // cnt: { 'WS|NAME': {mobile: latest PR date} }, cnt['#'+mobile] = {JE name: 1}
+  (rows || []).forEach(function (st) {
+    var nm = jeNm(st[10]), raw = pasteMob(st[11]); if (!raw) return; if (nm && nm.length >= 3) (cnt['#' + raw] || (cnt['#' + raw] = {}))[nm] = 1;
+    var m = jeGood(raw); if (!nm || nm.length < 3 || !m) return;
+    var dt = d2i(normDate(st[9])) || ''; if (!(dt >= JE_HIST_FROM)) return;      // history only from PRs of 07.12.2026 onwards (older PRs are not trusted)
+    if (typeof dtrKey === 'function' && typeof DTR !== 'undefined') {             // a number that came from the 1912 JE of ANOTHER name is not this JE's number
+      var k = dtrKey(st[7]), d = k ? DTR.map[k] : null; if (d && pasteMob(d.jm) === m && d.je && !jeSameJe(d.je, st[10])) return;
+      if (!(d && pasteMob(d.jm) === m) && jeOwnerOther(m, st[10])) return;           // the 1912 data gives this number to another JE
+    }
+    var key = jeWs(st[0]) + '|' + nm, o = cnt[key] || (cnt[key] = {}); if (!o[m] || o[m] < dt) o[m] = dt;
+  });
 }
+/* a number saved with 2 or more DIFFERENT JE names is a dummy (e.g. 1234567895, 8523647589 typed for everybody): removed from the PRs, unless it
+   is the 1912 JE mobile of that PR's own complaint (ok); and it is NEVER copied by history. History = same workshop + same JE name only, the number
+   of the latest PR. */
+function jeHistMake(cnt, ok) {
+  var multi = {}, bad = {}; Object.keys(cnt).forEach(function (k) { if (k.charAt(0) === '#' && Object.keys(cnt[k]).length > 1) { multi[k.slice(1)] = 1; if (!(ok && ok[k.slice(1)])) bad[k.slice(1)] = 1; } });
+  var H = {}; Object.keys(cnt).forEach(function (k) {
+    if (k.charAt(0) === '#') return; var o = cnt[k], ms = Object.keys(o).filter(function (m) { return !multi[m]; }); if (!ms.length) return;
+    H[k] = ms.sort(function (a, b) { return o[b] < o[a] ? -1 : o[b] > o[a] ? 1 : 0; })[0];
+  });
+  H['#bad'] = Object.keys(bad); return H;
+}
+/* rows -> Promise(history): numbers seen with 2+ JE names are checked against the 1912 data first (a real JE number can be on a PR whose
+   1912 JE differs from the PR's JE name) */
+function jeHistBuild(rows) {
+  var pre = {}; (rows || []).forEach(function (st) { var nm = jeNm(st[10]), raw = pasteMob(st[11]); if (raw && nm && nm.length >= 3) (pre[raw] || (pre[raw] = {}))[nm] = 1; });
+  var need = (rows || []).filter(function (st) { return !!pasteMob(st[11]); });      // every PR with a number: its complaint's 1912 JE is read (to know whose number it is)
+  var keys = typeof dtrKey === 'function' ? need.map(function (st) { return dtrKey(st[7]); }).filter(Boolean) : [];
+  return (keys.length && typeof dtrOn === 'function' && dtrOn() ? dtrPrep(keys).catch(function () { }) : Promise.resolve()).then(function () {
+    var cnt = {}; jeHistAdd(rows, cnt);
+    var ok = {}; need.forEach(function (st) { var k = dtrKey(st[7]), d = k ? DTR.map[k] : null, m = pasteMob(st[11]); if (d && m && pasteMob(d.jm) === m) ok[m] = 1; });
+    return jeHistMake(cnt, ok);
+  });
+}
+function jeBadSet() { var o = {}; ((JEH && JEH.m && JEH.m['#bad']) || []).forEach(function (m) { o[m] = 1; }); return o; }
 function jeHistLoad() {              // all saved PRs this login can read (Admin / JE: own server; SE: every division that shares Data); kept 30 minutes
   if (JEH && Date.now() - JEH.at < 18e5) return Promise.resolve(JEH.m);
-  try { var sv = JSON.parse(localStorage.getItem('tt_jeh_' + (ME && ME.id || '')) || 'null'); if (sv && Date.now() - sv.at < 432e5 && sv.m) { JEH = { at: Date.now() - 12e5, m: sv.m }; return Promise.resolve(JEH.m); } } catch (e) { }   // kept 12 h on this device (small: names and numbers only)
-  var cnt = {}, jobs = [];
-  if (ME && ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && x.perms.data && SE.cl[id]) jobs.push(seCall(id, 'data_json', { p_date: null, p_all: true }).then(function (d) { jeHistAdd(d && d.rows, cnt); }).catch(function () { })); });
-  else jobs.push(rpc('data_json', { p_date: null, p_all: true }).then(function (d) { jeHistAdd(d && d.rows, cnt); }).catch(function () { }));
-  return Promise.all(jobs).then(function () { JEH = { at: Date.now(), m: jeHistMake(cnt) }; try { localStorage.setItem('tt_jeh_' + (ME && ME.id || ''), JSON.stringify({ at: Date.now(), m: JEH.m })); } catch (e) { } return JEH.m; });
+  try { var sv = JSON.parse(localStorage.getItem('tt_jeh5_' + (ME && ME.id || '')) || 'null'); if (sv && Date.now() - sv.at < 432e5 && sv.m) { JEH = { at: Date.now() - 12e5, m: sv.m }; return Promise.resolve(JEH.m); } } catch (e) { }   // kept 12 h on this device (small: names and numbers only)
+  var all = [], jobs = [];
+  if (ME && ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && x.perms.data && SE.cl[id]) jobs.push(seCall(id, 'data_json', { p_date: null, p_all: true }).then(function (d) { all = all.concat((d && d.rows) || []); }).catch(function () { })); });
+  else jobs.push(rpc('data_json', { p_date: null, p_all: true }).then(function (d) { all = (d && d.rows) || []; }).catch(function () { }));
+  return Promise.all(jobs).then(function () { return jeHistBuild(all); }).then(function (H) { JEH = { at: Date.now(), m: H }; try { localStorage.setItem('tt_jeh5_' + (ME && ME.id || ''), JSON.stringify({ at: Date.now(), m: JEH.m })); } catch (e) { } return JEH.m; });
 }
 function jeMobOf(r) {        // r = a row (0 workshop, 7 complaint no, 10 JE name) -> 10-digit JE mobile, or ''
   if (!r) return '';
-  if (typeof dtrKey === 'function' && typeof DTR !== 'undefined') { var k = dtrKey(r[7]), c = k ? DTR.map[k] : null, m = c ? jeGood(c.jm) : ''; if (m) return m; }
+  if (typeof dtrKey === 'function' && typeof DTR !== 'undefined') { var k = dtrKey(r[7]), c = k ? DTR.map[k] : null, m = c ? jeGood(c.jm) : ''; if (m && !jeBadSet()[m]) return m; }
   var H = JEH && JEH.m, nm = jeNm(r[10]); if (!H || !nm) return '';
-  return H[jeWs(r[0]) + '|' + nm] || H['|' + nm] || '';
+  return H[jeWs(r[0]) + '|' + nm] || '';
 }
 /* after a pasted part is saved: fill the EMPTY JE mobiles of those PRs (as an edit of that one cell, so nothing else changes) -> Promise(number filled) */
 function jeAutoFill(part, res, io) {     // io (SE Workshop: one division server) = { save: items -> Promise(result), data: date -> Promise(data_json) }
   if (!res) return Promise.resolve(0);
   var dk = [], any = false; part.forEach(function (it) { if (!String(it.r[11] || '').trim()) { any = true; var k = typeof dtrKey === 'function' ? dtrKey(it.r[7]) : ''; if (k) dk.push(k); } });
   if (!any) return Promise.resolve(0);
-  JEH = null; try { localStorage.removeItem('tt_jeh_' + (ME && ME.id || '')); } catch (e) { }   // the history must include what was just saved
+  JEH = null; try { localStorage.removeItem('tt_jeh5_' + (ME && ME.id || '')); } catch (e) { }   // the history must include what was just saved
   return Promise.all([dk.length && typeof dtrOn === 'function' && dtrOn() ? dtrPrep(dk).catch(function () { }) : null, jeHistLoad()]).then(function () { return jeFillNow(part, res, io); }).catch(function () { return 0; });
 }
 function jeFillNow(part, res, io) {
@@ -4514,7 +4552,27 @@ function jeFillNow(part, res, io) {
    (1) when the Data Sheet loads, its rows with an empty JE mobile whose complaint has a JE mobile are filled and saved (only that cell);
    (2) once a day after login, all saved PRs (latest 6000 per server) are checked the same way: Admin / JE on their own server, SE Workshop on each
        division that shares "Data" and "Paste" with him. A number that is already there is never changed. */
-function jeCan(c) { return !!c && !String(c[11] || '').trim() && !/DUPLICATE|WRONG/i.test(c[12] || '') && !!jeMobOf(c); }
+/* a saved JE mobile is FAKE when it is not a real mobile (jeGood) or the same number is saved for 2+ different JE names - unless it is exactly
+   the JE mobile of this PR's own complaint in the 1912 data. A fake number is replaced by the right one (1912 / history) or made empty. */
+var JEOW = null;
+function jeOwners() {                // mobile -> JE names, from the 1912 complaints loaded so far
+  if (typeof DTR === 'undefined') return {};
+  var n = Object.keys(DTR.map).length; if (JEOW && JEOW.n === n && JEOW.at === DTR.at) return JEOW.m;
+  var o = {}; Object.keys(DTR.map).forEach(function (k) { var c = DTR.map[k], m = c && pasteMob(c.jm); if (m && c.je) (o[m] || (o[m] = [])).push(c.je); });
+  JEOW = { n: n, at: DTR.at, m: o }; return o;
+}
+function jeOwnerOther(m, je) { var ow = jeOwners()[m]; return !!(ow && ow.length && jeNm(je) && !ow.some(function (x) { return jeSameJe(x, je); })); }
+function jeFake(c, bad) {
+  var cur = String(c[11] || '').trim(); if (!cur) return false;
+  var m = pasteMob(cur) || ''; if (!m) return true;
+  if (typeof dtrKey === 'function' && typeof DTR !== 'undefined') { var k = dtrKey(c[7]), d = k ? DTR.map[k] : null; if (d && pasteMob(d.jm) === m) return false; }
+  return !jeGood(m) || !!(bad || jeBadSet())[m] || jeOwnerOther(m, c[10]);      // the 1912 data says this number is ANOTHER JE's
+}
+function jeCan(c, bad) {
+  if (!c || /DUPLICATE|WRONG/i.test(c[12] || '')) return false;
+  if (!String(c[11] || '').trim()) return !!jeMobOf(c);
+  return jeFake(c, bad);
+}
 function jeEdit(st) { var o = fixRow(st), nr = o.slice(); nr[11] = jeMobOf(st); return { k: [st[0], st[8]], o: o, r: nr }; }
 function jeSend(items, save) {      // in parts of 400 -> Promise(updated)
   var n = 0, j = 0;
@@ -4524,8 +4582,8 @@ function jeSend(items, save) {      // in parts of 400 -> Promise(updated)
 function jeSeSave(id) { var x = SE.byId[id]; return function (it) { return SE.cl[id].rpc('se_save_rows', { p_code: x.code, p_items: it }).then(function (q) { if (q.error) throw new Error(friendly(q.error)); return q.data; }); }; }
 function jeSheetFill(again) {
   if (!DROWS || !DROWS.length || !ME) return;
-  if (!again && !(JEH && Date.now() - JEH.at < 18e5) && DROWS.some(function (r) { return r.k && !String(r.c[11] || '').trim() && jeNm(r.c[10]); })) { var sq = DSEQ; return jeHistLoad().then(function () { if (sq === DSEQ) jeSheetFill(true); }); }
-  var L = DROWS.filter(function (r) { return r.k && !r.isNew && !r.dirty && !r.bad && jeCan(r.c); }); if (!L.length) return;
+  if (!again && !(JEH && Date.now() - JEH.at < 18e5)) { var sq = DSEQ; return jeHistLoad().then(function () { if (sq === DSEQ) jeSheetFill(true); }); }
+  var bad = jeBadSet(), L = DROWS.filter(function (r) { return r.k && !r.isNew && !r.dirty && !r.bad && jeCan(r.c, bad); }); if (!L.length) return;
   if (DCAN && canWrite()) { L.forEach(function (r) { r.c[11] = jeMobOf(r.c); r.dirty = true; r.ver = (r.ver || 0) + 1; }); drawData(); return flushData(); }
   if (ME.role !== 'se' || typeof SE === 'undefined') return;
   var by = {};
@@ -4538,14 +4596,18 @@ function jeSheetFill(again) {
   });
 }
 function jeSweep() {
-  var key; try { if (!ME) return; key = 'tt_jefill3_' + (ME.id || ME.login || '') + '_' + new Date().toDateString(); if (localStorage.getItem(key)) return; } catch (e) { return; }
+  var key; try { if (!ME) return; key = 'tt_jefill7_' + (ME.id || ME.login || '') + '_' + new Date().toDateString(); if (localStorage.getItem(key)) return; } catch (e) { return; }
   var one = function (load, save) {
     return load().then(function (d) {
-      var rows = ((d && d.rows) || []).filter(function (st) { return !String(st[11] || '').trim() && !/DUPLICATE|WRONG/i.test(st[12] || ''); });
+      var all = (d && d.rows) || []; if (!all.length) return 0;
+      return jeHistBuild(all).then(function (H) {
+      var bad = {}; H['#bad'].forEach(function (m) { bad[m] = 1; });
+      var oldBad = (JEH && JEH.m && JEH.m['#bad']) || []; JEH = { at: Date.now(), m: Object.assign({}, (JEH && JEH.m) || {}, H) }; JEH.m['#bad'] = oldBad.concat(H['#bad']);
+      var rows = all.filter(function (st) { var m = pasteMob(st[11]); return !/DUPLICATE|WRONG/i.test(st[12] || '') && (!String(st[11] || '').trim() || !jeGood(st[11]) || bad[m] || (m && jeOwnerOther(m, st[10]))); });
       if (!rows.length) return 0;
-      var cnt = {}; jeHistAdd(d.rows, cnt); var H = jeHistMake(cnt); JEH = { at: Date.now(), m: Object.assign({}, (JEH && JEH.m) || {}, H) };
       var keys = typeof dtrKey === 'function' ? rows.map(function (st) { return dtrKey(st[7]); }).filter(Boolean) : [];
-      return (keys.length && typeof dtrOn === 'function' && dtrOn() ? dtrPrep(keys).catch(function () { }) : Promise.resolve()).then(function () { var it = rows.filter(jeCan).map(jeEdit); return it.length ? jeSend(it, save) : 0; });
+      return (keys.length && typeof dtrOn === 'function' && dtrOn() ? dtrPrep(keys).catch(function () { }) : Promise.resolve()).then(function () { var it = rows.filter(function (st) { return jeCan(st, bad); }).map(jeEdit).filter(function (e) { return e.r[11] !== e.o[11]; }); return it.length ? jeSend(it, save) : 0; });
+      });
     });
   };
   var jobs = [];
