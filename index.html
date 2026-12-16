@@ -3213,7 +3213,7 @@ function rpc(fn, args, again) {
       var m = friendly(r.error);
       /* the phone was asleep / the app was in the background: the old token is refreshed first, then the call is tried once more */
       if (!again && ME && (m === 'SESSION' || m === 'You do not have access to this.')) {
-        return SB.auth.refreshSession().then(function (x) { if (x && x.error) { if (m === 'SESSION') { doLogout(true); throw new Error('Your session has expired. Please log in again.'); } throw new Error(m); } return rpc(fn, args, true); }, function () { throw new Error(m === 'SESSION' ? 'Your session has expired. Please log in again.' : m); });
+        return SB.auth.refreshSession().then(function (x) { if (x && x.error) { if (ttNetErr(x.error)) throw new Error('Could not connect to the server. Check your internet connection.'); if (m === 'SESSION') { doLogout(true); throw new Error('Your session has expired. Please log in again.'); } throw new Error(m); } return rpc(fn, args, true); }, function () { throw new Error(m === 'SESSION' ? 'Your session has expired. Please log in again.' : m); });
       }
       if (m === 'SESSION') { doLogout(true); throw new Error('Your session has expired. Please log in again.'); } throw new Error(m);
     }
@@ -3231,13 +3231,32 @@ function showLogin(note) {
 }
 function showApp() { document.body.classList.remove('on-home'); $('login').classList.add('hide'); $('app').classList.remove('hide'); }
 var ROLE = { creator: 'App Creator', discom: 'DISCOM head', admin: 'Admin', je: 'User', se: 'SE Workshop' };
-function enter(user) {
+/* STAY LOGGED IN: a login stays on this device (the token is refreshed by itself) until the user presses Logout, the Admin blocks the ID or
+   changes the password. A bad network, a sleeping phone or a server hiccup NEVER logs out: the app shows "Could not connect" and tries again. */
+function ttNetErr(e) { var m = String((e && (e.message || e.error_description || e.name)) || e || ''); return !!(e && (e.name === 'AuthRetryableFetchError' || e.status === 0)) || /Failed to fetch|NetworkError|Load failed|network|timeout|timed out|fetch|ECONN|503|502|504/i.test(m); }
+var TT_RETRY = null;
+function ttOffline(user, why) {
+  why = String(why || ''); if (!why || /Could not connect/i.test(why)) why = 'check the internet';
+  showLogin('<b>Could not connect to the server</b> (' + esc(why) + '). You are still logged in on this device; the app tries again by itself. <a href="#" id="ttretry">Try now</a>');
+  var go = function () { if (TT_RETRY) { clearTimeout(TT_RETRY); TT_RETRY = null; } if (ME) return; msg('lmsg', 'Connecting...', 'info'); SB.auth.getSession().then(function (r) { var s2 = r.data && r.data.session; if (s2) return enter(s2.user).catch(function (e) { ttOffline(s2.user, friendly(e)); }); showLogin(''); }).catch(function (e) { ttOffline(user, friendly(e)); }); };
+  var a = document.getElementById('ttretry'); if (a) a.onclick = function (ev) { ev.preventDefault(); go(); };
+  if (TT_RETRY) clearTimeout(TT_RETRY); TT_RETRY = setTimeout(go, 20000);
+}
+function enter(user, again) {
   return SB.from('profiles').select('login_id,display,role,org_division,scope,can_edit,active,must_change,tabs').eq('user_id', user.id).maybeSingle().then(function (r) {
     var p = r.data;
     if (!r.error && !p && typeof ttFirstAdmin === 'function') {
-      return SB.rpc('first_admin_open').then(function (o) { if (o && o.data === true) { ttFirstAdmin(user); return; } return SB.auth.signOut().then(function () { showLogin('This ID is not active. Please contact your Admin.'); }); });
+      return SB.rpc('first_admin_open').then(function (o) { if (o && o.data === true) { ttFirstAdmin(user); return; } return SB.auth.signOut({ scope: 'local' }).then(function () { showLogin('This ID is not active. Please contact your Admin.'); }); });
     }
-    if (r.error || !p || !p.active) { return SB.auth.signOut().then(function () { showLogin(r.error ? friendly(r.error) : 'This ID is not active. Please contact your Admin.'); }); }
+    if (r.error) {
+      /* an old token (phone was asleep): refresh it and try once more; no internet / server busy: keep the login and retry later */
+      if (friendly(r.error) === 'SESSION' && !again) return SB.auth.refreshSession().then(function (x) {
+        if (x && x.error) { if (ttNetErr(x.error)) return ttOffline(user, friendly(x.error)); return SB.auth.signOut({ scope: 'local' }).then(function () { showLogin('Your session has expired. Please log in again.'); }); }
+        return enter((x.data && x.data.user) || user, true);
+      }, function (e) { ttOffline(user, friendly(e)); });
+      return ttOffline(user, friendly(r.error));
+    }
+    if (!p || !p.active) { return SB.auth.signOut({ scope: 'local' }).then(function () { showLogin(r.error ? friendly(r.error) : 'This ID is not active. Please contact your Admin.'); }); }
     ME = { id: user.id, login: p.login_id, name: p.display || p.login_id, role: p.role, div: sp(p.org_division), scope: p.scope || [], edit: !!p.can_edit, must: !!p.must_change, tabs: p.tabs || null };
     return wsSelect().then(function (w) {
       return structLoad().then(function () {
@@ -3297,8 +3316,10 @@ $('lbtn').onclick = function () {
   }).catch(function (e) { busy(b, false); msg('lmsg', esc(friendly(e)), 'err'); });
 };
 ['lu', 'lp'].forEach(function (i) { $(i).addEventListener('keydown', function (e) { if (e.key === 'Enter') $('lbtn').click(); }); });
+/* Logout / a blocked or expired login signs out ONLY this device (scope local): the same ID stays logged in on the other phones / computers.
+   Only a password change logs out every device. */
 function doLogout(expired) {
-  cclear(); SB.auth.signOut().catch(function () {}).then(function () { showLogin(expired ? 'Your session has expired. Please log in again.' : ''); });
+  if (TT_RETRY) { clearTimeout(TT_RETRY); TT_RETRY = null; } cclear(); SB.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () { showLogin(expired ? 'Your session has expired. Please log in again.' : ''); });
 }
 $('bout').onclick = function () { doLogout(false); };
 
@@ -4118,8 +4139,30 @@ $('dprev').onclick = function () { dshift(-1); }; $('dnext').onclick = function 
 window.addEventListener('beforeunload', function (e) { if (dirtyN() || DSAVING) { e.preventDefault(); e.returnValue = ''; } });
 $('dxl').onclick = function () {
   var v = DROWS.filter(function (r) { return r.k; }); if (!v.length) return msg('dmsg', 'Nothing to download.', 'info');
-  xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [DCOL.map(function (c) { return c[1]; })].concat(v.map(function (r) { return DCOL.map(function (c) { return r.c[c[0]]; }); })), hdr: 1, freeze: true }]);
+  var b = $('dxl'); busy(b, true, '...');
+  dtrPrExtra().then(function (E) {
+    busy(b, false);
+    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [DCOL.map(function (c) { return c[1]; }).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION'])].concat(v.map(function (r) { return DCOL.map(function (c) { return r.c[c[0]]; }).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '']); })), hdr: 1, freeze: true }]);
+  });
 };
+/* INDENT TIME, GATE OUT STATUS, FUNCTIONAL LOCATION: not kept in this app (no new database column, no SQL). They are read, only for the Excel download,
+   from the SAP PR data that is uploaded in the DT Complaint Report app (its dt_kv 'dt_pr': i = PR no, d = indent created date-time, o = gate out open,
+   fl = functional location). -> {'PR digits': [time, OPEN/CLOSE, location]}; {} when that app is not reachable. Kept 5 minutes. */
+var DTPX = null;
+function dtrPrExtra() {
+  if (typeof dtrConf !== 'function' || !dtrConf()) return Promise.resolve({});
+  if (DTPX && Date.now() - DTPX.at < 3e5) return Promise.resolve(DTPX.m);
+  return dtrFetch('dt_kv?select=v&k=eq.dt_pr').then(function (a) {
+    var rows = (a && a[0] && a[0].v && a[0].v.rows) || [], M = {};
+    rows.forEach(function (r) {
+      var p = String(r.i || '').replace(/\D/g, ''); if (!p) return;
+      var t = '', d = r.d ? new Date(+r.d) : null;
+      if (d && !isNaN(d) && (d.getHours() || d.getMinutes() || d.getSeconds())) t = p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+      M[p] = [t, r.o ? 'OPEN' : 'CLOSE', String(r.fl || '')];
+    });
+    DTPX = { at: Date.now(), m: M }; return M;
+  }).catch(function () { return {}; });
+}
 $('dpr').onclick = function () {
   var v = DROWS.filter(function (r) { return r.k; }); if (!v.length) return msg('dmsg', 'Nothing to print.', 'info');
   var pc = [8, 9, 0, 1, 2, 4, 5, 12, 13, 14, 16, 18], h = '<table><thead><tr><th>#</th>' + pc.map(function (c) { return '<th>' + esc(ALLCOLS[c]) + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -4378,12 +4421,15 @@ function boot() {
   var C = ttConn();
   if (!window.supabase || !C.u || !C.k) { showLogin('The app is not connected to a database yet. Tap "Set up your own free account" below.'); return; }
   ttInitClient();
+  var bootDone = false;   // no internet and an old token: the token refresh waits for the network - show a note instead of a blank page
+  setTimeout(function () { if (!bootDone && !ME) ttOffline(null, ''); }, 8000);
   SB.auth.getSession().then(function (r) {
+    bootDone = true;
     var s = r.data && r.data.session;
     if (s && TT_REC && typeof ttRecovery === 'function') { ttRecovery(); return; }
-    if (s) return enter(s.user).catch(function (e) { showLogin(friendly(e)); });
+    if (s) return enter(s.user).catch(function (e) { ttOffline(s.user, friendly(e)); });
     showLogin(TT_LNOTE);
-  }).catch(function () { showLogin(TT_LNOTE); });
+  }).catch(function () { bootDone = true; showLogin(TT_LNOTE); });
 }
 /* staff link: https://site/#tt=... connects this browser to the workshop project (public URL + publishable key only) */
 function ttHashConn() {
@@ -5847,7 +5893,7 @@ function ttFirstAdmin(user) {
   m.innerHTML = '<div class="md sgm" style="max-width:460px"><h2 style="margin:0 0 6px">First-time setup</h2><p class="muted">This is a new, empty account. You become its <b>Admin</b>. Later you add workshops and employees in the Admin tab.</p>' +
     '<div class="sgf"><label>Your name</label><input id="fan" placeholder="Example: Anita Kumar" autocomplete="off"><label>Name of your division</label><input id="fad" placeholder="Example: EWD AZAMGARH" autocomplete="off"><button class="btn" id="fab" type="button">Create my Admin account</button><button class="btn sec" id="fac" type="button">Cancel</button><div id="famsg"></div></div></div>';
   m.style.display = 'flex';
-  document.getElementById('fac').onclick = function () { m.style.display = 'none'; SB.auth.signOut().then(function () { showLogin(''); }); };
+  document.getElementById('fac').onclick = function () { m.style.display = 'none'; SB.auth.signOut({ scope: 'local' }).then(function () { showLogin(''); }); };
   document.getElementById('fab').onclick = function () {
     var b = this; b.disabled = true; msg('famsg', 'Please wait...', 'info');
     SB.rpc('first_admin', { p_name: document.getElementById('fan').value, p_div: document.getElementById('fad').value }).then(function (r) {
