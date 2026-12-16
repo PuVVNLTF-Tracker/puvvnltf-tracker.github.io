@@ -1240,6 +1240,7 @@ table.cmpt input.ci{width:92%!important;min-width:0}
  #mrout .card h3 .muted{color:#4f4234!important;font-weight:700!important;font-size:12px!important}
  #sout .k-ws,#sout .k-cap{grid-column:1/-1}
  #sout #protbox{grid-column:1/-1;order:99;min-width:0}#sout #protbox:empty{display:none}
+ #protbox a.plk{color:#1d3fbf;text-decoration:underline;font-weight:700;cursor:pointer}#protbox tr.t a.plk{color:inherit}
  #sout #cmpbox{grid-column:1;order:100;min-width:0}#sout #cmpbox:empty{display:none}
  #sout .k-pd{grid-column:1;order:2}#sout .k-div{grid-column:2;order:3}#sout .k-div:not(.col){grid-column:1/-1}#sout .k-cap{order:4}
  #sout .k-div.col{padding:0!important}#sout .k-div>h3{margin:0!important;padding:14px 16px!important}
@@ -3611,8 +3612,8 @@ function protMap(raw, WS) {
 }
 function protSum(m, test) { var v = protZ(); for (var k in m) if (test(k)) for (var i = 0; i < 12; i++) v[i] += m[k][i]; return v; }
 function protPc(y, n) { return (y + n) ? (Math.round(y * 1000 / (y + n)) / 10).toFixed(1) + '%' : '-'; }
-function protRow(label, v, cls) {
-  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + label + '</td>' + v.map(function (x) { return '<td>' + (x ? x : '<span class="z">0</span>') + '</td>'; }).join('') + '<td>' + protPc(v[8], v[9]) + '</td><td>' + protPc(v[10], v[11]) + '</td></tr>';
+function protRow(label, v, cls, g) {      // g = which rows a figure opens: 'A' all, 'W:<workshop>', 'D:<division>'
+  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + label + '</td>' + v.map(function (x, i) { return '<td>' + (x ? (g ? '<a href="#" class="plk" data-pg="' + esc(g) + '" data-pc="' + i + '">' + x + '</a>' : x) : '<span class="z">0</span>') + '</td>'; }).join('') + '<td>' + protPc(v[8], v[9]) + '</td><td>' + protPc(v[10], v[11]) + '</td></tr>';
 }
 function protHead(first, s) {
   return '<thead><tr><th class="l" rowspan="3">' + first + '</th><th class="g1" colspan="6">TODAY (' + esc(s.date) + ')</th><th class="g2" colspan="6">TILL DATE (' + esc(s.from) + ' - ' + esc(s.to) + ')</th><th rowspan="2" colspan="2">PERCENTAGE OF PROTECTION INSTALLED</th></tr>' +
@@ -3623,21 +3624,21 @@ function protHead(first, s) {
 function protBuild(s, raw) {      // the very last card of the R&R Summary.  Admin / User: WORKSHOP wise.  SE Workshop: DIVISION wise (EWD AZAMGARH, EWD BASTI ...) and the workshops under "WORKSHOP WISE - tap to open"
   var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 15, se = (typeof seIsSE === 'function') && seIsSE();
   var hd = protHead(se ? 'DIVISION' : 'WORKSHOP NAME', s), rows = hd.replace(/^<thead>|<\/thead>$/g, '');
-  var wsRow = function (r, cls) { return protRow(ewdH(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), cls); };
+  var wsRow = function (r, cls) { return protRow(ewdH(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), cls, 'W:' + r.ws); };
   var h;
   if (!se) {
     h = '<div class="card k-prot"><h3>Protection summary - workshop wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by REPLACEMENT DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
     s.top.rows.forEach(function (r) { h += wsRow(r, ''); });
-    if (s.ws.length > 1) h += protRow('TOTAL', tot, 't');
+    if (s.ws.length > 1) h += protRow('TOTAL', tot, 't', 'A');
     return h + '</tbody></table></div></div>';
   }
   var divs = seDivList().filter(function (d) { return seDivWs(d).some(function (w) { return s.ws.indexOf(w) >= 0; }); }), inD = function (d) { var set = {}; seDivWs(d).forEach(function (w) { set[w] = 1; }); return function (k) { return set[k.split('\u0001')[0]]; }; };
   h = '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by REPLACEMENT DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
-  divs.forEach(function (d) { h += protRow(ewdH(d), protSum(m, inD(d)), ''); });
-  if (divs.length > 1) h += protRow('TOTAL', tot, 't');
+  divs.forEach(function (d) { h += protRow(ewdH(d), protSum(m, inD(d)), '', 'D:' + d); });
+  if (divs.length > 1) h += protRow('TOTAL', tot, 't', 'A');
   h += '<tr class="setog"><td colspan="' + nc + '">WORKSHOP WISE</td></tr>' + rows.replace(/<tr>/g, '<tr class="sew">').replace('>DIVISION<', '>WORKSHOP NAME<');
-  divs.forEach(function (d) { s.top.rows.filter(function (r) { return seDivWs(d).indexOf(r.ws) >= 0; }).forEach(function (r) { h += wsRow(r, 'sew'); }); h += protRow(ewdH(d) + ' TOTAL', protSum(m, inD(d)), 'sew t'); });
-  if (divs.length > 1) h += protRow('TOTAL', tot, 'sew t');
+  divs.forEach(function (d) { s.top.rows.filter(function (r) { return seDivWs(d).indexOf(r.ws) >= 0; }).forEach(function (r) { h += wsRow(r, 'sew'); }); h += protRow(ewdH(d) + ' TOTAL', protSum(m, inD(d)), 'sew t', 'D:' + d); });
+  if (divs.length > 1) h += protRow('TOTAL', tot, 'sew t', 'A');
   return h + '</tbody></table></div></div>';
 }
 /* counted in the browser by the REPLACEMENT DATE (no SQL): the PRs replaced from the From to the To date (list_json metric 8), their HT / LT Yes-No from prot_map_json.
@@ -3651,15 +3652,41 @@ function protCompute(s) {
       var out = {};
       rows.forEach(function (r) {
         var y = m[r[0] + '\u0001' + r[8]], k = r[0] + '\u0001' + (r[1] || ''), v = out[k] || (out[k] = [r[0], r[1] || '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), td = r[16] === s.date;
+        r[23] = y ? (y[2] || '') : ''; r[24] = y ? (y[3] || '') : ''; r.pSv = !!y; r.pTd = td;      // HT / LT for the lists behind the figures
         v[8]++; if (td) v[2]++;      // TOTAL REPLACED: every PR replaced in the period / today
         if (!y) return;      // survey not done: only in TOTAL PR
         var ht = y[2], lt = y[3];
         var add = function (o) { v[3 + o]++; if (lt === 'Yes') v[4 + o]++; if (lt === 'No') v[5 + o]++; if (ht === 'Yes') v[6 + o]++; if (ht === 'No') v[7 + o]++; };
         add(6); if (td) add(0);
       });
-      return Object.keys(out).map(function (k) { return out[k]; });
+      var res = Object.keys(out).map(function (k) { return out[k]; }); res.rows = rows; return res;
     });
   });
+}
+/* a figure of the Protection summary -> the list of those PRs (Data Sheet columns + HT / LT protection), with Excel (Data Sheet download format) and Print */
+var PROTNM = ['TOTAL REPLACED', 'SURVEY DONE', 'LT PROTECTION - YES', 'LT PROTECTION - NO', 'HT PROTECTION - YES', 'HT PROTECTION - NO'];
+document.addEventListener('click', function (e) {
+  var a = e.target.closest && e.target.closest('a.plk'); if (!a) return; e.preventDefault();
+  var s = SUM, c = s && PROTC[s.date + '|' + s.from + '|' + s.to], rows = (c && c.v && c.v.rows) || []; if (!s) return;
+  var g = a.getAttribute('data-pg'), i = +a.getAttribute('data-pc'), k = i % 6, tdy = i < 6, set = null, gl = 'ALL';
+  if (g.indexOf('W:') === 0) { gl = g.slice(2); set = {}; set[gl] = 1; }
+  else if (g.indexOf('D:') === 0) { gl = g.slice(2); set = {}; seDivWs(gl).forEach(function (w) { set[w] = 1; }); }
+  var L = rows.filter(function (r) {
+    if (set && !set[r[0]]) return false; if (tdy && !r.pTd) return false;
+    return k === 0 ? true : k === 1 ? r.pSv : k === 2 ? r[24] === 'Yes' : k === 3 ? r[24] === 'No' : k === 4 ? r[23] === 'Yes' : r[23] === 'No';
+  });
+  openRows({ t: PROTNM[k] + ' - ' + (tdy ? 'TODAY ' + s.date : 'TILL DATE ' + s.from + ' to ' + s.to) + ' - ' + gl, prot: true }, L);
+});
+function openRows(spec, rows) {      // a ready list (no server paging) in the same list window
+  LSEQ++; LSPEC = spec; LROWS = rows.slice(); LIST = { rows: LROWS, total: LROWS.length }; $('ltitle').textContent = spec.t || 'List'; $('lq').value = ''; $('lt').innerHTML = ''; $('lcnt').textContent = '';
+  $('lmore').classList.add('hide'); msg('lmsg2', ''); $('lov').classList.remove('hide'); drawList();
+}
+/* the Data Sheet download columns (without SIR / DTC), for a list that carries HT / LT (r[23], r[24]); COMPLAINT STATUS from the DT report */
+function protXlCols() { return (DCOL_BASE || DCOL).filter(function (c) { return [20, 21, 22].indexOf(c[0]) < 0; }); }
+function protStatusFill(V) {
+  if (typeof dtrOn !== 'function' || !dtrOn()) return Promise.resolve();
+  var keys = V.map(function (r) { return dtrKey(r[7]); }).filter(Boolean);
+  return dtrPrep(keys).then(function () { V.forEach(function (r) { var st = dtrStatus({ c: r, k: [r[0], r[8]] }); r[25] = st ? st.t : ''; }); }).catch(function () { });
 }
 function protLoad(s) {
   var box = $('protbox'); if (!box) return;
@@ -3813,10 +3840,10 @@ function drawList() {
   $('lt').parentNode.classList.remove('hide'); $('lcards').classList.add('hide');
   var q = $('lq').value.trim().toLowerCase(), vis = LROWS.filter(function (r) { return !q || r.join(' ').toLowerCase().indexOf(q) >= 0; });
   LVIS = vis; $('lcnt').textContent = vis.length + ' records' + (LIST && LIST.total > LROWS.length ? ' (of ' + LIST.total + ' in all)' : '');
-  var h = '<thead><tr><th>#</th><th>PR NO</th><th>PR DATE</th><th class="l">WORKSHOP</th><th class="l">DIVISION</th><th class="l">SUBSTATION</th><th class="l">PLACE OF DAMAGE</th><th>CAPACITY</th><th>ISSUED TO FIRM</th><th>JE</th><th>DRIVER</th><th>ISSUE DATE</th><th>REPLACEMENT DATE</th><th>RETURN DATE</th><th class="l">REMARK</th></tr></thead><tbody>';
+  var h = '<thead><tr><th>#</th><th>PR NO</th><th>PR DATE</th><th class="l">WORKSHOP</th><th class="l">DIVISION</th><th class="l">SUBSTATION</th><th class="l">PLACE OF DAMAGE</th><th>CAPACITY</th><th>ISSUED TO FIRM</th><th>JE</th><th>DRIVER</th><th>ISSUE DATE</th><th>REPLACEMENT DATE</th><th>RETURN DATE</th>' + (LSPEC && LSPEC.prot ? '<th>HT PROTECTION</th><th>LT PROTECTION</th>' : '') + '<th class="l">REMARK</th></tr></thead><tbody>';
   vis.forEach(function (r, i) {
     h += '<tr>' + td('#', i + 1) + td('PR NO', esc(r[8])) + td('PR Date', esc(r[9])) + td('Workshop', esc(r[0]), 'l') + td('Division', esc(r[1]), 'l') + td('Substation', esc(r[2]), 'l') + td('Place', esc(r[4]), 'l') + td('Capacity', r[5] ? esc(r[5]) + ' kVA' : '-') +
-      td('Firm', esc(r[12])) + td('JE', person(r[10], r[11])) + td('Driver', person(r[14], r[15])) + td('Issue Date', esc(r[13])) + td('Replacement', esc(r[16])) + td('Return', esc(r[18])) + td('Remark', esc(r[19]), 'l') + '</tr>';
+      td('Firm', esc(r[12])) + td('JE', person(r[10], r[11])) + td('Driver', person(r[14], r[15])) + td('Issue Date', esc(r[13])) + td('Replacement', esc(r[16])) + td('Return', esc(r[18])) + (LSPEC && LSPEC.prot ? td('HT Protection', esc(r[23] || '')) + td('LT Protection', esc(r[24] || '')) : '') + td('Remark', esc(r[19]), 'l') + '</tr>';
   });
   $('lt').innerHTML = h + '</tbody>';
 }
@@ -3828,10 +3855,16 @@ function lvisNow() {          // the rows now on screen (a list of cards too)
 }
 $('lxl').onclick = function () {
   var V = lvisNow(); if (!V.length) return;
+  if (LSPEC && LSPEC.prot) { var C = protXlCols(), b = $('lxl'); busy(b, true, '...'); return protStatusFill(V).then(function () { busy(b, false); xlsxDownload(fileSafe($('ltitle').textContent) + '.xlsx', [{ name: 'DATA', rows: [C.map(function (c) { return c[1]; })].concat(V.map(function (r) { return C.map(function (c) { return r[c[0]] == null ? '' : r[c[0]]; }); })), hdr: 1, freeze: true }]); }); }
   xlsxDownload(fileSafe($('ltitle').textContent) + '.xlsx', [{ name: 'List', rows: [LCOLS].concat(V.map(lrow)), hdr: 1, freeze: true }]);
 };
 $('lpr').onclick = function () {
   var V = lvisNow(); if (!V.length) return;
+  if (LSPEC && LSPEC.prot) {
+    var P = protXlCols().filter(function (c) { return [3, 7, 11, 15, 25].indexOf(c[0]) < 0; }), ph = '<table><thead><tr><th>#</th>' + P.map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    V.forEach(function (r, i) { ph += '<tr><td>' + (i + 1) + '</td>' + P.map(function (c) { return '<td>' + esc(r[c[0]] == null ? '' : r[c[0]]) + '</td>'; }).join('') + '</tr>'; });
+    return printHtml($('ltitle').textContent + ' (' + V.length + ' records)', ph + '</tbody></table>');
+  }
   var pc = [0, 1, 2, 3, 4, 6, 7, 11, 12, 13, 15, 16], h = '<table><thead><tr><th>#</th>' + pc.map(function (c) { return '<th>' + esc(LCOLS[c]) + '</th>'; }).join('') + '</tr></thead><tbody>';
   V.forEach(function (r, i) { var x = lrow(r); h += '<tr><td>' + (i + 1) + '</td>' + pc.map(function (c) { return '<td>' + esc(x[c]) + '</td>'; }).join('') + '</tr>'; });
   printHtml($('ltitle').textContent + ' (' + V.length + ' records)', h + '</tbody></table>');
@@ -4792,7 +4825,7 @@ $('uesave').onclick = function () {
 
 /* =====================  PENDING CARDS (list of pending issue / replacement / return)  ===================== */
 var PCDIRTY = false, PCAP = 150, PDN = 0;
-function cardMode() { return !!(LSPEC && canWrite()); }          // every list opens as cards for a user who can edit
+function cardMode() { return !!(LSPEC && canWrite() && !LSPEC.prot); }          // every list opens as cards for a user who can edit
 function pcMode() { return LSPEC.metric === 9 ? 'issue' : LSPEC.metric === 10 ? 'rep' : 'all'; }
 function firmsOf(ws) { return uniq(DRV.filter(function (d) { return d.workshop === ws; }).map(function (d) { return d.firm; })); }
 function driversOf(ws, firm) { return uniq(DRV.filter(function (d) { return d.workshop === ws && (!firm || d.firm.toUpperCase() === String(firm).toUpperCase()); }).map(function (d) { return d.driver; })); }
