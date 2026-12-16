@@ -2560,6 +2560,10 @@ html.hs-3d #mrall{display:inline-flex;flex-direction:column;align-items:center}
 html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
 
 </style>
+<style>
+#brf{position:fixed;top:3px;right:16px;z-index:60;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;border:1px solid #e3d5c4;background:#fff;color:#c2410c;font-size:12.5px;font-weight:700;line-height:1;font-family:inherit;box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer}#brf:hover{background:#fff4ec}#brf.spin svg{animation:brfs .8s linear infinite}@keyframes brfs{to{transform:rotate(360deg)}}#app.hide #brf{display:none}@media (max-width:760px){#brf{top:48px;right:12px;padding:4px 9px;font-size:12px}}@media print{#brf{display:none!important}}
+#protbox a.plk{color:#1d3fbf;text-decoration:underline;font-weight:700;cursor:pointer}#protbox tr.t a.plk{color:inherit}
+</style>
 </head>
 <body class="on-home">
 
@@ -2587,6 +2591,7 @@ html.hs-3d .hcard{animation:h3s 8s ease-in-out infinite}
 <!-- APP -->
 <div id="app" class="hide">
   <button id="sbtog" type="button" title="Hide / show the menu" aria-label="Hide or show the menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button id="brf" type="button" title="Refresh data (get the latest from the server)" aria-label="Refresh data"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Refresh</span></button>
   <div class="top"><header>
     <h1><img class="hemb" src="emblem.png" alt=""> TF-Tracker<span id="mrtag">M&amp;R</span></h1>
     <span class="u" id="who"></span>
@@ -3397,6 +3402,21 @@ document.querySelectorAll('nav button').forEach(function (b) {
 });
 
 $('ddrv').onclick = function () { showTab('drv'); drvLoad(); };
+/* REFRESH (top right): forget every saved copy of the figures and load the open tab again from the server */
+$('brf').onclick = function () {
+  var b = $('brf'); if (b.classList.contains('spin')) return;
+  if (CURTAB === 'data' && dirtyN()) { msg('dmsg', 'Unsaved changes: they are saved first, then the sheet is loaded again.', 'info'); }
+  b.classList.add('spin'); setTimeout(function () { b.classList.remove('spin'); }, 1500);
+  try { cclear(); } catch (e) { }
+  SKEY = ''; SUM = null; CMP = null; PROTC = {};
+  try { CMPC = {}; } catch (e) { } try { DTPX = null; } catch (e) { } try { SIRX.t = 0; } catch (e) { }
+  try { if (typeof DTR !== 'undefined' && DTR) { DTR.tried = {}; DTR.map = {}; DTR.at = 0; DTR.full = null; } } catch (e) { }
+  var t = CURTAB, nb = document.querySelector('nav button[data-t="' + t + '"]');
+  if (t === 'sum') return loadSummary(true);
+  if (t === 'data') return loadData(true);
+  if (t === 'drv') return drvLoad();
+  if (nb && nb.onclick) nb.onclick();
+};
 $('drvback').onclick = function () { showTab('data'); if (!dirtyN()) loadData(); };
 
 /* =====================  SUMMARY  ===================== */
@@ -3564,7 +3584,7 @@ function capAll(s, part) {      // part: 'main' = without the AVERAGE group, 'av
     { t: 'AVERAGE PR PER DAY', m: s.capPR, avg: true, c: 'g2' }
   ].filter(function (g) { return (g.m || g.avg) && (part === 'avg' ? g.avg : part === 'main' ? !g.avg : true); }), span = cols.length + (multi ? 1 : 0);
   var mxG = G.map(function (g) { var mx = 0; s.caps.forEach(function (cp) { idx.forEach(function (i) { if (g.m[cp][i] > mx) mx = g.m[cp][i]; }); }); return mx; });
-  var h = '<div class="card k-cap"><h3>Capacity wise summary <span class="muted" style="text-transform:none">(pending till ' + s.to + ' &middot; PR ' + s.from + ' to ' + s.to + ' &middot; ' + s.days + ' days)</span></h3><div class="wrap tbl11d capt"><table><tr><th class="l" rowspan="2">CAPACITY IN KVA</th>' +
+  var h = '<div class="card k-cap"><h3>Capacity wise summary</h3><div class="wrap tbl11d capt"><table><tr><th class="l" rowspan="2">CAPACITY IN KVA</th>' +
     G.map(function (g) { return '<th class="' + g.c + '" colspan="' + span + '">' + ((g.metric === 9 || g.metric === 10 || g.metric === 13) ? LK(g.t, S({ metric: g.metric }), g.name + ' - all') : g.t) + '</th>'; }).join('') + '</tr><tr>' +
     G.map(function () { return cols.map(function (c) { return '<th>' + ewdH(c) + '</th>'; }).join('') + (multi ? '<th>TOTAL</th>' : ''); }).join('') + '</tr>';
   var tot = G.map(function () { return cols.map(function () { return 0; }); });
@@ -3613,27 +3633,30 @@ function protMap(raw, WS) {
 function protSum(m, test) { var v = protZ(); for (var k in m) if (test(k)) for (var i = 0; i < 12; i++) v[i] += m[k][i]; return v; }
 function protPc(y, n) { return (y + n) ? (Math.round(y * 1000 / (y + n)) / 10).toFixed(1) + '%' : '-'; }
 function protRow(label, v, cls, g) {      // g = which rows a figure opens: 'A' all, 'W:<workshop>', 'D:<division>'
-  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + label + '</td>' + v.map(function (x, i) { return '<td>' + (x ? (g ? '<a href="#" class="plk" data-pg="' + esc(g) + '" data-pc="' + i + '">' + x + '</a>' : x) : '<span class="z">0</span>') + '</td>'; }).join('') + '<td>' + protPc(v[8], v[9]) + '</td><td>' + protPc(v[10], v[11]) + '</td></tr>';
+  return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + label + '</td>' + v.map(function (x, i) {
+    var cell = function (n, pc) { return '<td>' + (n ? (g ? '<a href="#" class="plk" data-pg="' + esc(g) + '" data-pc="' + pc + '">' + n + '</a>' : n) : '<span class="z">0</span>') + '</td>'; };
+    return cell(x, i) + (i === 7 ? cell(Math.max(0, v[6] - v[7]), 'sp') : '');      // TILL DATE: SURVEY PENDING = replaced - survey done
+  }).join('') + '<td>' + protPc(v[8], v[9]) + '</td><td>' + protPc(v[10], v[11]) + '</td></tr>';
 }
 function protHead(first, s) {
-  return '<thead><tr><th class="l" rowspan="3">' + first + '</th><th class="g1" colspan="6">TODAY (' + esc(s.date) + ')</th><th class="g2" colspan="6">TILL DATE (' + esc(s.from) + ' - ' + esc(s.to) + ')</th><th rowspan="2" colspan="2">PERCENTAGE OF PROTECTION INSTALLED</th></tr>' +
-    '<tr><th class="g1" rowspan="2">TOTAL REPLACED</th><th class="g1" rowspan="2">SURVEY DONE</th><th class="g1" colspan="2">LT PROTECTION</th><th class="g1" colspan="2">HT PROTECTION</th><th class="g2" rowspan="2">TOTAL REPLACED</th><th class="g2" rowspan="2">SURVEY DONE</th><th class="g2" colspan="2">LT PROTECTION</th><th class="g2" colspan="2">HT PROTECTION</th></tr>' +
+  return '<thead><tr><th class="l" rowspan="3">' + first + '</th><th class="g1" colspan="6">TODAY (' + esc(s.date) + ')</th><th class="g2" colspan="7">TILL DATE (' + esc(s.from) + ' - ' + esc(s.to) + ')</th><th rowspan="2" colspan="2">PERCENTAGE OF PROTECTION INSTALLED</th></tr>' +
+    '<tr><th class="g1" rowspan="2">TOTAL REPLACED</th><th class="g1" rowspan="2">SURVEY DONE</th><th class="g1" colspan="2">LT PROTECTION</th><th class="g1" colspan="2">HT PROTECTION</th><th class="g2" rowspan="2">TOTAL REPLACED</th><th class="g2" rowspan="2">SURVEY DONE</th><th class="g2" rowspan="2">SURVEY PENDING</th><th class="g2" colspan="2">LT PROTECTION</th><th class="g2" colspan="2">HT PROTECTION</th></tr>' +
     '<tr><th class="g1">YES</th><th class="g1">NO</th><th class="g1">YES</th><th class="g1">NO</th><th class="g2">YES</th><th class="g2">NO</th><th class="g2">YES</th><th class="g2">NO</th><th>LT</th><th>HT</th></tr></thead>';
 }
 /* the 10 numbers of a row: TODAY [survey, LT yes, LT no, HT yes, HT no], TILL DATE [same]  (server order: survey, ly, ln, hy, hn) -> the display order is survey, LT yes, LT no, HT yes, HT no; % = LT / HT of TILL DATE */
 function protBuild(s, raw) {      // the very last card of the R&R Summary.  Admin / User: WORKSHOP wise.  SE Workshop: DIVISION wise (EWD AZAMGARH, EWD BASTI ...) and the workshops under "WORKSHOP WISE - tap to open"
-  var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 15, se = (typeof seIsSE === 'function') && seIsSE();
+  var m = protMap(raw, s.ws), tot = protSum(m, function () { return true; }), nc = 16, se = (typeof seIsSE === 'function') && seIsSE();
   var hd = protHead(se ? 'DIVISION' : 'WORKSHOP NAME', s), rows = hd.replace(/^<thead>|<\/thead>$/g, '');
   var wsRow = function (r, cls) { return protRow(ewdH(r.label), protSum(m, function (k) { return k.split('\u0001')[0] === r.ws; }), cls, 'W:' + r.ws); };
   var h;
   if (!se) {
-    h = '<div class="card k-prot"><h3>Protection summary - workshop wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by REPLACEMENT DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
+    h = '<div class="card k-prot"><h3>Protection summary - workshop wise</h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
     s.top.rows.forEach(function (r) { h += wsRow(r, ''); });
     if (s.ws.length > 1) h += protRow('TOTAL', tot, 't', 'A');
     return h + '</tbody></table></div></div>';
   }
   var divs = seDivList().filter(function (d) { return seDivWs(d).some(function (w) { return s.ws.indexOf(w) >= 0; }); }), inD = function (d) { var set = {}; seDivWs(d).forEach(function (w) { set[w] = 1; }); return function (k) { return set[k.split('\u0001')[0]]; }; };
-  h = '<div class="card k-protd"><h3>Protection summary - division wise <span class="muted" style="text-transform:none">(HT / LT protection of the Data Sheet, by REPLACEMENT DATE)</span></h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
+  h = '<div class="card k-protd"><h3>Protection summary - division wise</h3><div class="wrap tbl11d"><table class="protb"><thead>' + rows + '</thead><tbody>';
   divs.forEach(function (d) { h += protRow(ewdH(d), protSum(m, inD(d)), '', 'D:' + d); });
   if (divs.length > 1) h += protRow('TOTAL', tot, 't', 'A');
   h += '<tr class="setog"><td colspan="' + nc + '">WORKSHOP WISE</td></tr>' + rows.replace(/<tr>/g, '<tr class="sew">').replace('>DIVISION<', '>WORKSHOP NAME<');
@@ -3668,14 +3691,14 @@ var PROTNM = ['TOTAL REPLACED', 'SURVEY DONE', 'LT PROTECTION - YES', 'LT PROTEC
 document.addEventListener('click', function (e) {
   var a = e.target.closest && e.target.closest('a.plk'); if (!a) return; e.preventDefault();
   var s = SUM, c = s && PROTC[s.date + '|' + s.from + '|' + s.to], rows = (c && c.v && c.v.rows) || []; if (!s) return;
-  var g = a.getAttribute('data-pg'), i = +a.getAttribute('data-pc'), k = i % 6, tdy = i < 6, set = null, gl = 'ALL';
+  var g = a.getAttribute('data-pg'), pc = a.getAttribute('data-pc'), sp = pc === 'sp', i = sp ? 6 : +pc, k = i % 6, tdy = i < 6, set = null, gl = 'ALL';
   if (g.indexOf('W:') === 0) { gl = g.slice(2); set = {}; set[gl] = 1; }
   else if (g.indexOf('D:') === 0) { gl = g.slice(2); set = {}; seDivWs(gl).forEach(function (w) { set[w] = 1; }); }
   var L = rows.filter(function (r) {
-    if (set && !set[r[0]]) return false; if (tdy && !r.pTd) return false;
+    if (set && !set[r[0]]) return false; if (tdy && !r.pTd) return false; if (sp) return !r.pSv;
     return k === 0 ? true : k === 1 ? r.pSv : k === 2 ? r[24] === 'Yes' : k === 3 ? r[24] === 'No' : k === 4 ? r[23] === 'Yes' : r[23] === 'No';
   });
-  openRows({ t: PROTNM[k] + ' - ' + (tdy ? 'TODAY ' + s.date : 'TILL DATE ' + s.from + ' to ' + s.to) + ' - ' + gl, prot: true }, L);
+  openRows({ t: (sp ? 'SURVEY PENDING' : PROTNM[k]) + ' - ' + (tdy ? 'TODAY ' + s.date : 'TILL DATE ' + s.from + ' to ' + s.to) + ' - ' + gl, prot: true }, L);
 });
 function openRows(spec, rows) {      // a ready list (no server paging) in the same list window
   LSEQ++; LSPEC = spec; LROWS = rows.slice(); LIST = { rows: LROWS, total: LROWS.length }; $('ltitle').textContent = spec.t || 'List'; $('lq').value = ''; $('lt').innerHTML = ''; $('lcnt').textContent = '';
@@ -3709,7 +3732,7 @@ function renderSummary(s, quiet) {
   if (multi) h += '<tr class="t"><td class="l">TOTAL</td>' + cells11(s.div.total, S({}), 'TOTAL') + '</tr>';
   h += '</tbody></table></div></div>';
   // pending for issue - age wise
-  h += '<div class="card k-pd"><h3>Pending for issue - age wise <span class="muted" style="text-transform:none">(PR raised, transformer not issued yet &middot; age counted till ' + esc(s.to) + ')</span></h3><div class="wrap tbl11d"><table class="pdtb"><thead><tr><th class="l">WORKSHOP</th>' + AGEH.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '<th>TOTAL</th></tr></thead><tbody>';
+  h += '<div class="card k-pd"><h3>Pending for issue - age wise</h3><div class="wrap tbl11d"><table class="pdtb"><thead><tr><th class="l">WORKSHOP</th>' + AGEH.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '<th>TOTAL</th></tr></thead><tbody>';
   var tot = [0, 0, 0, 0, 0];
   s.age.forEach(function (r) {
     var sum = 0; r.v.forEach(function (v, i) { sum += v; tot[i] += v; });
@@ -5249,7 +5272,7 @@ function dwTable(B, k, title) {
 }
 function dwDraw() {
   var B = dwBuild(); DW.B = B;
-  $('dwb').innerHTML = '<div class="dwrow">' + dwTable(B, 'pr', 'PR (by PR date)') + dwTable(B, 'rp', 'REPAIR (as typed in the Repair tab)') + '</div><div class="muted" style="font-size:12px;margin-top:8px">Left block = the same dates of last year, right block = the selected dates. DIFF. = this year &minus; last year. Repair = T/F repaired as filled by the users in the Repair tab.</div>';
+  $('dwb').innerHTML = '<div class="dwrow">' + dwTable(B, 'pr', 'PR (by PR date)') + dwTable(B, 'rp', 'REPAIR (as typed in the Repair tab)') + '</div>';
 }
 function dwOpen() {
   var f = $('cf').value.trim(), t = $('cto').value.trim();
@@ -7734,7 +7757,7 @@ function mrSumDraw() {
   r.cap.forEach(function (x) { (C[x[1]] = C[x[1]] || {})[x[0]] = x; });
   // one table like the R&R "Capacity wise summary": capacity rows; groups PR RECEIVED / DTC DONE / PENDING FOR DTC, each with the workshops and a TOTAL
   var G = [['PR RECEIVED', 2, 'g2', ''], ['DTC DONE', 3, 'g2', ''], ['REPAIR', -1, 'g2', ''], ['PENDING FOR DTC', 4, 'g1', 'pe']], nw = ws.length, span = nw + (nw > 1 ? 1 : 0), GT = G.map(function () { return zero(nw); });
-  h += '<div class="card k-cap"><h3>Capacity wise summary <span class="muted" style="text-transform:none">(PR date ' + esc(S.f) + ' to ' + esc(S.t) + ')</span></h3><div class="wrap tbl11d capt"><table><tbody><tr><th class="l" rowspan="2">CAPACITY IN KVA</th>' +
+  h += '<div class="card k-cap"><h3>Capacity wise summary</h3><div class="wrap tbl11d capt"><table><tbody><tr><th class="l" rowspan="2">CAPACITY IN KVA</th>' +
     G.map(function (g) { return '<th class="' + g[2] + '" colspan="' + span + '">' + g[0] + '</th>'; }).join('') + '</tr><tr>' +
     G.map(function () { return ws.map(function (w) { return '<th' + wsAttr(w) + '>' + esc(w) + '</th>'; }).join('') + (nw > 1 ? '<th data-ws="TOT">TOTAL</th>' : ''); }).join('') + '</tr>';
   caps.forEach(function (c) {
@@ -10013,7 +10036,7 @@ $('sirtest').onclick = sirTest;
 
 /* ---- SIR Summary card (below the capacity table on the Summary screen) ---- */
 function sirCard(s) {
-  return '<div class="card k-cap k-sir" id="sircard"><h3>SIR Summary <span class="muted" style="text-transform:none">(100 KVA &amp; above &middot; PRs raised between the two dates below)</span></h3>' +
+  return '<div class="card k-cap k-sir" id="sircard"><h3>SIR Summary</h3>' +
     '<div class="bar sirbar" style="align-items:flex-end;margin-bottom:8px"><div><label>PR from</label><div class="dt"><input type="text" class="dtx" id="sirfrom" inputmode="numeric" placeholder="DD.MM.YYYY" value="' + esc(SIRFROM || s.from) + '"><span class="calw">&#128197;<input type="date" data-c="sirfrom"></span></div></div><div><label>Pending till</label><div class="dt"><input type="text" class="dtx" id="sirtill" inputmode="numeric" placeholder="DD.MM.YYYY" value="' + esc(SIRTILL || s.to) + '"><span class="calw">&#128197;<input type="date" data-c="sirtill"></span></div></div><button class="btn" id="sirgo">Show</button><button class="btn" id="sirre" title="Read the Google Sheet again">Refresh</button></div>' +
     '<div id="sirbody" class="muted" style="padding:6px 2px">Loading...</div>' +
     '</div>';
@@ -11584,7 +11607,7 @@ function wcsDraw(s, rows) {
   var names = ws.slice(); Object.keys(C).forEach(function (w) { if (names.indexOf(w) < 0) names.push(w); });
   CMPV = { s: s, rows: rows };
   var cell = function (v, j) { return '<td class="' + (v > 0 ? 'cn' : '') + '" data-j="' + j + '">' + (j >= 2 && !dtOk ? '-' : v > 0 ? v : '<span class="z">0</span>') + '</td>'; };
-  var tot = [0, 0, 0, 0], h = '<div class="card k-cmp"><h3>Wrong complaint summary <span class="muted" style="text-transform:none">(right no. = PU + date + month + year + 5 digits &middot; not linked = not in the 1912 data of the DT report' + (dtOk ? '' : ': DT report not reachable') + ' &middot; today = ' + esc(s.date) + ' &middot; till today = ' + esc(s.from) + ' to ' + esc(s.to) + ')</span></h3>' +
+  var tot = [0, 0, 0, 0], h = '<div class="card k-cmp"><h3>Wrong complaint summary' + (dtOk ? '' : ' <span class="muted" style="text-transform:none">(DT report not reachable)</span>') + '</h3>' +
     '<div class="wrap tbl11d"><table class="pdtb cmptb"><thead><tr><th class="l" rowspan="2">WORKSHOP</th><th colspan="2">WRONG / BLANK COMPLAINT NO.</th><th colspan="2">NOT LINKED (NOT IN 1912)</th></tr><tr><th>TODAY</th><th>TILL TODAY</th><th>TODAY</th><th>TILL TODAY</th></tr></thead><tbody>';
   names.forEach(function (w) { var v = C[w]; v.forEach(function (x, i) { tot[i] += x; }); h += '<tr><td class="l">' + ewdH(w) + '</td>' + v.map(cell).join('') + '</tr>'; });
   if (names.length > 1) h += '<tr class="t"><td class="l">TOTAL</td>' + tot.map(cell).join('') + '</tr>';
