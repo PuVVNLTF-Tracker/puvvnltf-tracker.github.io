@@ -4443,8 +4443,16 @@ function sePasteSave(part) {
 var JEH = null;                      // { 'WS|JENAME': mobile, '|JENAME': mobile } from the saved PRs
 function jeNm(x) { return String(x == null ? '' : x).toUpperCase().replace(/^\s*(ER|SH|SHRI|MR)\.?\s+/, '').replace(/[^A-Z]/g, ''); }
 function jeWs(x) { return String(x == null ? '' : x).toUpperCase().replace(/^\s*EW[CDS]\b/, '').replace(/[^A-Z0-9]/g, ''); }
+/* a real mobile only: 10 digits starting 6-9, at least 4 different digits, no run of 6 same digits, not 1234567890 / 9876543210 style.
+   So dummy numbers (123456789, 9999999999, 9876543210, 9000000000 ...) are never copied into a PR. */
+function jeGood(v) {
+  var m = pasteMob(v); if (!m || !/^[6-9]\d{9}$/.test(m)) return '';
+  if (new Set(m.split('')).size < 4 || /(\d)\1{5}/.test(m)) return '';
+  if ('01234567890123456789'.indexOf(m) >= 0 || '98765432109876543210'.indexOf(m) >= 0) return '';
+  return m;
+}
 function jeHistAdd(rows, cnt) {
-  (rows || []).forEach(function (st) { var nm = jeNm(st[10]), m = pasteMob(st[11]); if (!nm || nm.length < 3 || !m) return; [jeWs(st[0]) + '|' + nm, '|' + nm].forEach(function (k) { var o = cnt[k] || (cnt[k] = {}); o[m] = (o[m] || 0) + 1; }); });
+  (rows || []).forEach(function (st) { var nm = jeNm(st[10]), m = jeGood(st[11]); if (!nm || nm.length < 3 || !m) return; [jeWs(st[0]) + '|' + nm, '|' + nm].forEach(function (k) { var o = cnt[k] || (cnt[k] = {}); o[m] = (o[m] || 0) + 1; }); });
 }
 function jeHistMake(cnt) {
   var H = {}; Object.keys(cnt).forEach(function (k) { var o = cnt[k], ms = Object.keys(o); if (k.charAt(0) === '|' && ms.length > 1) return; H[k] = ms.sort(function (a, b) { return o[b] - o[a]; })[0]; }); return H;
@@ -4459,7 +4467,7 @@ function jeHistLoad() {              // all saved PRs this login can read (Admin
 }
 function jeMobOf(r) {        // r = a row (0 workshop, 7 complaint no, 10 JE name) -> 10-digit JE mobile, or ''
   if (!r) return '';
-  if (typeof dtrKey === 'function' && typeof DTR !== 'undefined') { var k = dtrKey(r[7]), c = k ? DTR.map[k] : null, m = c ? pasteMob(c.jm) : ''; if (m) return m; }
+  if (typeof dtrKey === 'function' && typeof DTR !== 'undefined') { var k = dtrKey(r[7]), c = k ? DTR.map[k] : null, m = c ? jeGood(c.jm) : ''; if (m) return m; }
   var H = JEH && JEH.m, nm = jeNm(r[10]); if (!H || !nm) return '';
   return H[jeWs(r[0]) + '|' + nm] || H['|' + nm] || '';
 }
