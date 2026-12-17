@@ -4539,8 +4539,8 @@ function jeAutoFill(part, res, io) {     // io (SE Workshop: one division server
 var PASTING = false;
 function jeRunJobs(jobs) {           // one after the other (the history is loaded once)
   var n = 0, i = 0;
-  function nx() { var j = jobs[i++]; if (!j) return Promise.resolve(n); return jeAutoFill(j.part, j.res, j.io).then(function (k) { n += k || 0; return nx(); }, function () { return nx(); }); }
-  return nx();
+  function nx() { var j = jobs[i++]; if (!j) return Promise.resolve(n); return Promise.resolve().then(function () { return jeAutoFill(j.part, j.res, j.io); }).then(function (k) { n += k || 0; return nx(); }, function () { return nx(); }); }
+  return Promise.resolve().then(nx).catch(function () { return n; });    // never disturbs the paste that is already saved
 }
 function jeFillNow(part, res, io) {
   io = io || { save: function (it) { return rpc('save_rows', { p_items: it }); }, data: function (d) { return rpc('data_json', { p_date: d, p_all: false }); } };
