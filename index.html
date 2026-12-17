@@ -3277,7 +3277,7 @@ function enter(user, again) {
       showApp(); initDates(); DROWS = []; $('dt').innerHTML = ''; fillWs(); DRV = []; drvLoad(true);
       var ok = allowedTabs(); document.querySelectorAll('nav:not(#mrnav) button').forEach(function (b) { b.classList.toggle('hide', ok.indexOf(b.dataset.t) < 0); });
       var dv = ok.indexOf('drv') >= 0, dd = ok.indexOf('data') >= 0; $('tdrv').classList.toggle('hide', !dv || dd); $('ddrv').classList.toggle('hide', !(dv && dd)); $('drvbk').classList.toggle('hide', !(dv && dd));   // Drivers live in the Data Sheet (an icon on top); its own tab only for a user who has no Data Sheet
-      var first = ok[0] || 'sum'; showTab(first); setTimeout(function () { if (typeof jeSweep === 'function') jeSweep(); }, 15000);
+      var first = ok[0] || 'sum'; showTab(first); setTimeout(function () { if (typeof jeSweep === 'function') jeSweep(); }, 120000);
       if (ME.must) openPw(true);
       if (typeof mrAfterLogin === 'function') mrAfterLogin();
       if (first === 'sum') loadSummary(); else if (first === 'adm') admLoad(); else if (first === 'drv') drvLoad(); else if (first === 'emg') emgLoad(); else loadData();
@@ -4536,6 +4536,7 @@ function jeAutoFill(part, res, io) {     // io (SE Workshop: one division server
   if (!any) return Promise.resolve(0);
   return Promise.all([dk.length && typeof dtrOn === 'function' && dtrOn() ? dtrPrep(dk).catch(function () { }) : null, jeHistLoad()]).then(function () { return jeFillNow(part, res, io); }).catch(function () { return 0; });
 }
+var PASTING = false;
 function jeRunJobs(jobs) {           // one after the other (the history is loaded once)
   var n = 0, i = 0;
   function nx() { var j = jobs[i++]; if (!j) return Promise.resolve(n); return jeAutoFill(j.part, j.res, j.io).then(function (k) { n += k || 0; return nx(); }, function () { return nx(); }); }
@@ -4605,7 +4606,7 @@ function jeSend(items, save) {      // in parts of 400 -> Promise(updated)
 }
 function jeSeSave(id) { var x = SE.byId[id]; return function (it) { return SE.cl[id].rpc('se_save_rows', { p_code: x.code, p_items: it }).then(function (q) { if (q.error) throw new Error(friendly(q.error)); return q.data; }); }; }
 function jeSheetFill(again) {
-  if (!DROWS || !DROWS.length || !ME) return;
+  if (!DROWS || !DROWS.length || !ME || PASTING) return;
   if (!again && !(JEH && Date.now() - JEH.at < 18e5)) { var sq = DSEQ; return jeHistLoad().then(function () { if (sq === DSEQ) jeSheetFill(true); }); }
   var bad = jeBadSet(), L = DROWS.filter(function (r) { return r.k && !r.isNew && !r.dirty && !r.bad && jeCan(r.c, bad); }); if (!L.length) return;
   if (DCAN && canWrite()) { L.forEach(function (r) { r.c[11] = jeMobOf(r.c); r.dirty = true; r.ver = (r.ver || 0) + 1; }); drawData(); return flushData(); }
@@ -4620,6 +4621,7 @@ function jeSheetFill(again) {
   });
 }
 function jeSweep() {
+  if (PASTING) return setTimeout(jeSweep, 30000);
   var key; try { if (!ME) return; key = 'tt_jefill7_' + (ME.id || ME.login || '') + '_' + new Date().toDateString(); if (localStorage.getItem(key)) return; } catch (e) { return; }
   var one = function (load, save) {
     return load().then(function (d) {
@@ -4634,11 +4636,12 @@ function jeSweep() {
       });
     });
   };
-  var jobs = [];
-  if (ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && x.perms.paste && x.perms.data && SE.cl[id]) jobs.push(one(function () { return seCall(id, 'data_json', { p_date: null, p_all: true }); }, jeSeSave(id)).catch(function () { return 0; })); });
-  else if (canWrite()) jobs.push(one(function () { return rpc('data_json', { p_date: null, p_all: true }); }, function (it) { return rpc('save_rows', { p_items: it }); }));
+  var jobs = [];        // functions, run one after another (not all servers at the same moment)
+  if (ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && x.perms.paste && x.perms.data && SE.cl[id]) jobs.push(function () { return one(function () { return seCall(id, 'data_json', { p_date: null, p_all: true }); }, jeSeSave(id)).catch(function () { return 0; }); }); });
+  else if (canWrite()) jobs.push(function () { return one(function () { return rpc('data_json', { p_date: null, p_all: true }); }, function (it) { return rpc('save_rows', { p_items: it }); }).catch(function () { return 0; }); });
   if (!jobs.length) return;
-  Promise.all(jobs).then(function (a) { try { localStorage.setItem(key, '1'); } catch (e) { } var n = a.reduce(function (x, y) { return x + (+y || 0); }, 0); if (n) { try { cclear(); } catch (e) { } if (CURTAB === 'data') loadData(); } }).catch(function () { });
+  var res = [], ji = 0;
+  (function nx() { if (ji >= jobs.length) return Promise.resolve(res); return (PASTING ? new Promise(function (r) { setTimeout(r, 30000); }) : Promise.resolve()).then(function () { return jobs[ji++](); }).then(function (n) { res.push(n); return nx(); }); })().then(function (a) { try { localStorage.setItem(key, '1'); } catch (e) { } var n = a.reduce(function (x, y) { return x + (+y || 0); }, 0); if (n) { try { cclear(); } catch (e) { } if (CURTAB === 'data') loadData(); } }).catch(function () { });
 }
 $('xgo').onclick = function () {
   var t = $('xta').value; if (!t.trim()) return msg('xmsg', 'Paste the rows first.', 'err');
@@ -4656,12 +4659,13 @@ $('xgo').onclick = function () {
     + (fix.mob ? '<br>' + fix.mob + ' mobile number(s) were not 10 digits (e.g. ' + fix.mobEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '')
     + (fix.dt ? '<br>' + fix.dt + ' issue / replacement / return date(s) were not valid DD.MM.YYYY (e.g. ' + fix.dtEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '');
   var diag = pasteDiag(items);
-  var b = $('xgo'), tot = { added: 0, updated: 0, same: 0, skipped: 0, datefix: 0 }, notes = [], pos = 0, B = 500, JOBS = [];
-  busy(b, true, 'Saving...');
+  var b = $('xgo'), tot = { added: 0, updated: 0, same: 0, skipped: 0, datefix: 0 }, notes = [], pos = 0, B = 500, JOBS = [], t0 = Date.now();
+  busy(b, true, 'Saving...'); PASTING = true;
+  var tick = setInterval(function () { var e = $('xmsg'); if (PASTING && e && /^Saving/.test(e.textContent)) e.textContent = e.textContent.replace(/ \(\d+ s\)$/, '') + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)'; }, 1000);
   (function next() {
     if (pos >= items.length) {
-      busy(b, false); cclear();
-      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped.' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
+      busy(b, false); cclear(); PASTING = false; clearInterval(tick);
+      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped (' + Math.round((Date.now() - t0) / 100) / 10 + ' s).' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
       loadData();
       if (JOBS.length) {        // JE mobile: AFTER the save, in the background (the paste is already finished)
         var xm = $('xmsg'), line = document.createElement('div'); line.className = 'muted'; line.style.marginTop = '4px'; line.textContent = 'Filling JE mobile from the 1912 data / earlier PRs... (you can close this window)'; xm.appendChild(line);
@@ -4675,7 +4679,7 @@ $('xgo').onclick = function () {
       ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (x) { tot[x] = (tot[x] || 0) + (res[x] || 0); }); JOBS = JOBS.concat(res.jeJobs || []);
       res.notes.forEach(function (n) { notes.push(n.replace(/^Line (\d+)/, function (_, a) { return 'Line ' + lines[base + (+a) - 1]; })); });
       next();
-    }).catch(function (e) { busy(b, false); msg('xmsg', 'Stopped after ' + base + ' rows: ' + esc(e.message), 'err'); });
+    }).catch(function (e) { busy(b, false); PASTING = false; clearInterval(tick); msg('xmsg', 'Stopped after ' + base + ' rows: ' + esc(e.message), 'err'); });
   })();
 };
 
