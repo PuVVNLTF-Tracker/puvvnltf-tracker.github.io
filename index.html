@@ -5287,7 +5287,7 @@ function sheetPasteBlock(inp, rows) {
   rows.forEach(function (line, k) {
     var p = b.p1 + k; if (p >= trs.length) { over++; return; }
     var r = DROWS[+trs[p].dataset.r];
-    line.forEach(function (v, j) { var q = b.q1 + j; if (q < DCOL.length) list.push([r, DCOL[q][0], v]); });
+    var q = b.q1; line.forEach(function (v) { while (q < DCOL.length && DCOL[q][0] >= 26) q++; if (q < DCOL.length) list.push([r, DCOL[q][0], v]); q++; });     // FREQ DAMAGE CNT / APPROVAL STATUS are shown only: the pasted values go on to the next real column
   });
   var res = applyCells(list); afterEdit(res, 'Pasted');
   if (over) msg('dmsg', over + ' row(s) did not fit below. Scroll the sheet or paste fewer rows.', 'err'); else msg('dmsg', '');
@@ -5340,7 +5340,7 @@ $('dt').addEventListener('keydown', function (e) {
 });
 $('dt').addEventListener('copy', function (e) {
   var b = rgBox(); if (!b || !(b.p1 !== b.p2 || b.q1 !== b.q2)) return;
-  var lines = []; for (var p = b.p1; p <= b.p2; p++) { var r = DROWS[+b.trs[p].dataset.r], row = []; for (var q = b.q1; q <= b.q2; q++) row.push(r.c[DCOL[q][0]]); lines.push(row.join('\t')); }
+  var lines = []; for (var p = b.p1; p <= b.p2; p++) { var r = DROWS[+b.trs[p].dataset.r], row = []; for (var q = b.q1; q <= b.q2; q++) { if (DCOL[q][0] >= 26) continue; row.push(r.c[DCOL[q][0]]); } lines.push(row.join('\t')); }
   e.clipboardData.setData('text/plain', lines.join('\n')); e.preventDefault(); dstat('Copied ' + (b.p2 - b.p1 + 1) + ' row(s)');
 });
 $('dt').addEventListener('focusin', function (e) { var inp = e.target; if (inp.dataset && inp.dataset.i !== undefined && !DRAGGING && !RG) ANCH = cellOf(inp); });
