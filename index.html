@@ -2375,6 +2375,8 @@ table tr.kgt td{background:#7dd3fc!important;color:#0c4a6e!important;font-weight
 @media print{.sew{display:table-row!important}.sebody{display:block!important}.setog{display:none!important}}
 .ps .sew{display:table-row!important}.ps .sebody{display:block!important}.ps .setog{display:none!important}
 body.se-on .sapp,body.se-on #mkit,body.se-on #mrep,body.se-on #tsq,body.se-on #mkbc,body.se-on #msbase,body.se-on #mssave,body.se-on #mkbase,body.se-on #mksave,body.se-on #chmbase,body.se-on #mmstd,body.se-on #mmreset,body.se-on #rpweb,body.se-on .ulnew{display:none!important}
+#xbg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:69;max-width:92vw;padding:8px 14px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18);background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#xbg.ok{background:#ecfdf5;color:#065f46;border-color:#a7f3d0}#xbg.warn{background:#fffbeb;color:#92400e;border-color:#fde68a}#xbg.err{background:#fef2f2;color:#991b1b;border-color:#fecaca}
 </style>
 <style id="sir-css">
 /* ===== SIR tab ===== */
@@ -3004,6 +3006,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
   <div id="xmsg"></div>
   <div class="bar" style="margin-top:8px"><button class="btn" id="xgo">Save these rows</button></div>
 </div></div>
+<div id="xbg" class="hide" title="Tap to see the details"></div>
 
 <!-- GRAPH DASHBOARD -->
 <div id="gdov" class="ov hide"><div class="gdash">
@@ -4324,7 +4327,7 @@ function pasteDiag(items) {      // plain-words reason summary of the pasted row
   if (!nWs && !badDt && !noPr) h += '<br>- The rows look fine on the screen: the reason is in the "Line ..." notes above (permission / division).';
   return h;
 }
-$('dpaste').onclick = function () { $('xta').value = ''; msg('xmsg', ''); $('xfile').value = ''; $('xfn').textContent = '.xlsx or .csv · or paste the rows below'; $('xov').classList.remove('hide'); $('xta').focus(); };
+$('dpaste').onclick = function () { xWarm(); if (PASTING) { $('xov').classList.remove('hide'); return; } xbgHide(); $('xta').value = ''; msg('xmsg', ''); $('xfile').value = ''; $('xfn').textContent = '.xlsx or .csv · or paste the rows below'; $('xov').classList.remove('hide'); $('xta').focus(); };
 /* ---- Paste from Excel: "Choose Excel file" (.xlsx / .csv). The file is read in the browser and its rows are put in the box exactly as if they were pasted;
    then "Save these rows" works as before (same heading names, same checks). No library: the .xlsx (a zip) is opened with the browser's own DecompressionStream. ---- */
 function xzDir(buf) {
@@ -4413,7 +4416,27 @@ $('xfile').addEventListener('change', function () {
     msg('xmsg', 'File read. Check the rows in the box, then press <b>Save these rows</b>.', 'ok');
   }).catch(function (e) { $('xfn').textContent = nm; msg('xmsg', 'Could not read the file: ' + esc(e.message || 'error'), 'err'); });
 });
-$('xclose').onclick = function () { $('xov').classList.add('hide'); };
+$('xclose').onclick = function () { $('xov').classList.add('hide'); if (PASTING) xbgSet(XBG.txt, ''); };
+/* SAVE IN THE BACKGROUND: after "Save these rows" the window closes by itself; a small bar at the bottom shows the saving and then the result
+   (tap it for the details). The sheet can be used meanwhile. Closing / reloading the page while it saves asks first. */
+var XBG = { txt: '', tmr: null };
+function xbgSet(t, cls, autoHide) {
+  var e = $('xbg'); if (!e) return; XBG.txt = t; e.textContent = t; e.className = cls || ''; if (XBG.tmr) { clearTimeout(XBG.tmr); XBG.tmr = null; }
+  if (autoHide) XBG.tmr = setTimeout(xbgHide, autoHide);
+}
+function xbgHide() { var e = $('xbg'); if (e) e.className = 'hide'; if (XBG.tmr) { clearTimeout(XBG.tmr); XBG.tmr = null; } }
+$('xbg').onclick = function () { $('xov').classList.remove('hide'); if (!PASTING) xbgHide(); };
+window.addEventListener('beforeunload', function (e) { if (PASTING) { e.preventDefault(); e.returnValue = ''; return ''; } });
+/* the connection to the server(s) is opened while the rows are still being pasted / chosen, so the save itself starts at once */
+var XWARM = 0;
+function xWarm() {
+  if (Date.now() - XWARM < 60000) return; XWARM = Date.now();
+  var u = [];
+  if (ME && ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && x.perms.paste && x.url) u.push(x.url); });
+  else { try { u.push(ttConn().u || window.TT_SB_URL); } catch (e) { u.push(window.TT_SB_URL); } }
+  u.forEach(function (x) { try { fetch(String(x).replace(/\/+$/, '') + '/rest/v1/', { mode: 'no-cors', credentials: 'omit', cache: 'no-store' }).catch(function () { }); } catch (e) { } });
+}
+$('xta').addEventListener('focus', xWarm); $('xta').addEventListener('paste', xWarm); $('xfile').addEventListener('click', xWarm);
 /* workshop name matching (same rules as the server's tf_wskey): exact, without EWC/EWD/EWS prefix, one unique "contains", then one nearest spelling */
 function seWsMatch(v) {
   var nk = function (x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, st = function (k) { return /^EW[CDS]./.test(k) && k.length > 5 ? k.slice(3) : k; };
@@ -4439,8 +4462,9 @@ function sePasteSave(part) {
   Object.keys(gNo).forEach(function (k) { res.notes.push(gNo[k] + ' row(s) skipped: workshop "' + k + '" is not in your divisions.'); });
   Object.keys(gPm).forEach(function (k) { res.notes.push(gPm[k].n + ' row(s) skipped: ' + k + ' - pasting is not switched on for this division (' + Object.keys(gPm[k].w).sort().map(function (w) { return esc(w) + ' ' + gPm[k].w[w]; }).join(', ') + ').'); });
   return Promise.all(Object.keys(by).map(function (id) {
-    var g = by[id], x = SE.byId[id];
+    var g = by[id], x = SE.byId[id], t1 = Date.now();
     return SE.cl[id].rpc('se_save_rows', { p_code: x.code, p_items: g.it }).then(function (r) {
+      (res.tm || (res.tm = [])).push((x.name || x.label || id) + ' ' + g.it.length + ' rows ' + Math.round((Date.now() - t1) / 100) / 10 + ' s');
       if (r.error) throw new Error(friendly(r.error)); var d = r.data || {};
       ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (k) { res[k] += (d[k] || 0); });
       (d.notes || []).forEach(function (n) { res.notes.push(String(n).replace(/^Line (\d+)/, function (_, a) { return 'Line ' + (g.ix[(+a) - 1] + 1); })); });
@@ -4660,12 +4684,20 @@ $('xgo').onclick = function () {
     + (fix.dt ? '<br>' + fix.dt + ' issue / replacement / return date(s) were not valid DD.MM.YYYY (e.g. ' + fix.dtEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '');
   var diag = pasteDiag(items);
   var b = $('xgo'), tot = { added: 0, updated: 0, same: 0, skipped: 0, datefix: 0 }, notes = [], pos = 0, B = 500, JOBS = [], t0 = Date.now();
-  busy(b, true, 'Saving...'); PASTING = true;
-  var tick = setInterval(function () { var e = $('xmsg'); if (PASTING && e && /^Saving/.test(e.textContent)) e.textContent = e.textContent.replace(/ \(\d+ s\)$/, '') + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)'; }, 1000);
+  busy(b, true, 'Saving...'); PASTING = true; var TM = [];
+  var sec = function () { return Math.round((Date.now() - t0) / 1000); };
+  xbgSet('Saving ' + items.length + ' PR row(s) in the background...', '');
+  var autoClose = setTimeout(function () { if (PASTING) $('xov').classList.add('hide'); }, 1500);
+  var tick = setInterval(function () {
+    if (!PASTING) return; var e = $('xmsg'); if (e && /^Saving/.test(e.textContent)) e.textContent = e.textContent.replace(/ \(\d+ s\)$/, '') + ' (' + sec() + ' s)';
+    xbgSet('Saving ' + items.length + ' PR row(s) in the background... ' + sec() + ' s', '');
+  }, 1000);
   (function next() {
     if (pos >= items.length) {
-      busy(b, false); cclear(); PASTING = false; clearInterval(tick);
-      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped (' + Math.round((Date.now() - t0) / 100) / 10 + ' s).' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
+      busy(b, false); cclear(); PASTING = false; clearInterval(tick); clearTimeout(autoClose);
+      var el = Math.round((Date.now() - t0) / 100) / 10;
+      xbgSet((tot.skipped ? '\u26A0 ' : '\u2714 ') + 'PR data saved: ' + tot.added + ' added, ' + tot.updated + ' updated' + (tot.skipped ? ', ' + tot.skipped + ' skipped - tap to see why' : '') + ' (' + el + ' s)', tot.skipped ? 'warn' : 'ok', tot.skipped ? 0 : 8000);
+      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped (' + el + ' s' + (TM.length ? ' &middot; server: ' + (TM.length > 6 ? TM.length + ' parts' : TM.map(esc).join(', ')) : '') + ').' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
       loadData();
       if (JOBS.length) {        // JE mobile: AFTER the save, in the background (the paste is already finished)
         var xm = $('xmsg'), line = document.createElement('div'); line.className = 'muted'; line.style.marginTop = '4px'; line.textContent = 'Filling JE mobile from the 1912 data / earlier PRs... (you can close this window)'; xm.appendChild(line);
@@ -4674,12 +4706,13 @@ $('xgo').onclick = function () {
       return;
     }
     var part = items.slice(pos, pos + B), base = pos; pos += B;
-    msg('xmsg', 'Saving ' + Math.min(pos, items.length) + ' of ' + items.length + '...', 'info');
-    (ME && ME.role === 'se' ? sePasteSave(part) : rpc('save_rows', { p_items: part }).then(function (res) { res.jeJobs = [{ part: part, res: res }]; return res; })).then(function (res) {
-      ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (x) { tot[x] = (tot[x] || 0) + (res[x] || 0); }); JOBS = JOBS.concat(res.jeJobs || []);
+    msg('xmsg', 'Saving ' + Math.min(pos, items.length) + ' of ' + items.length + '... (this window closes by itself, the saving goes on in the background)', 'info');
+    var t1 = Date.now();
+    (ME && ME.role === 'se' ? sePasteSave(part) : rpc('save_rows', { p_items: part }).then(function (res) { res.jeJobs = [{ part: part, res: res }]; res.tm = [part.length + ' rows ' + Math.round((Date.now() - t1) / 100) / 10 + ' s']; return res; })).then(function (res) {
+      ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (x) { tot[x] = (tot[x] || 0) + (res[x] || 0); }); JOBS = JOBS.concat(res.jeJobs || []); TM = TM.concat(res.tm || []);
       res.notes.forEach(function (n) { notes.push(n.replace(/^Line (\d+)/, function (_, a) { return 'Line ' + lines[base + (+a) - 1]; })); });
       next();
-    }).catch(function (e) { busy(b, false); PASTING = false; clearInterval(tick); msg('xmsg', 'Stopped after ' + base + ' rows: ' + esc(e.message), 'err'); });
+    }).catch(function (e) { busy(b, false); PASTING = false; clearInterval(tick); clearTimeout(autoClose); msg('xmsg', 'Stopped after ' + base + ' rows: ' + esc(e.message), 'err'); xbgSet('\u2716 PR data NOT fully saved (' + base + ' of ' + items.length + ' saved) - tap to see why', 'err'); if (base) { cclear(); loadData(); } });
   })();
 };
 
