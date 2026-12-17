@@ -3425,7 +3425,7 @@ $('brf').onclick = function () {
   try { if (typeof DTR !== 'undefined' && DTR) { DTR.tried = {}; DTR.map = {}; DTR.at = 0; DTR.full = null; } } catch (e) { }
   var t = CURTAB, nb = document.querySelector('nav button[data-t="' + t + '"]');
   if (t === 'sum') return loadSummary(true);
-  try { BPH.st = 0; BP.cache = {}; } catch (e) { }
+  try { BPH.st = 0; BP.cache = {}; BPD.st = 0; } catch (e) { }
   if (t === 'bp') return bpTab(true);
   if (t === 'data') return loadData(true);
   if (t === 'drv') return drvLoad();
@@ -11912,6 +11912,11 @@ $('dt').addEventListener('click', function (e) {
 #t-bp .bpkp a small{display:block;font-size:11px;color:#64748b;font-weight:700}#t-bp .bpkp a b{font-size:21px}#t-bp .bpkp a.g{background:#ecfdf5;border-color:#a7f3d0}#t-bp .bpkp a.g small{color:#166534}
 #t-bp .bar select{width:auto;min-width:150px}#t-bp .bar input[type=text]{width:auto}
 #t-bp .bpflt{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:center;margin:4px 0 8px}#t-bp .bpflt select,#t-bp .bpflt input[type=text]{width:100%;min-width:0}#t-bp .bpflt .bpchk{font-size:13px;display:flex;gap:6px;align-items:center}
+#t-bp table.bpsum td.pg{min-width:110px}#t-bp .pgb{display:inline-block;vertical-align:middle;width:60px;height:7px;border-radius:4px;background:#e2e8f0;overflow:hidden;margin-right:6px}#t-bp .pgb i{display:block;height:100%;background:#16a34a}#t-bp td.pg span{font-weight:700;font-size:12px}
+#t-bp table.bpsum a.bpdone{color:#15803d}#t-bp .bpkp a.d{background:#f0fdf4;border-color:#bbf7d0}#t-bp .bpkp a.d small{color:#166534}#t-bp .bpkp a.d b span{font-size:12px;color:#166534;font-weight:600}
+#t-bp td.bpdc{white-space:nowrap}#t-bp table.bplt td:nth-child(8){min-width:220px;max-width:340px;white-space:normal}#t-bp a.bpmk{color:#1d4ed8;font-weight:700;font-size:11.5px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:6px;padding:2px 7px;text-decoration:none}#t-bp .bpwd{color:#15803d;font-weight:700;font-size:11.5px;text-decoration:none}
+#bpov .bpmkf{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}#bpov .bpmkf label{font-size:12px;font-weight:700;color:#475569;display:flex;flex-direction:column;gap:4px}
+#t-bp .bpbase{font-size:11.5px;margin:-4px 2px 8px}
 #t-bp .bpcr{font-size:13px;margin:6px 2px 8px}#t-bp .bpcr a{color:#1d4ed8}
 #t-bp table.bpsum{border-collapse:collapse;font-size:12.5px;width:100%}#t-bp table.bpsum th{position:sticky;top:0;z-index:2;background:#243061;color:#fff;font-size:11px;padding:6px;border:1px solid #3a4680;white-space:normal}#t-bp table.bpsum th small{font-weight:400;opacity:.85}
 #t-bp table.bpsum td{border:1px solid #dfe4f0;padding:5px 8px;text-align:center}#t-bp table.bpsum td.l,#t-bp table.bpsum th.l{text-align:left;position:sticky;left:0;background:#fff;z-index:1}#t-bp table.bpsum th.l{background:#243061;z-index:3}
@@ -12113,17 +12118,26 @@ function bpLocKey(ws, ss, place, cap) {
 function bpHistLoad(force) {
   if (BPH.st === 2 && !force && Date.now() - BPH.at < 18e5) return Promise.resolve();
   if (BPH.st === 1) return new Promise(function (ok) { BPH.wait.push(ok); });
-  BPH.st = 1; var map = {}, n = 0, to = d2i(fmt(new Date()));
-  var add = function (r) { var k = bpLocKey(r[0], r[2], r[4], r[5]); if (!k) return; n++; (map[k] || (map[k] = [])).push([d2i(r[9]) || '', String(r[8] || ''), String(r[7] || ''), String(r[4] || ''), String(r[5] || ''), String(r[0] || ''), String(r[2] || ''), String(r[1] || '')]); };
-  var one = function (call) { var off = 0; return (function pg() { return call({ p_metric: 6, p_date: null, p_from: BP_FROM, p_to: to, p_limit: 2000, p_offset: off }).then(function (d) { var rows = (d && d.rows) || []; rows.forEach(add); off += 2000; return rows.length === 2000 && off < 200000 ? pg() : null; }); })(); };
+  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined');
+  if (isSe && (!SE.list || !SE.list.length || Object.keys(SE.byId).some(function (id) { return !SE.byId[id].perms && !SE.warn[SE.byId[id].name]; }))) {      // the SE's divisions are still being read: try again in 20 s
+    BPH.st = 3; BPH.errAt = Date.now() - 28e4; BPH.err = 'divisions not ready'; return Promise.resolve();
+  }
+  BPH.st = 1; var map = {}, n = 0, raw = 0, info = [], to = d2i(fmt(new Date()));
+  var add = function (r) { if (!r || !r[8]) return; var d = d2i(r[9]) || ''; if (d && d < BP_FROM) return; raw++; var k = bpLocKey(r[0], r[2], r[4], r[5]); if (!k) return; n++; (map[k] || (map[k] = [])).push([d, String(r[8] || ''), String(r[7] || ''), String(r[4] || ''), String(r[5] || ''), String(r[0] || ''), String(r[2] || ''), String(r[1] || '')]); };
+  var one = function (call) { var off = 0, got = 0; return (function pg() { return call({ p_metric: 6, p_date: null, p_from: BP_FROM, p_to: to, p_limit: 2000, p_offset: off }).then(function (d) { var rows = (d && d.rows) || []; got += rows.length; rows.forEach(add); off += 2000; return rows.length === 2000 && off < 200000 ? pg() : got; }); })(); };
   var jobs = [];
-  if (ME && ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && x.perms.sum && SE.cl[id]) jobs.push(function () { return one(function (a) { return seCall(id, 'list_json', a); }).catch(function () { }); }); });
-  else jobs.push(function () { return one(function (a) { return rpc('list_json', a); }); });
+  if (isSe) Object.keys(SE.byId || {}).forEach(function (id) {
+    var x = SE.byId[id], nm = x.label || x.name || id; if (!x || !SE.cl[id] || !x.perms) { info.push(nm + ': not reachable'); return; }
+    if (x.perms.sum) jobs.push(function () { return one(function (a) { return seCall(id, 'list_json', a); }).then(function (g) { info.push(nm + ': ' + g + ' PRs'); }, function (e) { info.push(nm + ': ' + (e.message || 'error')); }); });
+    else if (x.perms.data) jobs.push(function () { return seCall(id, 'data_json', { p_date: null, p_all: true }).then(function (d) { var rows = (d && d.rows) || []; rows.forEach(add); info.push(nm + ': ' + rows.length + ' PRs (latest only: Summary is not shared)'); }, function (e) { info.push(nm + ': ' + (e.message || 'error')); }); });
+    else info.push(nm + ': Summary / Data Sheet not shared');
+  });
+  else jobs.push(function () { return one(function (a) { return rpc('list_json', a); }).then(function (g) { info.push(g + ' PRs'); }); });
   var i = 0;
   return (function nx() { if (i >= jobs.length) return Promise.resolve(); return jobs[i++]().then(nx); })().then(function () {
     Object.keys(map).forEach(function (k) { map[k].sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : 1); }); });
-    BPH.map = map; BPH.n = n; BPH.st = 2; BPH.at = Date.now(); BPH.err = '';
-  }).catch(function (e) { BPH.st = 3; BPH.errAt = Date.now(); BPH.err = e.message || 'error'; }).then(function () { var w = BPH.wait; BPH.wait = []; w.forEach(function (f) { f(); }); });
+    BPH.map = map; BPH.n = n; BPH.raw = raw; BPH.info = info; BPH.st = 2; BPH.at = Date.now(); BPH.err = '';
+  }).catch(function (e) { BPH.st = 3; BPH.errAt = Date.now(); BPH.err = e.message || 'error'; BPH.info = info; }).then(function () { var w = BPH.wait; BPH.wait = []; w.forEach(function (f) { f(); }); });
 }
 function bpFreq(c) {                   // -> { n: ordinal of this PR, tot, hist: [[date, pr, cmp, place, cap, ws, ss]] } or null
   if (BPH.st !== 2) return null; var k = bpLocKey(c[0], c[2], c[4], c[5]); if (!k) return null;
@@ -12206,7 +12220,8 @@ function bpApprCard(r) {
   var title = b.place + ': ' + (aug ? capt : 'new DT ' + capt) + ' approved';
   var body = '<div class="bpkv">' + kv.map(function (x) { return '<b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span>'; }).join('') + (map ? '<b>Location</b><span><a href="' + esc(map) + '" target="_blank" rel="noopener">' + esc((+b.lat).toFixed(5) + ', ' + (+b.lon).toFixed(5)) + ' - open map</a></span>' : '') + '</div>';
   var more = m.all.filter(function (h) { return h !== m.hit; }).slice(0, 4);
-  $('bpmd').innerHTML = hd + '<h2 class="bpt">' + esc(title) + '</h2>' + (m.cls === 'chk' ? '<div class="msg info">Found only through the consumer address of the complaint, or only part of the name is the same. Please check before acting.</div>' : '') + body +
+  var dn = BPD.map[b.uc];
+  $('bpmd').innerHTML = hd + '<h2 class="bpt">' + esc(title) + '</h2>' + (dn ? '<div class="msg ok">' + esc(bpWorkName(b)) + ' on ' + esc(i2d(dn[0])) + (dn[1] ? ' - ' + esc(dn[1]) : '') + '</div>' : '') + (m.cls === 'chk' ? '<div class="msg info">Found only through the consumer address of the complaint, or only part of the name is the same. Please check before acting.</div>' : '') + body +
     (more.length ? '<div class="bpsec">Other entries of this place in the list</div><div class="bpoth">' + more.map(function (h) { return esc(h.b.kind + ' UC-' + h.b.uc + ' · ' + h.b.place + ' · ' + bpCapTxt(h.b)); }).join('<br>') + '</div>' : '') +
     '<div class="bar" style="margin:8px 0"><button class="btn sec sm" id="bpap">Print / PDF</button></div>' + bpPeople(c, cmp, en, hi);
   $('bpap').onclick = function () { printHtml(title, '<p><b>' + esc(m.t) + '</b></p>' + body + '<p>PR ' + esc(c[8]) + ' dated ' + esc(c[9]) + ' &middot; ' + esc(c[0]) + '</p>'); };
@@ -12238,11 +12253,48 @@ function bpPrMap() {                   // approved list entry -> PRs (since 01.0
 }
 function bpTab(force) {
   var s = $('t-bp'); if (!s) return;
-  if (force) { BP.st = 0; BPSSC = {}; }
+  if (force) { BP.st = 0; BPSSC = {}; BPD.st = 0; }
+  if (BPD.st === 0) bpDoneLoad().then(function () { if (CURTAB === 'bp') bpTabDraw(); });
   if (BP.st === 3) { s.innerHTML = '<div class="card"><h2 style="margin:0">Approved DTs</h2><div class="msg err" style="margin-top:8px">Could not load the approved list: ' + esc(BP.err) + '. Press Refresh (top right) to try again.</div></div>'; return; }
   if (BP.st !== 2) { s.innerHTML = '<div class="card"><h2 style="margin:0">Approved DTs</h2><div class="muted" style="margin-top:6px">' + (BP.err ? esc(BP.err) : 'Loading the approved list...') + '</div></div>'; bpLoad().then(function () { if (CURTAB === 'bp') bpTab(); }); return; }
-  if (BPH.st === 0 || BPH.st === 3) bpHistLoad().then(function () { if (CURTAB === 'bp') { bpTabDraw(); bpPrMap(); } });
+  var hl = function () { bpHistLoad().then(function () { if (CURTAB !== 'bp') return; if (BPH.st === 3 && BPH.err === 'divisions not ready') return setTimeout(hl, 3000); bpTabDraw(); bpPrMap(); }); };
+  if (BPH.st === 0 || BPH.st === 3) hl();
   bpTabDraw(); bpPrMap();
+}
+/* WORK DONE marks (SQL STEP 141): uc -> [date YYYY-MM-DD, remark, by, at]. Own server + (SE) the divisions that share Summary / Data Sheet. */
+var BPD = { st: 0, map: {}, noSql: false };
+function bpDoneLoad() {
+  BPD.st = 1; var map = {}, put = function (a) { (a || []).forEach(function (x) { if (!x || !x[0]) return; var o = map[x[0]]; if (!o || String(x[4] || '') > String(o[3] || '')) map[x[0]] = [x[1], x[2], x[3], x[4]]; }); };
+  var jobs = [rpc('bp_done_list').then(function (a) { BPD.noSql = false; put(a); }, function () { BPD.noSql = true; })];
+  if (ME && ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) jobs.push(seCall(id, 'bp_done_list', {}).then(put, function () { })); });
+  return Promise.all(jobs).then(function () { BPD.map = map; BPD.st = 2; });
+}
+function bpCanMark() { return !!ME && (ME.role === 'admin' || ME.role === 'creator' || ME.role === 'se' || (ME.role === 'je' && canWrite())); }
+function bpWorkName(b) { return b.k === 2 || b.k === 4 ? 'Capacity enhanced' : 'DT installed'; }
+function bpDoneCell(b) {
+  var d = BPD.map[b.uc];
+  if (d) return (bpCanMark() ? '<a href="#" class="bpwd" data-mk="' + esc(b.uc) + '" title="Change / remove">' : '<span class="bpwd">') + '&#10004; ' + esc(bpWorkName(b)) + ' ' + esc(i2d(d[0])) + (bpCanMark() ? '</a>' : '</span>');
+  return bpCanMark() ? '<a href="#" class="bpmk" data-mk="' + esc(b.uc) + '">Mark done</a>' : '';
+}
+function bpMarkOpen(uc) {
+  var b = BP.rows.filter(function (x) { return x.uc === uc; })[0]; if (!b) return; var d = BPD.map[uc];
+  bpOv(); $('bpmd').innerHTML = '<div class="bphd"><h2>' + esc(bpWorkName(b)) + ': ' + esc(b.place) + '</h2><button class="btn sec" data-bpx>Close &#10005;</button></div>' +
+    '<div class="muted bpsub">' + esc(b.kind + ' UC-' + b.uc + ' · ' + [b.division, '33/11 KV ' + b.ss, bpCapTxt(b)].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="bpmkf"><label>Work done date<input type="text" id="bpmd1" inputmode="numeric" maxlength="10" placeholder="DD.MM.YYYY" value="' + esc(d ? i2d(d[0]) : fmt(new Date())) + '"></label>' +
+    '<label>Remark (firm, DT no. ... optional)<input type="text" id="bpmd2" maxlength="300" value="' + esc(d ? d[1] : '') + '"></label></div>' +
+    (d ? '<div class="muted" style="font-size:12px">Marked by ' + esc(d[2] || '-') + '</div>' : '') + '<div id="bpmkm"></div>' +
+    '<div class="bar" style="margin-top:10px"><button class="btn" id="bpmks" type="button">Save: ' + esc(bpWorkName(b)) + '</button>' + (d ? '<button class="btn sec" id="bpmkx" type="button">Remove the mark</button>' : '') + '</div>';
+  $('bpmd1').addEventListener('input', function () { var v = dotFmt(this.value); if (v !== this.value) this.value = v; });
+  var save = function (date) {
+    var bt = $('bpmks'); busy(bt, true, 'Saving...');
+    rpc('bp_done_set', { p_uc: uc, p_date: date ? d2i(date) : null, p_remark: $('bpmd2').value.trim(), p_place: b.place }).then(function () {
+      if (date) BPD.map[uc] = [d2i(date), $('bpmd2').value.trim(), ME.login || ME.display || '', new Date().toISOString()]; else delete BPD.map[uc];
+      $('bpov').classList.add('hide'); if (CURTAB === 'bp') bpTabDraw();
+    }).catch(function (e) { busy(bt, false); msg('bpmkm', /bp_done_set|schema cache|Could not find/i.test(e.message || '') ? 'This server needs SQL STEP 141 once (Approved DTs - work done) before marks can be saved.' : esc(e.message), 'err'); });
+  };
+  $('bpmks').onclick = function () { var v = $('bpmd1').value.trim(); if (!validD(v)) return msg('bpmkm', 'Write the date as DD.MM.YYYY.', 'err'); var dd = d2i(v); if (dd > d2i(fmt(new Date())) || dd < BP_FROM) return msg('bpmkm', 'The date must be between 01.04.2025 and today.', 'err'); save(v); };
+  if ($('bpmkx')) $('bpmkx').onclick = function () { if (confirm('Remove the work done mark of ' + b.place + '?')) save(''); };
+  $('bpov').classList.remove('hide'); setTimeout(function () { $('bpmd1').focus(); }, 50);
 }
 function bpTabDraw() {
   var s = $('t-bp'); if (!s || BP.st !== 2) return;
@@ -12261,11 +12313,13 @@ function bpTabDraw() {
   order.sort(function (x, y) { return G.lab[lv][x] < G.lab[lv][y] ? -1 : 1; });
   var cell = function (list, key, cid) { var v = list.length; return v ? '<a href="#" data-bps="' + esc(key) + '" data-col="' + cid + '">' + v.toLocaleString('en-IN') + '</a>' : '<span class="z">0</span>'; };
   var failN = function (list) { var p = 0, pr = 0; list.forEach(function (b) { var x = PRM[b.uc]; if (x) { p++; x.forEach(function (l) { pr += l.length; }); } }); return [p, pr]; };
-  var th = '<tr><th class="l">' + lvName + '</th>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '<th>TOTAL</th>' + (fail ? '<th>DT FAILED HERE<br><small>places / PRs since 01.04.2025</small></th>' : '') + '</tr>';
+  var doneN = function (list) { var n = 0; list.forEach(function (b) { if (BPD.map[b.uc]) n++; }); return n; };
+  var pct = function (a, b) { return b ? Math.round(a * 1000 / b) / 10 : 0; };
+  var th = '<tr><th class="l">' + lvName + '</th>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '<th>TOTAL</th><th>WORK DONE<br><small>installed / enhanced</small></th><th>PROGRESS</th>' + (fail ? '<th>DT FAILED HERE<br><small>places / PRs since 01.04.2025</small></th>' : '') + '</tr>';
   var line = function (key, list, label, cls) {
     var fn = fail ? failN(list) : null;
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + (cls ? esc(label) : '<a href="#" data-bpdn="' + esc(key) + '">' + esc(label) + '</a>') + '</td>' + cols.map(function (c) { return '<td>' + cell(list.filter(c.f), key, c.id) + '</td>'; }).join('') +
-      '<td><b>' + cell(list, key, 'all') + '</b></td>' + (fail ? '<td>' + (fn[0] ? '<a href="#" class="bpfl" data-bps="' + esc(key) + '" data-col="fail">' + fn[0] + ' / ' + fn[1] + '</a>' : '<span class="z">0</span>') + '</td>' : '') + '</tr>';
+      '<td><b>' + cell(list, key, 'all') + '</b></td>' + (function () { var dn = doneN(list), pc = pct(dn, list.length); return '<td>' + (dn ? '<a href="#" class="bpdone" data-bps="' + esc(key) + '" data-col="done">' + dn.toLocaleString('en-IN') + '</a>' : '<span class="z">0</span>') + '</td><td class="pg"><div class="pgb"><i style="width:' + Math.min(100, pc) + '%"></i></div><span>' + pc + '%</span></td>'; })() + (fail ? '<td>' + (fn[0] ? '<a href="#" class="bpfl" data-bps="' + esc(key) + '" data-col="fail">' + fn[0] + ' / ' + fn[1] + '</a>' : '<span class="z">0</span>') + '</td>' : '') + '</tr>';
   };
   var sum = '<table class="bpsum"><thead>' + th + '</thead><tbody>' + order.map(function (key) { return line(key, rowsM[key], G.lab[lv][key]); }).join('') + line('*', L, 'TOTAL', 'tt') + '</tbody></table>';
   /* the filters (each list only shows what is inside the one above it) */
@@ -12280,6 +12334,7 @@ function bpTabDraw() {
     (bpCanUpload() ? '<label class="btn sec sm" style="margin:0;cursor:pointer">Upload approved list (Excel)<input type="file" id="bpup" accept=".xlsx,.xlsm,.pdf" hidden></label>' + (BP.src === 'server' ? '<button class="btn sec sm" id="bpdef" type="button">Use the list that comes with the app</button>' : '') : '') +
     '<span class="muted" style="font-size:12px">' + esc(BP.name || 'Approved list') + ' &middot; ' + R.length.toLocaleString('en-IN') + ' places &middot; ' + esc(src) + '</span></div><div id="bpmsg">' + (BPT.flash && Date.now() - BPT.flash[2] < 6e4 ? '<div class="msg ' + BPT.flash[1] + '">' + esc(BPT.flash[0]) + '</div>' : '') + '</div>' +
     '<div class="bpkp">' + [1, 2, 3, 4].map(function (k) { return '<a href="#" data-bpk="' + k + '"' + (BPT.k === String(k) ? ' class="on"' : '') + '><small>' + BPKN[k] + ' ' + yr + '</small><b>' + n[k].toLocaleString('en-IN') + '</b></a>'; }).join('') +
+    '<a href="#" data-bps="*" data-col="done" class="d"><small>Work done (installed / enhanced)</small><b>' + doneN(L).toLocaleString('en-IN') + ' <span>/ ' + L.length.toLocaleString('en-IN') + ' &middot; ' + pct(doneN(L), L.length) + '%</span></b></a>' +
     '<a href="#" data-bpo="1" class="g' + (BPT.only ? ' on' : '') + '"><small>Approved places where a DT failed since 01.04.2025</small><b>' + (fail ? failN(A.filter(function (b) { return !BPT.k || String(b.k) === BPT.k; }))[0].toLocaleString('en-IN') : (BPH.err ? '-' : '&hellip;')) + '</b></a></div>' +
     '<div class="bpflt">' +
     '<select id="bpz">' + opt('gz', BPT.z, 'PUVVNL (all zones)') + '</select>' +
@@ -12290,7 +12345,8 @@ function bpTabDraw() {
     '<label class="bpchk"><input type="checkbox" id="bpo"' + (BPT.only ? ' checked' : '') + '> Only places where a DT failed</label>' +
     '<input type="text" id="bpq" placeholder="Search place, UC, substation" value="' + esc(BPT.q) + '"><button class="btn sec sm" id="bpxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="bpsp" type="button">Print / PDF</button></div>' +
     '<div class="bpcr">' + crumbs.map(function (c, i) { return i === crumbs.length - 1 ? '<b>' + esc(c[1]) + '</b>' : '<a href="#" data-bpcr="' + c[0] + '">' + esc(c[1]) + '</a>'; }).join(' &rsaquo; ') +
-    ' <span class="muted">&middot; ' + (BPT.k ? BPKN[BPT.k] + ' ' + yr + ' by capacity' : 'all 4 lists') + (BPT.only ? ' &middot; only places where a DT failed' : '') + (fail ? '' : ' &middot; <i>counting DT failures...</i>') + '</span></div>' +
+    ' <span class="muted">&middot; ' + (BPT.k ? BPKN[BPT.k] + ' ' + yr + ' by capacity' : 'all 4 lists') + (BPT.only ? ' &middot; only places where a DT failed' : '') + (fail ? '' : BPH.st === 3 && BPH.err !== 'divisions not ready' ? ' &middot; DT failures could not be counted: ' + esc(BPH.err) : ' &middot; <i>counting DT failures...</i>') + '</span></div>' +
+    (BPH.st === 2 ? '<div class="muted bpbase">DT failed = places of this list where a PR came since 01.04.2025 (same zone, circle, division, substation and place; checked ' + (BPH.raw || 0).toLocaleString('en-IN') + ' PRs' + (BPH.info && BPH.info.length && ME && ME.role === 'se' ? ': ' + esc(BPH.info.join(' · ')) : '') + ').</div>' : '') +
     (BPT.s ? '' : '<div class="gwrap bpwrap">' + sum + '</div>') + '<div id="bplist"></div></div>';
   var keep = document.activeElement && document.activeElement.id === 'bpq';
   s.innerHTML = h; if (keep) { var i = $('bpq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
@@ -12307,29 +12363,29 @@ function bpTabDraw() {
   var listRows = function () {                     // the places behind the clicked number (or all of the substation / the search)
     if (!BPT.sel) return (BPT.s || q) ? L : null;
     var key = BPT.sel[0], cid = BPT.sel[1];
-    return L.filter(function (b) { if (key !== '*' && b[lv] !== key) return false; if (cid === 'all') return true; if (cid === 'fail') return !!PRM[b.uc]; if (cid.charAt(0) === 'k') return String(b.k) === cid.slice(1); return b.cat === cid.slice(1); });
+    return L.filter(function (b) { if (key !== '*' && b[lv] !== key) return false; if (cid === 'all') return true; if (cid === 'fail') return !!PRM[b.uc]; if (cid === 'done') return !!BPD.map[b.uc]; if (cid.charAt(0) === 'k') return String(b.k) === cid.slice(1); return b.cat === cid.slice(1); });
   };
   $('bpxl').onclick = function () {
-    var sumRows = [[lvName].concat(cols.map(function (c) { return c.t; }), ['TOTAL'], fail ? ['DT FAILED PLACES', 'DT FAILED PRs'] : [])];
-    order.concat(['*']).forEach(function (key) { var list = key === '*' ? L : rowsM[key], fn = fail ? failN(list) : null; sumRows.push([key === '*' ? 'TOTAL' : G.lab[lv][key]].concat(cols.map(function (c) { return list.filter(c.f).length; }), [list.length], fail ? fn : [])); });
+    var sumRows = [[lvName].concat(cols.map(function (c) { return c.t; }), ['TOTAL', 'WORK DONE', 'PROGRESS %'], fail ? ['DT FAILED PLACES', 'DT FAILED PRs'] : [])];
+    order.concat(['*']).forEach(function (key) { var list = key === '*' ? L : rowsM[key], fn = fail ? failN(list) : null; sumRows.push([key === '*' ? 'TOTAL' : G.lab[lv][key]].concat(cols.map(function (c) { return list.filter(c.f).length; }), [list.length, doneN(list), pct(doneN(list), list.length)], fail ? fn : [])); });
     var P = listRows() || L;
     xlsxDownload('Approved_DTs_' + fileSafe(crumbs.map(function (c) { return c[1]; }).join('_')) + '.xlsx', [{ name: 'SUMMARY', rows: sumRows, hdr: 1, freeze: true },
-      { name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE 01.04.2025 (PRs)', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]);
+      { name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE 01.04.2025 (PRs)', 'WORK DONE', 'WORK DONE DATE', 'DONE REMARK', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc], d = BPD.map[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', d ? bpWorkName(b) : '', d ? i2d(d[0]) : '', d ? d[1] : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]);
   };
   var plain = function (h) { return h.replace(/<a [^>]*>/g, '').replace(/<\/a>/g, ''); };
   var crumbTxt = crumbs.map(function (c) { return c[1]; }).join(' > ') + ' - ' + (BPT.k ? BPKN[BPT.k] + ' ' + yr + ' by capacity' : 'all 4 lists') + (BPT.only ? ' - only places where a DT failed' : '');
-  var listXl = function (P, nm) { xlsxDownload('Approved_DTs_list_' + fileSafe(nm) + '.xlsx', [{ name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE 01.04.2025 (PRs)', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]); };
+  var listXl = function (P, nm) { xlsxDownload('Approved_DTs_list_' + fileSafe(nm) + '.xlsx', [{ name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE 01.04.2025 (PRs)', 'WORK DONE', 'WORK DONE DATE', 'DONE REMARK', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc], d = BPD.map[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', d ? bpWorkName(b) : '', d ? i2d(d[0]) : '', d ? d[1] : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]); };
   var listPr = function (P, nm) {
     if (P.length > 3000 && !confirm(P.length.toLocaleString('en-IN') + ' places will be printed (many pages). Continue?')) return;
-    printHtml('Approved DTs - ' + nm + ' (' + P.length + ' places)', '<table class="bppt"><thead><tr><th>#</th><th>UC</th><th>LIST</th><th>CIRCLE</th><th>DIVISION</th><th>SUBSTATION</th><th>PLACE</th><th>CAPACITY / WORK</th><th>COST (LAKH)</th><th>DT FAILED (PRs)</th></tr></thead><tbody>' +
-      P.map(function (b, i) { var x = PRM[b.uc]; return '<tr><td>' + (i + 1) + '</td><td>' + esc(b.uc) + '</td><td>' + esc(b.kind) + '</td><td>' + esc(b.circle) + '</td><td>' + esc(b.division) + '</td><td>' + esc(b.ss) + '</td><td>' + esc(b.place) + '</td><td>' + esc(bpCapTxt(b).slice(0, 90)) + '</td><td>' + esc(b.cost) + '</td><td>' + (x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '') + '</td></tr>'; }).join('') + '</tbody></table>');
+    printHtml('Approved DTs - ' + nm + ' (' + P.length + ' places)', '<table class="bppt"><thead><tr><th>#</th><th>UC</th><th>LIST</th><th>CIRCLE</th><th>DIVISION</th><th>SUBSTATION</th><th>PLACE</th><th>CAPACITY / WORK</th><th>COST (LAKH)</th><th>DT FAILED (PRs)</th><th>WORK DONE</th></tr></thead><tbody>' +
+      P.map(function (b, i) { var x = PRM[b.uc]; return '<tr><td>' + (i + 1) + '</td><td>' + esc(b.uc) + '</td><td>' + esc(b.kind) + '</td><td>' + esc(b.circle) + '</td><td>' + esc(b.division) + '</td><td>' + esc(b.ss) + '</td><td>' + esc(b.place) + '</td><td>' + esc(bpCapTxt(b).slice(0, 90)) + '</td><td>' + esc(b.cost) + '</td><td>' + (x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '') + '</td><td>' + (BPD.map[b.uc] ? esc(bpWorkName(b) + ' ' + i2d(BPD.map[b.uc][0])) : '') + '</td></tr>'; }).join('') + '</tbody></table>');
   };
   $('bpsp').onclick = function () { if (BPT.s) return listPr(L, crumbTxt); printHtml('Approved DTs - ' + crumbTxt, plain(sum)); };
   var P = listRows(); if (!P) return;
-  var title = BPT.sel ? (function () { var p = BPT.sel, c = p[1]; return (p[0] === '*' ? crumbs[crumbs.length - 1][1] : G.lab[lv][p[0]]) + ' · ' + (c === 'all' ? (BPT.k ? BPKN[BPT.k] + ' ' + yr : 'all 4 lists') : c === 'fail' ? 'places where a DT failed' : c.charAt(0) === 'k' ? BPKN[c.slice(1)] + ' ' + yr : (BPKN[BPT.k] + ' ' + yr + ' · ' + c.slice(1))); })() : crumbs[crumbs.length - 1][1];
+  var title = BPT.sel ? (function () { var p = BPT.sel, c = p[1]; return (p[0] === '*' ? crumbs[crumbs.length - 1][1] : G.lab[lv][p[0]]) + ' · ' + (c === 'all' ? (BPT.k ? BPKN[BPT.k] + ' ' + yr : 'all 4 lists') : c === 'fail' ? 'places where a DT failed' : c === 'done' ? 'work done' : c.charAt(0) === 'k' ? BPKN[c.slice(1)] + ' ' + yr : (BPKN[BPT.k] + ' ' + yr + ' · ' + c.slice(1))); })() : crumbs[crumbs.length - 1][1];
   $('bplist').innerHTML = '<div class="bpsec2"><b>' + esc(title) + '</b> &middot; ' + P.length.toLocaleString('en-IN') + ' places <button class="btn sec sm" id="bplx" type="button">&#11015; Excel</button> <button class="btn sec sm" id="bplp" type="button">Print / PDF</button>' + (BPT.sel ? ' <a href="#" data-bpcl="1">close list</a>' : '') + '</div>' +
-    '<div class="gwrap bpwrap"><table class="bplt"><thead><tr><th>UC</th><th>LIST</th><th>ZONE</th><th>CIRCLE</th><th>DIVISION</th><th>SUBSTATION</th><th>PLACE</th><th>CAPACITY / WORK</th><th>COST (LAKH)</th><th>DT FAILED</th></tr></thead><tbody>' +
-    P.slice(0, BPT.show).map(function (b) { var x = PRM[b.uc]; return '<tr><td><b>' + esc(b.uc) + '</b></td><td>' + esc(b.kind) + '</td><td>' + esc(b.zone) + '</td><td>' + esc(b.circle) + '</td><td>' + esc(b.division) + '</td><td>' + esc(b.ss) + '</td><td>' + esc(b.place) + '</td><td>' + esc(bpCapTxt(b).slice(0, 90)) + '</td><td>' + esc(b.cost) + '</td><td>' + (x ? '<a href="#" class="bpn" data-uc="' + esc(b.uc) + '">' + x.reduce(function (a, l) { return a + l.length; }, 0) + ' PR</a>' : '') + '</td></tr>'; }).join('') +
+    '<div class="gwrap bpwrap"><table class="bplt"><thead><tr><th>UC</th><th>WORK DONE</th><th>LIST</th><th>ZONE</th><th>CIRCLE</th><th>DIVISION</th><th>SUBSTATION</th><th>PLACE</th><th>CAPACITY / WORK</th><th>COST (LAKH)</th><th>DT FAILED</th></tr></thead><tbody>' +
+    P.slice(0, BPT.show).map(function (b) { var x = PRM[b.uc]; return '<tr><td><b>' + esc(b.uc) + '</b></td><td class="bpdc">' + bpDoneCell(b) + '</td><td>' + esc(b.kind) + '</td><td>' + esc(b.zone) + '</td><td>' + esc(b.circle) + '</td><td>' + esc(b.division) + '</td><td>' + esc(b.ss) + '</td><td>' + esc(b.place) + '</td><td>' + esc(bpCapTxt(b).slice(0, 90)) + '</td><td>' + esc(b.cost) + '</td><td>' + (x ? '<a href="#" class="bpn" data-uc="' + esc(b.uc) + '">' + x.reduce(function (a, l) { return a + l.length; }, 0) + ' PR</a>' : '') + '</td></tr>'; }).join('') +
     '</tbody></table></div>' + (P.length > BPT.show ? '<button class="btn sec sm" id="bpmore" type="button" style="margin-top:8px">Show more (' + BPT.show + ' of ' + P.length.toLocaleString('en-IN') + ')</button>' : '');
   if ($('bpmore')) $('bpmore').onclick = function () { BPT.show += 500; bpTabDraw(); };
   $('bplx').onclick = function () { listXl(P, title); }; $('bplp').onclick = function () { listPr(P, crumbTxt + ' - ' + title); };
@@ -12373,7 +12429,8 @@ function bpGroups() {
   BP.grp = { v: BP.ver, lab: lab }; return BP.grp;
 }
 $('t-bp') && $('t-bp').addEventListener('click', function (e) {
-  var a = e.target.closest && e.target.closest('[data-bpk],[data-bpo],[data-bps],[data-bpdn],[data-bpcr],[data-bpcl],a.bpn'); if (!a) return; e.preventDefault();
+  var a = e.target.closest && e.target.closest('[data-bpk],[data-bpo],[data-bps],[data-bpdn],[data-bpcr],[data-bpcl],[data-mk],a.bpn'); if (!a) return; e.preventDefault();
+  if (a.dataset.mk) return bpMarkOpen(a.dataset.mk);
   if (a.dataset.bpk) { BPT.k = BPT.k === a.dataset.bpk ? '' : a.dataset.bpk; BPT.sel = null; BPT.show = 300; return bpTabDraw(); }
   if (a.dataset.bpo) { BPT.only = !BPT.only; BPT.sel = null; BPT.show = 300; return bpTabDraw(); }
   if (a.dataset.bps) { BPT.sel = [a.dataset.bps, a.dataset.col]; BPT.show = 300; BPT.scroll = true; return bpTabDraw(); }
