@@ -4444,10 +4444,10 @@ function sePasteSave(part) {
       if (r.error) throw new Error(friendly(r.error)); var d = r.data || {};
       ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (k) { res[k] += (d[k] || 0); });
       (d.notes || []).forEach(function (n) { res.notes.push(String(n).replace(/^Line (\d+)/, function (_, a) { return 'Line ' + (g.ix[(+a) - 1] + 1); })); });
-      return jeAutoFill(g.it, d, {      // JE mobile from the confirmed list, on this division's server
+      (res.jeJobs || (res.jeJobs = [])).push({ part: g.it, res: d, io: {      // JE mobile: filled after the save, in the background
         save: function (it) { return SE.cl[id].rpc('se_save_rows', { p_code: x.code, p_items: it }).then(function (q) { if (q.error) throw new Error(friendly(q.error)); return q.data; }); },
         data: function (dt) { return seCall(id, 'data_json', { p_date: dt, p_all: false }); }
-      }).then(function (n) { res.jeN = (res.jeN || 0) + n; });
+      } });
     }).catch(function (e) { res.skipped += g.it.length; res.notes.push((x.name || x.label) + ': ' + (/se_save_rows|schema cache|Could not find/i.test(e.message || '') ? 'the Admin of this division must run the new SQL (STEP 134) once.' : e.message)); });
   })).then(function () { return res; });
 }
@@ -4504,9 +4504,9 @@ function jeHistMake(cnt, ok) {
 }
 /* rows -> Promise(history): numbers seen with 2+ JE names are checked against the 1912 data first (a real JE number can be on a PR whose
    1912 JE differs from the PR's JE name) */
-function jeHistBuild(rows) {
+function jeHistBuild(rows, full) {
   var pre = {}; (rows || []).forEach(function (st) { var nm = jeNm(st[10]), raw = pasteMob(st[11]); if (raw && nm && nm.length >= 3) (pre[raw] || (pre[raw] = {}))[nm] = 1; });
-  var need = (rows || []).filter(function (st) { return !!pasteMob(st[11]); });      // every PR with a number: its complaint's 1912 JE is read (to know whose number it is)
+  var need = (rows || []).filter(function (st) { var raw = pasteMob(st[11]); return raw && (full || Object.keys(pre[raw] || {}).length > 1 || (d2i(normDate(st[9])) || '') >= JE_HIST_FROM); });   // daily check (full): every PR with a number
   var keys = typeof dtrKey === 'function' ? need.map(function (st) { return dtrKey(st[7]); }).filter(Boolean) : [];
   return (keys.length && typeof dtrOn === 'function' && dtrOn() ? dtrPrep(keys).catch(function () { }) : Promise.resolve()).then(function () {
     var cnt = {}; jeHistAdd(rows, cnt);
@@ -4534,8 +4534,12 @@ function jeAutoFill(part, res, io) {     // io (SE Workshop: one division server
   if (!res) return Promise.resolve(0);
   var dk = [], any = false; part.forEach(function (it) { if (!String(it.r[11] || '').trim()) { any = true; var k = typeof dtrKey === 'function' ? dtrKey(it.r[7]) : ''; if (k) dk.push(k); } });
   if (!any) return Promise.resolve(0);
-  JEH = null; try { localStorage.removeItem('tt_jeh5_' + (ME && ME.id || '')); } catch (e) { }   // the history must include what was just saved
   return Promise.all([dk.length && typeof dtrOn === 'function' && dtrOn() ? dtrPrep(dk).catch(function () { }) : null, jeHistLoad()]).then(function () { return jeFillNow(part, res, io); }).catch(function () { return 0; });
+}
+function jeRunJobs(jobs) {           // one after the other (the history is loaded once)
+  var n = 0, i = 0;
+  function nx() { var j = jobs[i++]; if (!j) return Promise.resolve(n); return jeAutoFill(j.part, j.res, j.io).then(function (k) { n += k || 0; return nx(); }, function () { return nx(); }); }
+  return nx();
 }
 function jeFillNow(part, res, io) {
   io = io || { save: function (it) { return rpc('save_rows', { p_items: it }); }, data: function (d) { return rpc('data_json', { p_date: d, p_all: false }); } };
@@ -4620,7 +4624,7 @@ function jeSweep() {
   var one = function (load, save) {
     return load().then(function (d) {
       var all = (d && d.rows) || []; if (!all.length) return 0;
-      return jeHistBuild(all).then(function (H) {
+      return jeHistBuild(all, true).then(function (H) {
       var bad = {}; H['#bad'].forEach(function (m) { bad[m] = 1; });
       var oldBad = (JEH && JEH.m && JEH.m['#bad']) || []; JEH = { at: Date.now(), m: Object.assign({}, (JEH && JEH.m) || {}, H) }; JEH.m['#bad'] = oldBad.concat(H['#bad']);
       var rows = all.filter(function (st) { var m = pasteMob(st[11]); return !/DUPLICATE|WRONG/i.test(st[12] || '') && (!String(st[11] || '').trim() || !jeGood(st[11]) || bad[m] || (m && jeOwnerOther(m, st[10]))); });
@@ -4652,18 +4656,23 @@ $('xgo').onclick = function () {
     + (fix.mob ? '<br>' + fix.mob + ' mobile number(s) were not 10 digits (e.g. ' + fix.mobEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '')
     + (fix.dt ? '<br>' + fix.dt + ' issue / replacement / return date(s) were not valid DD.MM.YYYY (e.g. ' + fix.dtEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '');
   var diag = pasteDiag(items);
-  var b = $('xgo'), tot = { added: 0, updated: 0, same: 0, skipped: 0, datefix: 0 }, notes = [], pos = 0, B = 500;
+  var b = $('xgo'), tot = { added: 0, updated: 0, same: 0, skipped: 0, datefix: 0 }, notes = [], pos = 0, B = 500, JOBS = [];
   busy(b, true, 'Saving...');
   (function next() {
     if (pos >= items.length) {
       busy(b, false); cclear();
-      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped.' + (tot.jeN ? '<br>JE mobile filled (1912 complaint / earlier PRs of the same JE): ' + tot.jeN + ' PR(s) (it can still be changed in the sheet).' : '') + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
-      return loadData();
+      msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped.' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
+      loadData();
+      if (JOBS.length) {        // JE mobile: AFTER the save, in the background (the paste is already finished)
+        var xm = $('xmsg'), line = document.createElement('div'); line.className = 'muted'; line.style.marginTop = '4px'; line.textContent = 'Filling JE mobile from the 1912 data / earlier PRs... (you can close this window)'; xm.appendChild(line);
+        jeRunJobs(JOBS).then(function (n) { line.textContent = n ? 'JE mobile filled (1912 complaint / earlier PRs of the same JE): ' + n + ' PR(s) - it can still be changed in the sheet.' : 'JE mobile: nothing more to fill.'; if (n) { cclear(); loadData(); } });
+      }
+      return;
     }
     var part = items.slice(pos, pos + B), base = pos; pos += B;
     msg('xmsg', 'Saving ' + Math.min(pos, items.length) + ' of ' + items.length + '...', 'info');
-    (ME && ME.role === 'se' ? sePasteSave(part) : rpc('save_rows', { p_items: part }).then(function (res) { return jeAutoFill(part, res).then(function (n) { res.jeN = n; return res; }); })).then(function (res) {
-      ['added', 'updated', 'same', 'skipped', 'datefix', 'jeN'].forEach(function (x) { tot[x] = (tot[x] || 0) + (res[x] || 0); });
+    (ME && ME.role === 'se' ? sePasteSave(part) : rpc('save_rows', { p_items: part }).then(function (res) { res.jeJobs = [{ part: part, res: res }]; return res; })).then(function (res) {
+      ['added', 'updated', 'same', 'skipped', 'datefix'].forEach(function (x) { tot[x] = (tot[x] || 0) + (res[x] || 0); }); JOBS = JOBS.concat(res.jeJobs || []);
       res.notes.forEach(function (n) { notes.push(n.replace(/^Line (\d+)/, function (_, a) { return 'Line ' + lines[base + (+a) - 1]; })); });
       next();
     }).catch(function (e) { busy(b, false); msg('xmsg', 'Stopped after ' + base + ' rows: ' + esc(e.message), 'err'); });
