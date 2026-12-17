@@ -12124,7 +12124,7 @@ function bpHistLoad(force) {
   }
   BPH.st = 1; var map = {}, n = 0, raw = 0, info = [], to = d2i(fmt(new Date()));
   var add = function (r) { if (!r || !r[8]) return; var d = d2i(r[9]) || ''; if (d && d < BP_FROM) return; raw++; var k = bpLocKey(r[0], r[2], r[4], r[5]); if (!k) return; n++; (map[k] || (map[k] = [])).push([d, String(r[8] || ''), String(r[7] || ''), String(r[4] || ''), String(r[5] || ''), String(r[0] || ''), String(r[2] || ''), String(r[1] || '')]); };
-  var one = function (call) { var off = 0, got = 0; return (function pg() { return call({ p_metric: 6, p_date: null, p_from: BP_FROM, p_to: to, p_limit: 2000, p_offset: off }).then(function (d) { var rows = (d && d.rows) || []; got += rows.length; rows.forEach(add); off += 2000; return rows.length === 2000 && off < 200000 ? pg() : got; }); })(); };
+  var one = function (call) { var off = 0, got = 0; return (function pg() { return call({ p_metric: 6, p_date: to, p_from: BP_FROM, p_to: to, p_limit: 2000, p_offset: off }).then(function (d) { var rows = (d && d.rows) || []; got += rows.length; rows.forEach(add); off += 2000; return rows.length === 2000 && off < 200000 ? pg() : got; }); })(); };
   var jobs = [];
   if (isSe) Object.keys(SE.byId || {}).forEach(function (id) {
     var x = SE.byId[id], nm = x.label || x.name || id; if (!x || !SE.cl[id] || !x.perms) { info.push(nm + ': not reachable'); return; }
@@ -12296,9 +12296,37 @@ function bpMarkOpen(uc) {
   if ($('bpmkx')) $('bpmkx').onclick = function () { if (confirm('Remove the work done mark of ' + b.place + '?')) save(''); };
   $('bpov').classList.remove('hide'); setTimeout(function () { $('bpmd1').focus(); }, 50);
 }
+/* WHO SEES WHAT: everyone sees only the circles of his own area = the circles whose divisions his PRs (since 01.04.2025, the same PRs he
+   can see in the app: own workshop / division, the SE all divisions shared with him) belong to. Only the App Creator and DISCOM see all. */
+var BPAR = { key: '', set: null, n: 0 };
+function bpAllArea() { return !!ME && (ME.role === 'creator' || ME.role === 'discom'); }
+function bpAreaSet() {
+  if (bpAllArea()) return 'all';
+  if (BP.st !== 2 || BPH.st !== 2) return null;
+  var key = BP.ver + '|' + BPH.at; if (BPAR.key === key) return BPAR.set;
+  bpGroups(); var pairs = {}, byDiv = {}, set = {}, hit = {};      // a circle is the user's when one of his PRs has the SAME division AND substation there (Lalganj Pratapgarh is not Lalganj Azamgarh)
+  var addP = function (d, ss) { if (d && ss) pairs[d + '\u0001' + ss] = [d, ss]; };
+  Object.keys(BPH.map).forEach(function (k) { BPH.map[k].forEach(function (h) { addP(h[7], h[6]); }); });
+  (DROWS || []).forEach(function (r) { if (r.k && r.c) addP(r.c[1], r.c[2]); });
+  BP.rows.forEach(function (b) { (byDiv[b.division] || (byDiv[b.division] = [])).push(b); });
+  var dv = {}; Object.keys(pairs).forEach(function (k) { var p = pairs[k]; (dv[p[0]] || (dv[p[0]] = [])).push(bpSsKey(p[1])); });
+  Object.keys(dv).forEach(function (d) {
+    Object.keys(byDiv).forEach(function (bd) {
+      if (!bpDivOk(d, bd)) return;
+      byDiv[bd].forEach(function (b) { var g = hit[b.gc] || (hit[b.gc] = {}); if (g[b.gs]) return; if (dv[d].some(function (sk) { return bpSsMatch(sk, b.ssk); })) g[b.gs] = 1; });
+    });
+  });
+  Object.keys(hit).forEach(function (g) { if (Object.keys(hit[g]).length >= 2) set[g] = 1; });      // at least 2 substations of that circle: one same name by chance is not enough
+  BPAR = { key: key, set: set, n: Object.keys(set).length }; return set;
+}
 function bpTabDraw() {
   var s = $('t-bp'); if (!s || BP.st !== 2) return;
-  bpGroups(); var G = BP.grp, R = BP.rows, PRM = BPT.pr || {}, yr = (R[0] && R[0].yr) || '2026-27', q = BPT.q.toUpperCase(), fail = !!BPT.pr;
+  bpGroups(); var AR = bpAreaSet();
+  if (AR !== 'all' && (!AR || !BPAR.n)) {
+    s.innerHTML = '<div class="card"><h2 style="margin:0">Approved DTs</h2><div class="' + (AR ? 'msg err' : 'muted') + '" style="margin-top:8px">' + (AR ? 'Your area could not be found: no PR of your workshop since 01.04.2025 matches a division of the approved list.' : BPH.st === 3 && BPH.err !== 'divisions not ready' ? 'Your area could not be found (' + esc(BPH.err) + '). Press Refresh (top right) to try again.' : 'Finding your area (circles of your workshops)...') + '</div></div>';
+    return;
+  }
+  var G = BP.grp, R = AR === 'all' ? BP.rows : BP.rows.filter(function (b) { return AR[b.gc]; }), PRM = BPT.pr || {}, yr = (R[0] && R[0].yr) || '2026-27', q = BPT.q.toUpperCase(), fail = !!BPT.pr;
   var inArea = function (b) { return (!BPT.z || b.gz === BPT.z) && (!BPT.c || b.gc === BPT.c) && (!BPT.d || b.gd === BPT.d) && (!BPT.s || b.gs === BPT.s); };
   var A = R.filter(function (b) { if (!inArea(b)) return false; if (BPT.only && !PRM[b.uc]) return false; return !q || [b.uc, b.zone, b.circle, b.division, b.ss, b.place, b.cap, b.work].join(' ').toUpperCase().indexOf(q) >= 0; });
   var n = { 1: 0, 2: 0, 3: 0, 4: 0 }; A.forEach(function (b) { n[b.k]++; });
@@ -12328,16 +12356,16 @@ function bpTabDraw() {
     list.sort(function (x, y) { return G.lab[lvk][x] < G.lab[lvk][y] ? -1 : 1; });
     return '<option value="">' + all + '</option>' + list.map(function (k) { return '<option value="' + esc(k) + '"' + (val === k ? ' selected' : '') + '>' + esc(G.lab[lvk][k]) + '</option>'; }).join('');
   };
-  var crumbs = [['', 'PUVVNL']]; if (BPT.z) crumbs.push(['z', G.lab.gz[BPT.z]]); if (BPT.c) crumbs.push(['c', G.lab.gc[BPT.c]]); if (BPT.d) crumbs.push(['d', G.lab.gd[BPT.d]]); if (BPT.s) crumbs.push(['s', G.lab.gs[BPT.s]]);
+  var crumbs = [['', AR === 'all' ? 'PUVVNL' : 'MY AREA']]; if (BPT.z) crumbs.push(['z', G.lab.gz[BPT.z]]); if (BPT.c) crumbs.push(['c', G.lab.gc[BPT.c]]); if (BPT.d) crumbs.push(['d', G.lab.gd[BPT.d]]); if (BPT.s) crumbs.push(['s', G.lab.gs[BPT.s]]);
   var src = BP.src === 'server' ? 'uploaded ' + (BP.at ? i2d(String(BP.at).slice(0, 10)) : '') + (BP.by ? ' by ' + BP.by : '') : BP.src === 'device' ? 'this device only (not saved)' : 'list that comes with the app';
   var h = '<div class="card bptab"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Approved DTs</h2>' +
     (bpCanUpload() ? '<label class="btn sec sm" style="margin:0;cursor:pointer">Upload approved list (Excel)<input type="file" id="bpup" accept=".xlsx,.xlsm,.pdf" hidden></label>' + (BP.src === 'server' ? '<button class="btn sec sm" id="bpdef" type="button">Use the list that comes with the app</button>' : '') : '') +
-    '<span class="muted" style="font-size:12px">' + esc(BP.name || 'Approved list') + ' &middot; ' + R.length.toLocaleString('en-IN') + ' places &middot; ' + esc(src) + '</span></div><div id="bpmsg">' + (BPT.flash && Date.now() - BPT.flash[2] < 6e4 ? '<div class="msg ' + BPT.flash[1] + '">' + esc(BPT.flash[0]) + '</div>' : '') + '</div>' +
+    '<span class="muted" style="font-size:12px">' + esc(BP.name || 'Approved list') + ' &middot; ' + (AR === 'all' ? R.length.toLocaleString('en-IN') + ' places' : 'your area: ' + BPAR.n + ' circle(s), ' + R.length.toLocaleString('en-IN') + ' places') + ' &middot; ' + esc(src) + '</span></div><div id="bpmsg">' + (BPT.flash && Date.now() - BPT.flash[2] < 6e4 ? '<div class="msg ' + BPT.flash[1] + '">' + esc(BPT.flash[0]) + '</div>' : '') + '</div>' +
     '<div class="bpkp">' + [1, 2, 3, 4].map(function (k) { return '<a href="#" data-bpk="' + k + '"' + (BPT.k === String(k) ? ' class="on"' : '') + '><small>' + BPKN[k] + ' ' + yr + '</small><b>' + n[k].toLocaleString('en-IN') + '</b></a>'; }).join('') +
     '<a href="#" data-bps="*" data-col="done" class="d"><small>Work done (installed / enhanced)</small><b>' + doneN(L).toLocaleString('en-IN') + ' <span>/ ' + L.length.toLocaleString('en-IN') + ' &middot; ' + pct(doneN(L), L.length) + '%</span></b></a>' +
     '<a href="#" data-bpo="1" class="g' + (BPT.only ? ' on' : '') + '"><small>Approved places where a DT failed since 01.04.2025</small><b>' + (fail ? failN(A.filter(function (b) { return !BPT.k || String(b.k) === BPT.k; }))[0].toLocaleString('en-IN') : (BPH.err ? '-' : '&hellip;')) + '</b></a></div>' +
     '<div class="bpflt">' +
-    '<select id="bpz">' + opt('gz', BPT.z, 'PUVVNL (all zones)') + '</select>' +
+    '<select id="bpz">' + opt('gz', BPT.z, AR === 'all' ? 'PUVVNL (all zones)' : 'My area (all zones)') + '</select>' +
     '<select id="bpc"' + (BPT.z ? '' : ' disabled') + '>' + opt('gc', BPT.c, 'All circles', function (b) { return b.gz === BPT.z; }) + '</select>' +
     '<select id="bpd"' + (BPT.c ? '' : ' disabled') + '>' + opt('gd', BPT.d, 'All divisions', function (b) { return b.gc === BPT.c; }) + '</select>' +
     '<select id="bpss"' + (BPT.d ? '' : ' disabled') + '>' + opt('gs', BPT.s, 'All substations', function (b) { return b.gd === BPT.d; }) + '</select>' +
