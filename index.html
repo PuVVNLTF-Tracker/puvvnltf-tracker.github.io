@@ -11961,7 +11961,7 @@ function bpLev(a, b) {                // normalized Levenshtein similarity 0..1
   for (i = 1; i <= la; i++) { cur = [i]; for (j = 1; j <= lb; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
   return 1 - prev[lb] / Math.max(la, lb);
 }
-function bpTs(a, b) { if (a === b) return 1; if (Math.min(a.length, b.length) / Math.max(a.length, b.length) < 0.75) return 0; return bpLev(a, b); }
+function bpTs(a, b) { if (a === b) return 1; if (a.charAt(0) !== b.charAt(0)) return 0; if (Math.min(a.length, b.length) / Math.max(a.length, b.length) < 0.75) return 0; return bpLev(a, b); }
 function bpOrg(s) {                   // zone / circle / division -> { n: number, x: [names] }
   var n = null, x = []; bpT(s).forEach(function (t) {
     if (BPROM[t] && n === null) { n = BPROM[t]; return; } if (/^\d{1,2}$/.test(t) && n === null) { n = String(+t); return; }
@@ -12078,20 +12078,25 @@ function bpDivOk(d, bd, d2) {
 var BPSSC = {};
 function bpSsPool(ss) {
   var k = String(ss || '').toUpperCase().trim(); if (BPSSC[k] && BPSSC[k].v === BP.ver) return BPSSC[k].L;
-  var sk = bpSsKey(ss), L = []; if (sk.length) Object.keys(BP.ssg).forEach(function (g) { var G = BP.ssg[g]; if (g && bpSsMatch(sk, G.k)) L = L.concat(G.L); });
+  if (!BP.ssb || BP.ssb.v !== BP.ver) { var bk = { v: BP.ver }; Object.keys(BP.ssg).forEach(function (g) { if (g) (bk[g.charAt(0)] || (bk[g.charAt(0)] = [])).push(g); }); BP.ssb = bk; }
+  var sk = bpSsKey(ss), L = []; if (sk.length) (BP.ssb[sk.join('').charAt(0)] || []).forEach(function (g) { var G = BP.ssg[g]; if (bpSsMatch(sk, G.k)) L = L.concat(G.L); });
   BPSSC[k] = { v: BP.ver, L: L }; return L;
 }
-function bpMatch(c, cmp) {             // c = row (0 ws, 1 division, 2 substation, 4 place, 5 capacity, 7 complaint); cmp = 1912 record or null
+function bpRowPrep(b) { if (b.ban0) return; b.ban0 = bpAdm(b.ss, b.division, b.circle, b.zone, b.district); b.bt0 = b.pt.filter(function (t) { return t.length >= 4 && !b.ban0[t]; }); }
+function bpMatch(c, cmp, nocache) {    // c = row (0 ws, 1 division, 2 substation, 4 place, 5 capacity, 7 complaint); cmp = 1912 record or null
   if (BP.st !== 2) return null;
   var key = [c[1], c[2], c[4], c[5], cmp ? 1 : 0, c[7]].join('|'); if (BP.cache[key]) return BP.cache[key];
+  var banP = bpAdm(c[2], c[1], cmp && cmp.ds, cmp && cmp.sb, cmp && cmp.ss, cmp && cmp.dv);
+  var P0 = bpPt(String(c[4] || '').replace(/\(\d+\)/g, '')).filter(function (t) { return !banP[t]; }), A0 = cmp ? bpPt(bpAddr(cmp.ad)).filter(function (t) { return !banP[t]; }) : [];
+  if (!P0.length && !A0.length) { var r0 = { cls: 'no', t: 'NOT APPROVED', hit: null, all: [] }; if (!nocache) BP.cache[key] = r0; return r0; }
   var zone = cmp && cmp.z, circle = cmp && cmp.c, div2 = cmp && cmp.dv;
   var cand = function (div, ss) { return bpSsPool(ss).filter(function (b) { return bpDivOk(div, b.division, div2) && !(zone && b.zone && !bpOrgMatch(zone, b.zone)) && !(circle && b.circle && !bpOrgMatch(circle, b.circle)); }); };
   var C = cand(c[1], c[2]); if (!C.length && cmp && cmp.ss) C = cand(cmp.dv || c[1], cmp.ss);
   var pc = bpCapOf(c[5]), hits = [];
   C.forEach(function (b) {
-    var ban = bpAdm(c[2], b.ss, b.division, b.circle, b.zone, b.district, c[1], cmp && cmp.ds, cmp && cmp.sb, cmp && cmp.ss, cmp && cmp.dv);
-    var P = bpPt(String(c[4] || '').replace(/\(\d+\)/g, '')).filter(function (t) { return !ban[t]; }), A = cmp ? bpPt(bpAddr(cmp.ad)).filter(function (t) { return !ban[t]; }) : [];
-    var bt = b.pt.filter(function (t) { return !ban[t] && t.length >= 4; }); if (!bt.length || (!P.length && !A.length)) return;
+    bpRowPrep(b); var bb = b.ban0;
+    var P = P0.filter(function (t) { return !bb[t]; }), A = A0.filter(function (t) { return !bb[t]; });
+    var bt = b.bt0.filter(function (t) { return !banP[t]; }); if (!bt.length || (!P.length && !A.length)) return;
     var tot = 0, got = 0, main = bt[0], hs = [];
     bt.forEach(function (t) { tot += bpIdf(t); if (bpIdf(t) > bpIdf(main)) main = t; });
     bt.forEach(function (t) {
@@ -12106,7 +12111,7 @@ function bpMatch(c, cmp) {             // c = row (0 ws, 1 division, 2 substatio
   var top = hits[0], res;
   if (top && top.ok) res = { cls: top.sure ? 'ok' : 'chk', t: (top.sure ? '' : 'POSSIBLE: ') + top.b.kind + ' UC-' + top.b.uc, hit: top, all: hits };
   else res = { cls: 'no', t: 'NOT APPROVED', hit: top || null, all: hits };
-  BP.cache[key] = res; return res;
+  if (!nocache) BP.cache[key] = res; return res;
 }
 
 /* ---------- FREQ DAMAGE CNT: PR history since 01.04.2025 (Summary list: all PRs of the PR-date period, wrong / duplicate PRs left out) ---------- */
@@ -12236,19 +12241,23 @@ $('dt').addEventListener('click', function (e) {
 /* ---------- Approved DTs tab ---------- */
 var BPT = { q: '', k: '', z: '', c: '', d: '', s: '', only: false, show: 300, sel: null, pr: null, prAt: 0, busy: false };
 function bpCanUpload() { return !!ME && (ME.role === 'admin' || ME.role === 'creator'); }
-function bpPrMap() {                   // approved list entry -> PRs (since 01.04.2025) found at that place; worked out in small steps
+function bpPrMap() {                   // approved list entry -> PRs (since 01.04.2025) found at that place; worked out in small time slices (the page stays usable)
   if (BPT.busy || BP.st !== 2 || BPH.st !== 2) return;
   if (BPT.pr && BPT.prAt === BPH.at && BPT.prV === BP.ver) return;
-  BPT.busy = true; var keys = Object.keys(BPH.map), i = 0, out = {};
+  var ck = 'tt_bppr2_' + (ME && ME.id || ''), sig = [BP.name, BP.rows.length, BP.at, BPH.n, new Date().toDateString()].join('|');
+  try { var sv = JSON.parse(localStorage.getItem(ck) || 'null'); if (sv && sv.sig === sig) { var o = {}; Object.keys(sv.m).forEach(function (uc) { sv.m[uc].forEach(function (k) { if (BPH.map[k]) (o[uc] || (o[uc] = [])).push(BPH.map[k]); }); }); BPT.pr = o; BPT.prAt = BPH.at; BPT.prV = BP.ver; if (CURTAB === 'bp') bpTabDraw(); return; } } catch (e) { }
+  BPT.busy = true; BPT.prog = 0; var keys = Object.keys(BPH.map), i = 0, out = {}, outK = {};
   (function step() {
-    var end = Math.min(keys.length, i + 250);
-    for (; i < end; i++) {
-      var L = BPH.map[keys[i]], h = L[L.length - 1], m = bpMatch([h[5], h[7], h[6], '', h[3], h[4], '', ''], null);
-      if (m && m.cls !== 'no' && m.hit) (out[m.hit.b.uc] || (out[m.hit.b.uc] = [])).push(L);
+    var t0 = Date.now();
+    while (i < keys.length && Date.now() - t0 < 40) {
+      var L = BPH.map[keys[i]], h = L[L.length - 1], m = bpMatch([h[5], h[7], h[6], '', h[3], h[4], '', ''], null, true);
+      if (m && m.cls !== 'no' && m.hit) { var uc = m.hit.b.uc; (out[uc] || (out[uc] = [])).push(L); (outK[uc] || (outK[uc] = [])).push(keys[i]); }
+      i++;
     }
-    if (i < keys.length && CURTAB === 'bp') return setTimeout(step, 0);
-    BPT.busy = false; if (i < keys.length) return;
-    BPT.pr = out; BPT.prAt = BPH.at; BPT.prV = BP.ver; if (CURTAB === 'bp') bpTabDraw();
+    if (i < keys.length) { var pg = Math.floor(i * 100 / keys.length); if (pg !== BPT.prog) { BPT.prog = pg; var e = document.getElementById('bpprog'); if (e) e.textContent = pg + '%'; } return setTimeout(step, 5); }
+    BPT.busy = false; BPT.pr = out; BPT.prAt = BPH.at; BPT.prV = BP.ver;
+    try { localStorage.setItem(ck, JSON.stringify({ sig: sig, m: outK })); } catch (e2) { }
+    if (CURTAB === 'bp') bpTabDraw();
   })();
 }
 function bpTab(force) {
@@ -12373,7 +12382,7 @@ function bpTabDraw() {
     '<label class="bpchk"><input type="checkbox" id="bpo"' + (BPT.only ? ' checked' : '') + '> Only places where a DT failed</label>' +
     '<input type="text" id="bpq" placeholder="Search place, UC, substation" value="' + esc(BPT.q) + '"><button class="btn sec sm" id="bpxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="bpsp" type="button">Print / PDF</button></div>' +
     '<div class="bpcr">' + crumbs.map(function (c, i) { return i === crumbs.length - 1 ? '<b>' + esc(c[1]) + '</b>' : '<a href="#" data-bpcr="' + c[0] + '">' + esc(c[1]) + '</a>'; }).join(' &rsaquo; ') +
-    ' <span class="muted">&middot; ' + (BPT.k ? BPKN[BPT.k] + ' ' + yr + ' by capacity' : 'all 4 lists') + (BPT.only ? ' &middot; only places where a DT failed' : '') + (fail ? '' : BPH.st === 3 && BPH.err !== 'divisions not ready' ? ' &middot; DT failures could not be counted: ' + esc(BPH.err) : ' &middot; <i>counting DT failures...</i>') + '</span></div>' +
+    ' <span class="muted">&middot; ' + (BPT.k ? BPKN[BPT.k] + ' ' + yr + ' by capacity' : 'all 4 lists') + (BPT.only ? ' &middot; only places where a DT failed' : '') + (fail ? '' : BPH.st === 3 && BPH.err !== 'divisions not ready' ? ' &middot; DT failures could not be counted: ' + esc(BPH.err) : ' &middot; <i>counting DT failures... <b id="bpprog">' + (BPT.busy ? (BPT.prog || 0) + '%' : '') + '</b></i>') + '</span></div>' +
     (BPH.st === 2 ? '<div class="muted bpbase">DT failed = places of this list where a PR came since 01.04.2025 (same zone, circle, division, substation and place; checked ' + (BPH.raw || 0).toLocaleString('en-IN') + ' PRs' + (BPH.info && BPH.info.length && ME && ME.role === 'se' ? ': ' + esc(BPH.info.join(' · ')) : '') + ').</div>' : '') +
     (BPT.s ? '' : '<div class="gwrap bpwrap">' + sum + '</div>') + '<div id="bplist"></div></div>';
   var keep = document.activeElement && document.activeElement.id === 'bpq';
