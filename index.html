@@ -3425,7 +3425,7 @@ $('brf').onclick = function () {
   try { if (typeof DTR !== 'undefined' && DTR) { DTR.tried = {}; DTR.map = {}; DTR.at = 0; DTR.full = null; } } catch (e) { }
   var t = CURTAB, nb = document.querySelector('nav button[data-t="' + t + '"]');
   if (t === 'sum') return loadSummary(true);
-  try { BPH.st = 0; BP.cache = {}; BPD.st = 0; } catch (e) { }
+  try { BPH.st = 0; BP.cache = {}; BPD.st = 0; BPN.st = 0; } catch (e) { }
   if (t === 'bp') return bpTab(true);
   if (t === 'data') return loadData(true);
   if (t === 'drv') return drvLoad();
@@ -4231,7 +4231,7 @@ $('dxl').onclick = function () {
   var b = $('dxl'); busy(b, true, '...');
   dtrPrExtra().then(function (E) {
     busy(b, false);
-    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [DCOL.map(function (c) { return c[1]; }).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION'])].concat(v.map(function (r) { return DCOL.map(function (c) { return (c[0] === 26 || c[0] === 27) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]; }).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '']); })), hdr: 1, freeze: true }]);
+    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [[].concat.apply([], DCOL.map(function (c) { return c[0] === 27 ? [c[1], 'APPROVAL REMARK'] : [c[1]]; })).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION'])].concat(v.map(function (r) { return [].concat.apply([], DCOL.map(function (c) { return c[0] === 27 && typeof bpTxt === 'function' ? [bpTxt(r, 27), bpSkip(r) ? '' : bpNoteTxt(r.c)] : [(c[0] === 26) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]]; })).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '']); })), hdr: 1, freeze: true }]);
   });
 };
 /* INDENT TIME, GATE OUT STATUS, FUNCTIONAL LOCATION: not kept in this app (no new database column, no SQL). They are read, only for the Excel download,
@@ -11906,6 +11906,10 @@ $('dt').addEventListener('click', function (e) {
 #bpov .dper a{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px;height:38px;padding:0 10px;border-radius:10px;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
 #bpov .dper a.c{background:#dbeafe;color:#1e40af}#bpov .dper a.w{background:#dcfce7;color:#166534}#bpov .dper .nm{font-size:12px;color:#9ca3af}
 #bpov .bpmsg small{display:block;font-size:11px;color:#6b7280;margin:10px 2px 4px}#bpov .bpmsg div{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:8px 10px;font-size:12.5px;white-space:pre-line;color:#064e3b}
+#bpov .bpnote{border:1px solid #e5e7eb;border-radius:12px;padding:10px 12px;background:#fbfdff}#bpov .bpopt{display:block;font-size:13px;margin:3px 0;cursor:pointer}
+#bpov .bpst{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:8px 0 4px 22px}#bpov .bpst label{font-size:12px;font-weight:700;color:#475569;display:flex;flex-direction:column;gap:3px}
+#bpov .bpnow{font-weight:700;font-size:13px;margin-bottom:6px}#bpov .bpnow.ok{color:#15803d}#bpov .bpnow.no{color:#b91c1c}#bpov .bpnow small{font-weight:400;color:#64748b}
+.gt td.bpc .bpk1{color:#16a34a;font-weight:900;font-size:12px}.gt td.bpc .bpk0{color:#dc2626;font-weight:900;font-size:12px}
 #bpov .bpoth{font-size:12.5px;color:#334155}
 #t-bp .bpkp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
 #t-bp .bpkp a{display:block;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;text-decoration:none;color:#0f172a}#t-bp .bpkp a.on{outline:2px solid #3b5bdb}
@@ -12090,7 +12094,8 @@ function bpMatch(c, cmp, nocache) {    // c = row (0 ws, 1 division, 2 substatio
   var P0 = bpPt(String(c[4] || '').replace(/\(\d+\)/g, '')).filter(function (t) { return !banP[t]; }), A0 = cmp ? bpPt(bpAddr(cmp.ad)).filter(function (t) { return !banP[t]; }) : [];
   if (!P0.length && !A0.length) { var r0 = { cls: 'no', t: 'NOT APPROVED', hit: null, all: [] }; if (!nocache) BP.cache[key] = r0; return r0; }
   var zone = cmp && cmp.z, circle = cmp && cmp.c, div2 = cmp && cmp.dv;
-  var cand = function (div, ss) { return bpSsPool(ss).filter(function (b) { return bpDivOk(div, b.division, div2) && !(zone && b.zone && !bpOrgMatch(zone, b.zone)) && !(circle && b.circle && !bpOrgMatch(circle, b.circle)); }); };
+  bpGroups(); var dcan = bpDivCanon(c[1]) || (div2 ? bpDivCanon(div2) : '');
+  var cand = function (div, ss) { return bpSsPool(ss).filter(function (b) { return (bpDivOk(div, b.division, div2) || (dcan && b.gdl === dcan)) && !(zone && b.zone && !bpOrgMatch(zone, b.zone)) && !(circle && b.circle && !bpOrgMatch(circle, b.circle)); }); };
   var C = cand(c[1], c[2]); if (!C.length && cmp && cmp.ss) C = cand(cmp.dv || c[1], cmp.ss);
   var pc = bpCapOf(c[5]), hits = [];
   C.forEach(function (b) {
@@ -12212,10 +12217,28 @@ function bpCell(r, kind, ri) {
   }
   var m = bpMatch(r.c, bpCmpOf(r.c)); r.c[27] = m ? m.t : '';
   if (!m) return '<td class="gc lk bpc"><span class="bpw">' + (BP.st === 1 ? '&hellip;' : '') + '</span></td>';
-  return '<td class="gc lk bpc"><a href="#" class="bps bps-' + m.cls + '" data-ri="' + ri + '">' + esc(m.t) + '</a></td>';
+  var nt = m.cls !== 'no' ? bpNoteOf(r.c) : null;
+  return '<td class="gc lk bpc"><a href="#" class="bps bps-' + m.cls + '" data-ri="' + ri + '">' + esc(m.t) + '</a>' + (nt ? (+nt[0] === 1 ? ' <span class="bpk1" title="' + esc(bpNoteTxt(r.c)) + '">&#10004;</span>' : ' <span class="bpk0" title="' + esc(bpNoteTxt(r.c)) + '">&#10008;</span>') : '') + '</td>';
 }
 function bpRedraw() { if (CURTAB === 'data' && typeof drawData === 'function' && !(typeof DSAVING !== 'undefined' && DSAVING)) { var el = document.activeElement, inGrid = el && $('dt').contains(el) && el.tagName === 'INPUT'; if (!inGrid) drawData(); } }
-function bpSheetPrep() {               // called when the Data Sheet is drawn: loads the list and the history once, then draws the two columns
+/* ACTION ON AN APPROVED PR (SQL STEP 142): workshop|PR -> [opt, store PR, store PR date, UC, by, at]. 1 Indent received for store, 2 Indent not received,
+   3 Approved location is different, 4 TF not available. Own server + (SE) every division that shares Summary / Data Sheet. */
+var BPN = { st: 0, map: {}, at: 0 }, BPNOPT = { 1: 'Indent received for store', 2: 'Indent not received', 3: 'Approved location is different', 4: 'TF not available' };
+function bpNoteLoad() {
+  BPN.st = 1; var map = {}, put = function (a) { (a || []).forEach(function (x) { if (x && x[0] && x[1]) map[String(x[0]).trim() + '|' + String(x[1]).trim()] = [x[2], x[3], x[4], x[5], x[6], x[7]]; }); };
+  var jobs = [rpc('bp_note_list').then(put, function () { })];
+  if (ME && ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) jobs.push(seCall(id, 'bp_note_list', {}).then(put, function () { })); });
+  return Promise.all(jobs).then(function () { BPN.map = map; BPN.st = 2; BPN.at = Date.now(); });
+}
+function bpNoteOf(c) { return BPN.map[String(c[0] || '').trim() + '|' + String(c[8] || '').trim()] || null; }
+function bpNoteTxt(c) { var n = bpNoteOf(c); if (!n) return ''; return BPNOPT[n[0]] + (+n[0] === 1 ? ' - store PR ' + n[1] + (n[2] ? ' dt ' + i2d(n[2]) : '') : ''); }
+function bpNoteCan(c) {                        // -> 'own' | se division id | ''
+  if (ME && (ME.role === 'admin' || ME.role === 'creator' || (ME.role === 'je' && canWrite()))) return 'own';
+  if (ME && ME.role === 'se' && typeof SE !== 'undefined' && SE.map) { var id = SE.map[String(c[0] || '').trim()]; var x = id != null && SE.byId[id]; if (x && x.perms && x.perms.paste) return String(id); }
+  return '';
+}
+function bpSheetPrep() {
+  if (BPN.st === 0 || (BPN.st === 2 && Date.now() - BPN.at > 6e5)) bpNoteLoad().then(bpRedraw);               // called when the Data Sheet is drawn: loads the list and the history once, then draws the two columns
   if (BP.st === 0 || (BP.st === 3 && Date.now() - BP.errAt > 3e5)) bpLoad().then(bpRedraw);           // a failed load is tried again after 5 minutes (no loop)
   if (BPH.st === 0 || (BPH.st === 3 && Date.now() - BPH.errAt > 3e5) || (BPH.st === 2 && Date.now() - BPH.at > 18e5)) bpHistLoad(BPH.st === 2).then(bpRedraw);
 }
@@ -12250,6 +12273,34 @@ function bpFreqCard(r) {
   $('bpfp').onclick = function () { printHtml(title, '<p>' + esc([c[1], '33/11 KV ' + c[2], c[3] ? 'Feeder ' + c[3] : ''].filter(Boolean).join(' · ')) + '</p>' + tbl); };
   $('bpov').classList.remove('hide'); $('bpmd').scrollTop = 0;
 }
+function bpNoteBox(c, b) {
+  var n = bpNoteOf(c), can = bpNoteCan(c), cur = n ? +n[0] : 0;
+  var h = '<div class="bpsec">Action on this approval</div><div class="bpnote">';
+  if (n) h += '<div class="bpnow ' + (cur === 1 ? 'ok' : 'no') + '">' + (cur === 1 ? '&#10004; ' : '&#10008; ') + esc(bpNoteTxt(c)) + '<small> &middot; ' + esc(n[4] || '') + (n[5] ? ' &middot; ' + esc(i2d(String(n[5]).slice(0, 10))) : '') + '</small></div>';
+  if (!can) return h + (n ? '' : '<div class="muted" style="font-size:12px">Not marked yet.</div>') + '</div>';
+  h += [1, 2, 3, 4].map(function (k) { return '<label class="bpopt"><input type="radio" name="bpno" value="' + k + '"' + (cur === k ? ' checked' : '') + '> ' + k + ' - ' + BPNOPT[k] + '</label>'; }).join('') +
+    '<div class="bpst' + (cur === 1 ? '' : ' hide') + '" id="bpst"><label>Store PR number<input type="text" id="bpspr" maxlength="40" value="' + esc(n && n[1] || '') + '"></label><label>Store PR date<input type="text" id="bpsdt" inputmode="numeric" maxlength="10" placeholder="DD.MM.YYYY" value="' + esc(n && n[2] ? i2d(n[2]) : '') + '"></label></div>' +
+    '<div id="bpnm"></div><div class="bar"><button class="btn sm" id="bpns" type="button">Save action</button>' + (n ? '<button class="btn sec sm" id="bpnx" type="button">Clear</button>' : '') + '</div>';
+  return h + '</div>';
+}
+function bpNoteWire(c, b) {
+  if (!$('bpns')) return; var can = bpNoteCan(c);
+  document.querySelectorAll('#bpmd input[name=bpno]').forEach(function (x) { x.onchange = function () { $('bpst').classList.toggle('hide', this.value !== '1'); }; });
+  $('bpsdt').addEventListener('input', function () { var v = dotFmt(this.value); if (v !== this.value) this.value = v; });
+  var save = function (opt) {
+    var spr = opt === 1 ? $('bpspr').value.trim() : '', sd = opt === 1 ? $('bpsdt').value.trim() : '';
+    if (opt === 1 && !spr) return msg('bpnm', 'Write the store PR number.', 'err');
+    if (opt === 1 && !validD(sd)) return msg('bpnm', 'Write the store PR date as DD.MM.YYYY.', 'err');
+    var a = { p_ws: String(c[0] || '').trim(), p_pr: String(c[8] || '').trim(), p_opt: opt || null, p_spr: spr || null, p_sdate: sd ? d2i(sd) : null, p_uc: b ? b.uc : null };
+    var bt = $('bpns'); busy(bt, true, 'Saving...');
+    (can === 'own' ? rpc('bp_note_set', a) : SE.cl[can].rpc('se_bp_note_set', Object.assign({ p_code: SE.byId[can].code }, a)).then(function (r) { if (r.error) throw new Error(friendly(r.error)); return r.data; })).then(function () {
+      var k = a.p_ws + '|' + a.p_pr; if (opt) BPN.map[k] = [opt, spr, a.p_sdate || '', a.p_uc || '', ME.login || ME.display || '', new Date().toISOString()]; else delete BPN.map[k];
+      $('bpov').classList.add('hide'); bpRedraw();
+    }).catch(function (e) { busy(bt, false); msg('bpnm', /bp_note_set|schema cache|Could not find/i.test(e.message || '') ? 'This server needs SQL STEP 142 once before the action can be saved.' : esc(e.message), 'err'); });
+  };
+  $('bpns').onclick = function () { var x = document.querySelector('#bpmd input[name=bpno]:checked'); if (!x) return msg('bpnm', 'Choose one of the 4.', 'err'); save(+x.value); };
+  if ($('bpnx')) $('bpnx').onclick = function () { save(0); };
+}
 function bpApprCard(r) {
   var c = r.c, cmp = bpCmpOf(c), m = bpMatch(c, cmp); if (!m) return; var f = bpFreq(c), nTot = f && f.tot ? f.tot : 0;
   bpOv(); var hd = '<div class="bphd"><span class="bptag bptag-' + m.cls + '">' + esc(m.t) + '</span><button class="btn sec" data-bpx>Close &#10005;</button></div>';
@@ -12261,7 +12312,7 @@ function bpApprCard(r) {
   }
   var b = m.hit.b, aug = b.k === 2 || b.k === 4, capt = bpCapTxt(b);
   var why = 'same zone, circle, division and substation; ' + m.hit.h.map(function (h) { return '"' + h[0] + '" = "' + h[1] + '" (' + (h[2] === 'A' ? 'consumer address' : 'place of damage') + ')'; }).join(', ') + (aug ? '; PR capacity ' + c[5] + ' KVA = capacity before the increase' : '');
-  var kv = [['Unique code', b.uc], ['List', b.kind + ' (sheet "' + b.sheet + '", row ' + b.row + ')'], ['Zone / circle', [b.zone, b.circle].filter(Boolean).join(' / ')], ['Division', b.division], ['Sub-division', b.sdiv], ['District', b.district], ['33/11 KV substation', b.ss + (b.fdr ? ' (feeder code ' + b.fdr + ')' : '')],
+  var kv = [['Unique code', b.uc], ['List', b.kind + ' (sheet "' + b.sheet + '", row ' + b.row + ')'], ['Zone / circle', [b.zone, b.circle].filter(Boolean).join(' / ')], ['Division', b.gdl && bpPh(b.gdl) !== bpPh(String(b.division).toUpperCase()) ? b.gdl + ' (' + b.division + ')' : b.division], ['Sub-division', b.sdiv], ['District', b.district], ['33/11 KV substation', b.ss + (b.fdr ? ' (feeder code ' + b.fdr + ')' : '')],
     ['Place', b.place], ['Approved work', (aug ? 'Capacity increase ' : 'New DT ') + capt], ['Work description', b.work], ['Cost', b.cost ? 'Rs ' + b.cost + ' lakh' : ''], ['Load', b.load ? b.load + (/^\d+(\.\d+)?$/.test(String(b.load)) ? ' A' : '') : ''], ['Consumers', b.cons], ['Justification', b.just], ['Why matched', why]].filter(function (x) { return x[1]; });
   var map = b.lat && b.lon && !isNaN(+b.lat) && !isNaN(+b.lon) ? 'https://maps.google.com/?q=' + b.lat + ',' + b.lon : '';
   var pr = 'PR ' + c[8] + ' dated ' + c[9] + (c[7] ? ' (Complaint ' + c[7] + ')' : '');
@@ -12273,8 +12324,9 @@ function bpApprCard(r) {
   var dn = BPD.map[b.uc];
   $('bpmd').innerHTML = hd + '<h2 class="bpt">' + esc(title) + '</h2>' + (dn ? '<div class="msg ok">' + esc(bpWorkName(b)) + ' on ' + esc(i2d(dn[0])) + (dn[1] ? ' - ' + esc(dn[1]) : '') + '</div>' : '') + (m.cls === 'chk' ? '<div class="msg info">Found only through the consumer address of the complaint, or only part of the name is the same. Please check before acting.</div>' : '') + body +
     (more.length ? '<div class="bpsec">Other entries of this place in the list</div><div class="bpoth">' + more.map(function (h) { return esc(h.b.kind + ' UC-' + h.b.uc + ' · ' + h.b.place + ' · ' + bpCapTxt(h.b)); }).join('<br>') + '</div>' : '') +
-    '<div class="bar" style="margin:8px 0"><button class="btn sec sm" id="bpap">Print / PDF</button></div>' + bpPeople(c, cmp, en, hi);
-  $('bpap').onclick = function () { printHtml(title, '<p><b>' + esc(m.t) + '</b></p>' + body + '<p>PR ' + esc(c[8]) + ' dated ' + esc(c[9]) + ' &middot; ' + esc(c[0]) + '</p>'); };
+    bpNoteBox(c, b) + '<div class="bar" style="margin:8px 0"><button class="btn sec sm" id="bpap">Print / PDF</button></div>' + bpPeople(c, cmp, en, hi);
+  $('bpap').onclick = function () { printHtml(title, '<p><b>' + esc(m.t) + '</b></p>' + body + '<p>PR ' + esc(c[8]) + ' dated ' + esc(c[9]) + ' &middot; ' + esc(c[0]) + '</p>' + (bpNoteTxt(c) ? '<p><b>Action:</b> ' + esc(bpNoteTxt(c)) + '</p>' : '')); };
+  bpNoteWire(c, b);
   $('bpov').classList.remove('hide'); $('bpmd').scrollTop = 0;
 }
 $('dt').addEventListener('click', function (e) {
@@ -12285,7 +12337,7 @@ $('dt').addEventListener('click', function (e) {
 
 /* ---------- Approved DTs tab ---------- */
 var BPT = { q: '', k: '', z: '', c: '', d: '', s: '', only: false, show: 300, sel: null, pr: null, prAt: 0, busy: false };
-function bpCanUpload() { return !!ME && (ME.role === 'admin' || ME.role === 'creator'); }
+function bpCanUpload() { return !!ME && (ME.role === 'admin' || ME.role === 'creator' || ME.role === 'se'); }
 function bpPrMap() {                   // approved list entry -> PRs (since 01.04.2025) found at that place; small time slices, and the answer for every
   if (BPT.busy || BP.st !== 2 || BPH.st !== 2) return;     // place is kept on this device, so next time only new places are checked
   if (BPT.pr && BPT.prAt === BPH.at && BPT.prV === BP.ver) return;
@@ -12414,7 +12466,7 @@ function bpTabDraw() {
   var crumbs = [['', AR === 'all' ? 'PUVVNL' : 'MY AREA']]; if (BPT.z) crumbs.push(['z', G.lab.gz[BPT.z]]); if (BPT.c) crumbs.push(['c', G.lab.gc[BPT.c]]); if (BPT.d) crumbs.push(['d', G.lab.gd[BPT.d]]); if (BPT.s) crumbs.push(['s', G.lab.gs[BPT.s]]);
   var src = BP.src === 'server' ? 'uploaded ' + (BP.at ? i2d(String(BP.at).slice(0, 10)) : '') + (BP.by ? ' by ' + BP.by : '') : BP.src === 'device' ? 'this device only (not saved)' : 'list that comes with the app';
   var h = '<div class="card bptab"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Approved DTs</h2>' +
-    (bpCanUpload() ? '<label class="btn sec sm" style="margin:0;cursor:pointer">Upload approved list (Excel)<input type="file" id="bpup" accept=".xlsx,.xlsm,.pdf" hidden></label>' + (BP.src === 'server' ? '<button class="btn sec sm" id="bpdef" type="button">Use the list that comes with the app</button>' : '') : '') +
+    (bpCanUpload() ? '<label class="btn sec sm" style="margin:0;cursor:pointer">Upload approved list (Excel)<input type="file" id="bpup" accept=".xlsx,.xlsm,.pdf" hidden></label>' + (BP.src === 'server' ? '<button class="btn sec sm" id="bpdef" type="button">Use the list that comes with the app</button>' : '') + (BPT.pack ? '<button class="btn sec sm" id="bpgh" type="button" title="Put this file on GitHub (in place of bp2026.json): then every division and every user gets this list">&#11015; bp2026.json for GitHub</button>' : '') : '') +
     '<span class="muted" style="font-size:12px">' + esc(BP.name || 'Approved list') + ' &middot; ' + (AR === 'all' ? R.length.toLocaleString('en-IN') + ' places' : 'your area: ' + BPAR.n + ' circle(s), ' + R.length.toLocaleString('en-IN') + ' places') + ' &middot; ' + esc(src) + '</span></div><div id="bpmsg">' + (BPT.flash && Date.now() - BPT.flash[2] < 6e4 ? '<div class="msg ' + BPT.flash[1] + '">' + esc(BPT.flash[0]) + '</div>' : '') + '</div>' +
     '<div class="bpkp">' + [1, 2, 3, 4].map(function (k) { return '<a href="#" data-bpk="' + k + '"' + (BPT.k === String(k) ? ' class="on"' : '') + '><small>' + BPKN[k] + ' ' + yr + '</small><b>' + n[k].toLocaleString('en-IN') + '</b></a>'; }).join('') +
     '<a href="#" data-bps="*" data-col="done" class="d"><small>Work done (installed / enhanced)</small><b>' + doneN(L).toLocaleString('en-IN') + ' <span>/ ' + L.length.toLocaleString('en-IN') + ' &middot; ' + pct(doneN(L), L.length) + '%</span></b></a>' +
@@ -12442,6 +12494,7 @@ function bpTabDraw() {
   $('bpo').onchange = function () { BPT.only = this.checked; reset(); bpTabDraw(); };
   var T = null; $('bpq').oninput = function () { var v = this.value; clearTimeout(T); T = setTimeout(function () { BPT.q = v; BPT.show = 300; bpTabDraw(); }, 300); };
   if ($('bpup')) $('bpup').onchange = bpUpload;
+  if ($('bpgh')) $('bpgh').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(BPT.pack)], { type: 'application/json' })); a.download = 'bp2026.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   if ($('bpdef')) $('bpdef').onclick = function () { if (!confirm('Remove the uploaded list from this server and use the list that comes with the app?')) return; rpc('bp_clear').then(function () { bpTab(true); }).catch(function (e) { msg('bpmsg', esc(e.message), 'err'); }); };
   var listRows = function () {                     // the places behind the clicked number (or all of the substation / the search)
     if (!BPT.sel) return (BPT.s || q) ? L : null;
@@ -12480,35 +12533,78 @@ function bpCats(k) {
   var m = {}; BP.rows.forEach(function (b) { if (b.k === k) m[b.cat] = 1; });
   return Object.keys(m).sort(function (x, y) { var a = bpNum(x), b = bpNum(y); return (x === 'OTHER') - (y === 'OTHER') || ((a[0] || 0) - (b[0] || 0)) || ((a[1] || 0) - (b[1] || 0)); });
 }
+/* Zone / circle / division written ONE way (the list writes them many ways). Circle = EDC / EUDC + number + district; its zone comes from the
+   district (so a circle filed under a wrong zone still goes to its own zone). Divisions of Azamgarh zone follow the field names
+   (Rasra = EDD-I Ballia, Ballia Nagar = EDD-II, Bansdih = EDD-III, Bairiya = EDD-IV, Sagari = EDD-II Azamgarh, Lalganj = EDD-III Azamgarh,
+   Phoolpur = EDD-IV Azamgarh, Kaptanganj = EDD-VI Azamgarh, Mau = EDD-I Mau, Kopaganj = EDD-II Mau, Ghosi = EDD-III Mau). */
+var BPCITY2 = [['AZAMGARH', 'AZAMGARH'], ['BALLIA', 'AZAMGARH'], ['MAU', 'AZAMGARH'], ['BASTI', 'BASTI'], ['SANT KABIR NAGAR', 'BASTI'], ['SIDDHARTH NAGAR', 'BASTI'],
+  ['GORAKHPUR', 'GORAKHPUR-I'], ['DEORIA', 'GORAKHPUR-II'], ['KUSHINAGAR', 'GORAKHPUR-II'], ['MAHARAJGANJ', 'GORAKHPUR-II'], ['BHADOHI', 'MIRZAPUR'], ['MIRZAPUR', 'MIRZAPUR'],
+  ['SONBHADRA', 'MIRZAPUR'], ['PRAYAGRAJ', 'PRAYAGRAJ-II'], ['FATEHPUR', 'PRAYAGRAJ-II'], ['KAUSHAMBI', 'PRAYAGRAJ-II'], ['PRATAPGARH', 'PRAYAGRAJ-II'], ['VARANASI', 'VARANASI-I'],
+  ['CHANDAULI', 'VARANASI-II'], ['JAUNPUR', 'VARANASI-II'], ['GHAZIPUR', 'VARANASI-II']];
+var BPDIVR = { BALLIA: [[/RASA?RA/, 1], [/NAGAR/, 2], [/BANS?H?DIH/, 3], [/BAIRI?Y?A/, 4]], AZAMGARH: [[/SAGA?RI|SAGDI/, 2], [/LALGANJ/, 3], [/PH?OO?LPUR|PHULPUR/, 4], [/SATHIYAON/, 5], [/KAPTANGANJ/, 6]],
+  MAU: [[/KOPA?GANJ/, 2], [/GHOSI/, 3]] };
+var BPNUM1 = { AZAMGARH: 1, MAU: 1 };
+var BPDIVU = [[/RASA?RA/, 'BALLIA', 1], [/BANS?H?DIH/, 'BALLIA', 3], [/BAIRI?Y?A/, 'BALLIA', 4], [/SAGA?RI|SAGDI/, 'AZAMGARH', 2], [/SATHIYAON/, 'AZAMGARH', 5], [/KAPTANGANJ/, 'AZAMGARH', 6], [/KOPA?GANJ/, 'MAU', 2], [/GHOSI/, 'MAU', 3]];   // names found only in one district
+var BPDCC = {};
+function bpDivCanon(d) {                       // "E.E. E.D.D.-I Ballia" / "EDD RASRA" -> "EDD-I BALLIA" (only Azamgarh zone names; others -> '')
+  var k = String(d || ''); if (BPDCC[k] !== undefined) return BPDCC[k];
+  var n = '', x = []; bpT(d).forEach(function (t) { var od = { IST: '1', '1ST': '1', IIND: '2', '2ND': '2' }[t]; if (od && !n) { n = od; return; } if (BPROM[t] && !n) { n = BPROM[t]; return; } if (/^\d{1,2}$/.test(t) && !n) { n = String(+t); return; } if (/^(EDD|EE|E|D|DD|DIVISION|ELECTRICITY|DISTRIBUTION)$/.test(t) || /^\d+$/.test(t)) return; x.push(t); });
+  var city = null; x.forEach(function (w) { var c = bpCityOf([w]); if (c && BPDIVR[c[0]]) city = c[0]; });
+  var rest = x.filter(function (w) { var c = bpCityOf([w]); return !(c && c[0] === city); }).join(' ');
+  if (!city) BPDIVU.forEach(function (u) { if (!city && u[0].test(rest)) { city = u[1]; if (!n) n = String(u[2]); } });
+  else (BPDIVR[city] || []).forEach(function (r) { if (!n && r[0].test(rest)) n = String(r[1]); });
+  if (city && !n && !rest && BPNUM1[city]) n = '1';
+  return (BPDCC[k] = city && n ? 'EDD-' + BPRN[n] + ' ' + city : '');
+}          // "EDD AZAMGARH" = EDD-I AZAMGARH, "EDD MAU" = EDD-I MAU
+var BPCC = {};
+function bpCityOf(words) {                     // best district for some words (spelling differences allowed)
+  var j = words.map(function (w) { return bpPh(w); }).join(''); if (!j) return null; var best = null, bs = 0;
+  BPCITY2.forEach(function (c) { var k = bpPh(c[0].replace(/ /g, '')), s = j === k ? 1 : (j.indexOf(k) >= 0 && k.length >= 3) ? 0.97 : bpJW(j, k); if (s > bs) { bs = s; best = c; } });
+  return bs >= 0.88 ? best : null;
+}
+function bpCircleOf(raw) {
+  var k = String(raw || ''); if (BPCC[k]) return BPCC[k];
+  var u = 0, n = '', x = []; bpT(raw).forEach(function (t) {
+    if (/^(EUDC|UEDC|URBAN)$/.test(t)) { u = 1; return; } if (BPROM[t] && !n) { n = BPROM[t]; return; } if (/^\d{1,2}$/.test(t) && !n) { n = String(+t); return; }
+    if (/^(EDC|CIRCLE|ELECTRICITY|DISTRIBUTION|E|D|C)$/.test(t) || /^\d+$/.test(t)) return; x.push(t); });
+  var c = bpCityOf(x), r;
+  if (c) { if (c[0] === 'GORAKHPUR' && !u && !n) n = '1'; r = { city: c[0], u: u, n: n, label: (u ? 'EUDC' : 'EDC') + (n ? '-' + BPRN[n] : '') + ' ' + c[0], zone: u && c[0] === 'PRAYAGRAJ' ? 'PRAYAGRAJ-I' : c[1] }; }
+  else r = { city: '', u: u, n: n, label: String(raw || '').toUpperCase().replace(/\s+/g, ' ').trim() || '(no circle)', zone: '' };
+  return (BPCC[k] = r);
+}
 function bpGroups() {
   if (BP.grp && BP.grp.v === BP.ver) return BP.grp;
-  var lab = { gz: {}, gc: {}, gd: {}, gs: {} }, cnt = { gc: {}, gd: {}, gs: {} };
+  var lab = { gz: {}, gc: {}, gd: {}, gs: {} }, cnt = { gd: {}, gs: {} }, BPRN2 = BPRN;
   var clean = function (s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); };
-  var nameKey = function (s, drop) { var o = { n: '', u: 0, x: [] }; bpT(s).forEach(function (t) {
-    if (/^(EUDC|UEDC|EUDD|UEDD|URBAN)$/.test(t)) { o.u = 1; return; }
-    if (BPROM[t] && !o.n) { o.n = BPROM[t]; return; } if (/^\d{1,2}$/.test(t) && !o.n) { o.n = String(+t); return; }
-    if (drop[t] || BPORG[t] || /^\d+$/.test(t)) return; o.x.push(bpPh(BPCITY[t] || t)); }); return (o.u ? 'U' : '') + o.n + ':' + o.x.join(' '); };
-  var dropC = { EDC: 1, CIRCLE: 1, ELECTRICITY: 1, DISTRIBUTION: 1, EUDC: 1, NAGAR: 0 }, dropD = { EDD: 1, DIVISION: 1, ELECTRICITY: 1, DISTRIBUTION: 1 };
-  var rev = {}; Object.keys(BP.al || {}).forEach(function (k) { (BP.al[k] || []).forEach(function (d) { (rev[d] || (rev[d] = [])).push(k); }); });
   var vote = function (c, key, v) { var m = c[key] || (c[key] = {}); m[v] = (m[v] || 0) + 1; };
+  var zoneLab = function (z) { var num = '', city = []; bpT(z).forEach(function (t) { if (BPROM[t] && !num) num = BPROM[t]; else if (/^\d{1,2}$/.test(t) && !num) num = String(+t); else if (!BPORG[t] && !/^\d+$/.test(t)) city.push(BPCITY[t] || t); }); return city.join(' ') + (num ? '-' + BPRN2[num] : ''); };
   BP.rows.forEach(function (b) {
-    var zt = bpT(b.zone), num = '', city = []; zt.forEach(function (t) { if (BPROM[t] && !num) num = BPROM[t]; else if (/^\d{1,2}$/.test(t) && !num) num = String(+t); else if (!BPORG[t] && !/^\d+$/.test(t)) city.push(BPCITY[t] || t); });
-    var zl = city.join(' ') + (num ? '-' + BPRN[num] : ''); b.gz = (bpPh(city.join(' ')) || '?') + '~' + num; lab.gz[b.gz] = lab.gz[b.gz] || zl || '(no zone)';
-    b.gc = b.gz + '|' + nameKey(b.circle, dropC); vote(cnt.gc, b.gc, clean(b.circle) || '(no circle)');
-    var al = rev[b.division] && rev[b.division].length === 1 ? rev[b.division][0] : b.division;   // the same division written two ways in the list -> the 1912 name
-    var cw = {}; bpT(b.circle).forEach(function (t) { cw[t] = 1; }); bpT(b.zone).forEach(function (t) { cw[t] = 1; });
-    var dk = nameKey(al, Object.assign({}, dropD, cw)); if (/^U?\d*:$/.test(dk) && !/^U?\d+:$/.test(dk)) dk = nameKey(al, dropD);   // keep the name when nothing else is left
-    b.gd0 = dk; b.gd = b.gc + '|' + dk;
+    var C = bpCircleOf(b.circle), dn = '', dx = [], du = 0;
+    bpT(b.division).forEach(function (t) { if (/^(EUDD|UEDD)$/.test(t)) { du = 1; return; } if (BPROM[t] && !dn) { dn = BPROM[t]; return; } if (/^\d{1,2}$/.test(t) && !dn) { dn = String(+t); return; }
+      var od = { IST: '1', '1ST': '1', IIND: '2', '2ND': '2', IIIRD: '3', '3RD': '3', IVTH: '4', '4TH': '4' }[t]; if (od && !dn) { dn = od; return; }
+      if (/^(EDD|EE|E|D|DD|DIVISION|ELECTRICITY|DISTRIBUTION|ND|ST|JNP)$/.test(t) || /^\d+$/.test(t)) return; dx.push(t); });
+    var own = null; dx.forEach(function (w) { var c = bpCityOf([w]); if (c && C.city && c[0] !== C.city && BPCITY2.some(function (q) { return q[0] === C.city && q[1] === c[1]; })) own = c; });   // "EDD-I BALLIA" filed under MAU circle -> EDC BALLIA
+    if (own) C = bpCircleOf('EDC ' + own[0]);
+    var zl = C.zone || zoneLab(b.zone); b.gz = bpPh(zl.replace(/-[IVX]+$/, '')) + '~' + (/-([IVX]+)$/.exec(zl) || ['', ''])[1]; lab.gz[b.gz] = zl || '(no zone)';
+    b.gc = b.gz + '|' + (C.city ? (C.u ? 'U' : '') + C.n + ':' + C.city : 'X:' + C.label); lab.gc[b.gc] = C.label;
+    var cityW = {}; if (C.city) C.city.split(' ').forEach(function (w) { cityW[w] = 1; });
+    var names = dx.filter(function (w) { return !cityW[w] && !(bpCityOf([w]) && bpCityOf([w])[0] === C.city); }), flat = names.join(' '), num = dn;
+    (BPDIVR[C.city] || []).forEach(function (r) { if (!num && r[0].test(flat)) num = String(r[1]); else if (num && r[0].test(flat) && String(r[1]) === num) { } });
+    if (BPDIVR[C.city]) { if (!num && !names.length && BPNUM1[C.city]) num = '1'; if (num) names = []; }         // fixed names: the number tells the division
+    b.gd0 = (du ? 'U' : '') + num + ':' + names.map(bpPh).join(' ');
+    b.gdl = BPDIVR[C.city] && num ? 'EDD-' + BPRN2[num] + ' ' + C.city : '';
   });
   var byC = {}; BP.rows.forEach(function (b) { var m = byC[b.gc] || (byC[b.gc] = {}); m[b.gd0] = 1; });
-  BP.rows.forEach(function (b) {                // "EDD BAIRIYA" and "E.E. E.D.D-IV BAIRIYA BALLIA" are one division: the one without a number goes to the numbered one
-    var p = /^(U?)(\d*):(.*)$/.exec(b.gd0); if (p && !p[2] && p[3]) { var hit = Object.keys(byC[b.gc]).filter(function (k) { var q = /^(U?)(\d+):(.*)$/.exec(k); return q && q[1] === p[1] && q[3] === p[3]; }); if (hit.length === 1) b.gd = b.gc + '|' + hit[0]; }
-    vote(cnt.gd, b.gd, clean(b.division) || '(no division)');
+  BP.rows.forEach(function (b) {
+    var p = /^(U?)(\d*):(.*)$/.exec(b.gd0), key = b.gd0, ks = Object.keys(byC[b.gc]);
+    if (p && !p[2] && p[3]) { var hit = ks.filter(function (k) { var q = /^(U?)(\d+):(.*)$/.exec(k); return q && q[1] === p[1] && q[3] === p[3]; }); if (hit.length === 1) key = hit[0]; }
+    if (p && p[3]) { var sim = ks.filter(function (k) { var q = /^(U?)(\d*):(.*)$/.exec(k); return k < key && q && q[1] === p[1] && q[2] === p[2] && q[3] && bpJW(q[3].replace(/ /g, ''), p[3].replace(/ /g, '')) >= 0.9; }); if (sim.length) key = sim.sort()[0]; }   // GRAMIN = GREMEEN
+    b.gd = b.gc + '|' + key; vote(cnt.gd, b.gd, b.gdl || clean(b.division) || '(no division)');
     b.gs = b.gd + '|' + (bpSsKey(b.ss).join('') || clean(b.ss)); vote(cnt.gs, b.gs, clean(b.ss) || '(no substation)');
     if (b.k === 2 || b.k === 4) b.cat = b.f != null && b.t != null ? b.f + '-' + (b.tl || b.t) + ' KVA' : 'OTHER';
     else { var c = bpNum(b.cap); if (!c.length) c = bpNum(b.work); b.cat = c.length && c[0] >= 5 && c[0] <= 1000 ? c[0] + ' KVA' : 'OTHER'; }
   });
-  ['gc', 'gd', 'gs'].forEach(function (l) { Object.keys(cnt[l]).forEach(function (k) { var m = cnt[l][k], best = ''; Object.keys(m).forEach(function (v) { if (!best || m[v] > m[best]) best = v; }); lab[l][k] = best; }); });
+  ['gd', 'gs'].forEach(function (l) { Object.keys(cnt[l]).forEach(function (k) { var m = cnt[l][k], best = ''; Object.keys(m).forEach(function (v) { if (!best || m[v] > m[best] || (/^EDD-[IVX]+ /.test(v) && !/^EDD-[IVX]+ /.test(best))) best = v; }); lab[l][k] = best; }); });
   BP.grp = { v: BP.ver, lab: lab }; return BP.grp;
 }
 $('t-bp') && $('t-bp').addEventListener('click', function (e) {
@@ -12536,6 +12632,7 @@ function bpUpload() {
   f.arrayBuffer().then(xlsxRows).then(function (sh) {
     var p = bpParse(sh); if (!p.rows.length) throw new Error('No approved places found. The sheets need a heading row with PLACE NAME, ZONE, CIRCLE, DIVISION and SUBSTATION.');
     var j = bpPack(p, f.name.replace(/\.[^.]+$/, '')), parts = [], size = 1500;
+    BPT.pack = Object.assign({}, j, { al: BP.al || {} });          // the same list as a file for GitHub (then every division gets it)
     for (var i = 0; i < j.r.length; i += size) parts.push({ v: 1, sheets: j.sheets, f: j.f, r: j.r.slice(i, i + size) });
     msg('bpmsg', 'Found ' + p.rows.length.toLocaleString('en-IN') + ' places in ' + p.sheets.length + ' sheet(s): ' + p.sheets.map(function (s) { return esc(s.name) + ' ' + s.n; }).join(', ') + '. Saving...', 'info');
     var k = 0;
