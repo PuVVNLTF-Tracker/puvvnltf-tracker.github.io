@@ -12120,6 +12120,50 @@ function bpLocKey(ws, ss, place, cap) {
   var u = {}; t.forEach(function (x) { u[x] = 1; });
   return [jeWs(ws), bpSsKey(ss).join(''), Object.keys(u).sort().join(' '), bpCapOf(cap)].join('|');
 }
+/* PR history since 01.04.2025, kept on this device (IndexedDB): the first time it is read from the server(s) - all divisions at the same time,
+   3 pages at a time - and after that only the PRs of the last few days are asked for, so FREQ DAMAGE CNT / DT failed / "my area" come at once. */
+function bpIdb(mode, key, val) {
+  return new Promise(function (ok) {
+    try {
+      var rq = indexedDB.open('tt_bp', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('h'); };
+      rq.onerror = function () { ok(null); };
+      rq.onsuccess = function () {
+        try { var db = rq.result, tx = db.transaction('h', mode === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('h'), r = mode === 'get' ? st.get(key) : st.put(val, key);
+          r.onsuccess = function () { ok(mode === 'get' ? r.result || null : true); }; r.onerror = function () { ok(null); }; tx.oncomplete = function () { db.close(); };
+        } catch (e) { ok(null); }
+      };
+    } catch (e) { ok(null); }
+  });
+}
+function bpHistKey() { return 'h4_' + (ME && (ME.id || ME.login) || '') + '_' + (ME && ME.role || ''); }
+function bpHistBuild(rows) {
+  var map = {}, n = 0;
+  rows.forEach(function (h) { var k = h[8] !== undefined ? h[8] : (h[8] = bpLocKey(h[5], h[6], h[3], h[4])); if (!k) return; n++; (map[k] || (map[k] = [])).push(h); });
+  Object.keys(map).forEach(function (k) { map[k].sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : 1); }); });
+  BPH.map = map; BPH.n = n; BPH.raw = rows.length; BPH.rows = rows;
+}
+function bpHistFetch(from, info) {     // -> Promise of compact rows [date, pr, complaint, place, capacity, workshop, substation, division]
+  var to = d2i(fmt(new Date())), out = [], isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined');
+  var conv = function (r) { if (!r || !r[8]) return; var d = d2i(r[9]) || ''; if (d && d < BP_FROM) return; out.push([d, String(r[8] || ''), String(r[7] || ''), String(r[4] || ''), String(r[5] || ''), String(r[0] || ''), String(r[2] || ''), String(r[1] || ''), bpLocKey(r[0], r[2], r[4], r[5])]); };
+  var all = function (call) {          // first page tells the total; the other pages 3 at a time
+    var arg = function (o) { return { p_metric: 6, p_date: to, p_from: from, p_to: to, p_limit: 2000, p_offset: o }; };
+    return call(arg(0)).then(function (d) {
+      var rows = (d && d.rows) || [], tot = Math.min(+(d && d.total) || rows.length, 300000), offs = [], got = rows.length; rows.forEach(conv);
+      for (var o = 2000; o < tot; o += 2000) offs.push(o);
+      var i = 0, run = function () { if (i >= offs.length) return Promise.resolve(); var o = offs[i++]; return call(arg(o)).then(function (x) { var r = (x && x.rows) || []; got += r.length; r.forEach(conv); return run(); }); };
+      return Promise.all([run(), run(), run()]).then(function () { return got; });
+    });
+  };
+  var jobs = [];
+  if (isSe) Object.keys(SE.byId || {}).forEach(function (id) {
+    var x = SE.byId[id], nm = x.label || x.name || id; if (!x || !SE.cl[id] || !x.perms) { info.push(nm + ': not reachable'); return; }
+    if (x.perms.sum) jobs.push(all(function (a) { return seCall(id, 'list_json', a); }).then(function (g) { info.push(nm + ': ' + g + ' PRs'); }, function (e) { info.push(nm + ': ' + (e.message || 'error')); }));
+    else if (x.perms.data) jobs.push(seCall(id, 'data_json', { p_date: null, p_all: true }).then(function (d) { var r = (d && d.rows) || []; r.forEach(conv); info.push(nm + ': ' + r.length + ' PRs (latest only: Summary is not shared)'); }, function (e) { info.push(nm + ': ' + (e.message || 'error')); }));
+    else info.push(nm + ': Summary / Data Sheet not shared');
+  });
+  else jobs.push(all(function (a) { return rpc('list_json', a); }).then(function (g) { info.push(g + ' PRs'); }));
+  return Promise.all(jobs).then(function () { return out; });       // all divisions at the same time
+}
 function bpHistLoad(force) {
   if (BPH.st === 2 && !force && Date.now() - BPH.at < 18e5) return Promise.resolve();
   if (BPH.st === 1) return new Promise(function (ok) { BPH.wait.push(ok); });
@@ -12127,22 +12171,23 @@ function bpHistLoad(force) {
   if (isSe && (!SE.list || !SE.list.length || Object.keys(SE.byId).some(function (id) { return !SE.byId[id].perms && !SE.warn[SE.byId[id].name]; }))) {      // the SE's divisions are still being read: try again in 20 s
     BPH.st = 3; BPH.errAt = Date.now() - 28e4; BPH.err = 'divisions not ready'; return Promise.resolve();
   }
-  BPH.st = 1; var map = {}, n = 0, raw = 0, info = [], to = d2i(fmt(new Date()));
-  var add = function (r) { if (!r || !r[8]) return; var d = d2i(r[9]) || ''; if (d && d < BP_FROM) return; raw++; var k = bpLocKey(r[0], r[2], r[4], r[5]); if (!k) return; n++; (map[k] || (map[k] = [])).push([d, String(r[8] || ''), String(r[7] || ''), String(r[4] || ''), String(r[5] || ''), String(r[0] || ''), String(r[2] || ''), String(r[1] || '')]); };
-  var one = function (call) { var off = 0, got = 0; return (function pg() { return call({ p_metric: 6, p_date: to, p_from: BP_FROM, p_to: to, p_limit: 2000, p_offset: off }).then(function (d) { var rows = (d && d.rows) || []; got += rows.length; rows.forEach(add); off += 2000; return rows.length === 2000 && off < 200000 ? pg() : got; }); })(); };
-  var jobs = [];
-  if (isSe) Object.keys(SE.byId || {}).forEach(function (id) {
-    var x = SE.byId[id], nm = x.label || x.name || id; if (!x || !SE.cl[id] || !x.perms) { info.push(nm + ': not reachable'); return; }
-    if (x.perms.sum) jobs.push(function () { return one(function (a) { return seCall(id, 'list_json', a); }).then(function (g) { info.push(nm + ': ' + g + ' PRs'); }, function (e) { info.push(nm + ': ' + (e.message || 'error')); }); });
-    else if (x.perms.data) jobs.push(function () { return seCall(id, 'data_json', { p_date: null, p_all: true }).then(function (d) { var rows = (d && d.rows) || []; rows.forEach(add); info.push(nm + ': ' + rows.length + ' PRs (latest only: Summary is not shared)'); }, function (e) { info.push(nm + ': ' + (e.message || 'error')); }); });
-    else info.push(nm + ': Summary / Data Sheet not shared');
-  });
-  else jobs.push(function () { return one(function (a) { return rpc('list_json', a); }).then(function (g) { info.push(g + ' PRs'); }); });
-  var i = 0;
-  return (function nx() { if (i >= jobs.length) return Promise.resolve(); return jobs[i++]().then(nx); })().then(function () {
-    Object.keys(map).forEach(function (k) { map[k].sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : 1); }); });
-    BPH.map = map; BPH.n = n; BPH.raw = raw; BPH.info = info; BPH.st = 2; BPH.at = Date.now(); BPH.err = '';
-  }).catch(function (e) { BPH.st = 3; BPH.errAt = Date.now(); BPH.err = e.message || 'error'; BPH.info = info; }).then(function () { var w = BPH.wait; BPH.wait = []; w.forEach(function (f) { f(); }); });
+  var wasReady = BPH.st === 2; if (!wasReady) BPH.st = 1;
+  var done = function () { var w = BPH.wait; BPH.wait = []; w.forEach(function (f) { f(); }); };
+  var key = bpHistKey(), today = d2i(fmt(new Date()));
+  return (BPH.rows && wasReady ? Promise.resolve({ v: 4, rows: BPH.rows, sync: BPH.sync, full: BPH.full }) : bpIdb('get', key)).then(function (c) {
+    var fresh = c && c.v === 4 && c.rows && c.full && (Date.now() - c.full) < 7 * 864e5;
+    if (fresh && !wasReady) { bpHistBuild(c.rows); BPH.sync = c.sync; BPH.full = c.full; BPH.info = c.info || []; BPH.st = 2; BPH.at = Date.now(); BPH.err = ''; BPH.cached = true; done(); }
+    var info = [], from = fresh ? (function () { var d = new Date(c.sync || today); d.setDate(d.getDate() - 3); var s = d.toISOString().slice(0, 10); return s < BP_FROM ? BP_FROM : s; })() : BP_FROM;
+    return bpHistFetch(from, info).then(function (rows) {
+      var all;
+      if (fresh) { var m = {}; c.rows.forEach(function (h) { m[h[5] + '|' + h[1]] = h; }); rows.forEach(function (h) { m[h[5] + '|' + h[1]] = h; }); all = Object.keys(m).map(function (k) { return m[k]; }); }
+      else all = rows;
+      var changed = !fresh || all.length !== c.rows.length;
+      bpHistBuild(all); BPH.sync = today; BPH.full = fresh ? c.full : Date.now(); BPH.info = fresh ? (c.info || info) : info; BPH.st = 2; BPH.at = Date.now(); BPH.err = ''; BPH.cached = false;
+      bpIdb('put', key, { v: 4, rows: all, sync: today, full: BPH.full, info: BPH.info });
+      done(); if (fresh && changed) { if (CURTAB === 'bp') { bpTabDraw(); bpPrMap(); } else bpRedraw(); }
+    });
+  }).catch(function (e) { if (BPH.st !== 2) { BPH.st = 3; BPH.errAt = Date.now(); BPH.err = e.message || 'error'; } done(); });
 }
 function bpFreq(c) {                   // -> { n: ordinal of this PR, tot, hist: [[date, pr, cmp, place, cap, ws, ss]] } or null
   if (BPH.st !== 2) return null; var k = bpLocKey(c[0], c[2], c[4], c[5]); if (!k) return null;
@@ -12241,24 +12286,25 @@ $('dt').addEventListener('click', function (e) {
 /* ---------- Approved DTs tab ---------- */
 var BPT = { q: '', k: '', z: '', c: '', d: '', s: '', only: false, show: 300, sel: null, pr: null, prAt: 0, busy: false };
 function bpCanUpload() { return !!ME && (ME.role === 'admin' || ME.role === 'creator'); }
-function bpPrMap() {                   // approved list entry -> PRs (since 01.04.2025) found at that place; worked out in small time slices (the page stays usable)
-  if (BPT.busy || BP.st !== 2 || BPH.st !== 2) return;
+function bpPrMap() {                   // approved list entry -> PRs (since 01.04.2025) found at that place; small time slices, and the answer for every
+  if (BPT.busy || BP.st !== 2 || BPH.st !== 2) return;     // place is kept on this device, so next time only new places are checked
   if (BPT.pr && BPT.prAt === BPH.at && BPT.prV === BP.ver) return;
-  var ck = 'tt_bppr2_' + (ME && ME.id || ''), sig = [BP.name, BP.rows.length, BP.at, BPH.n, new Date().toDateString()].join('|');
-  try { var sv = JSON.parse(localStorage.getItem(ck) || 'null'); if (sv && sv.sig === sig) { var o = {}; Object.keys(sv.m).forEach(function (uc) { sv.m[uc].forEach(function (k) { if (BPH.map[k]) (o[uc] || (o[uc] = [])).push(BPH.map[k]); }); }); BPT.pr = o; BPT.prAt = BPH.at; BPT.prV = BP.ver; if (CURTAB === 'bp') bpTabDraw(); return; } } catch (e) { }
-  BPT.busy = true; BPT.prog = 0; var keys = Object.keys(BPH.map), i = 0, out = {}, outK = {};
-  (function step() {
-    var t0 = Date.now();
-    while (i < keys.length && Date.now() - t0 < 40) {
-      var L = BPH.map[keys[i]], h = L[L.length - 1], m = bpMatch([h[5], h[7], h[6], '', h[3], h[4], '', ''], null, true);
-      if (m && m.cls !== 'no' && m.hit) { var uc = m.hit.b.uc; (out[uc] || (out[uc] = [])).push(L); (outK[uc] || (outK[uc] = [])).push(keys[i]); }
-      i++;
-    }
-    if (i < keys.length) { var pg = Math.floor(i * 100 / keys.length); if (pg !== BPT.prog) { BPT.prog = pg; var e = document.getElementById('bpprog'); if (e) e.textContent = pg + '%'; } return setTimeout(step, 5); }
-    BPT.busy = false; BPT.pr = out; BPT.prAt = BPH.at; BPT.prV = BP.ver;
-    try { localStorage.setItem(ck, JSON.stringify({ sig: sig, m: outK })); } catch (e2) { }
-    if (CURTAB === 'bp') bpTabDraw();
-  })();
+  BPT.busy = true; BPT.prog = 0; var at = BPH.at, ver = BP.ver, ck = 'pm2_' + (ME && (ME.id || ME.login) || ''), sig = [BP.name, BP.rows.length, BP.at].join('|');
+  bpIdb('get', ck).then(function (sv) {
+    var old = sv && sv.sig === sig ? sv.m : {}, keys = Object.keys(BPH.map), i = 0, out = {}, m = {};
+    (function step() {
+      if (BPH.at !== at || BP.ver !== ver) { BPT.busy = false; return bpPrMap(); }      // new data came meanwhile: start again
+      var t0 = Date.now();
+      while (i < keys.length && Date.now() - t0 < 40) {
+        var k = keys[i++], L = BPH.map[k], uc = old[k];
+        if (uc === undefined) { var h = L[L.length - 1], r = bpMatch([h[5], h[7], h[6], '', h[3], h[4], '', ''], null, true); uc = r && r.cls !== 'no' && r.hit ? r.hit.b.uc : ''; }
+        m[k] = uc; if (uc) (out[uc] || (out[uc] = [])).push(L);
+      }
+      if (i < keys.length) { var pg = Math.floor(i * 100 / keys.length); if (pg !== BPT.prog) { BPT.prog = pg; var e = document.getElementById('bpprog'); if (e) e.textContent = pg + '%'; } return setTimeout(step, 5); }
+      BPT.busy = false; BPT.pr = out; BPT.prAt = at; BPT.prV = ver; bpIdb('put', ck, { sig: sig, m: m });
+      if (CURTAB === 'bp') bpTabDraw();
+    })();
+  });
 }
 function bpTab(force) {
   var s = $('t-bp'); if (!s) return;
@@ -12266,8 +12312,8 @@ function bpTab(force) {
   if (BPD.st === 0) bpDoneLoad().then(function () { if (CURTAB === 'bp') bpTabDraw(); });
   if (BP.st === 3) { s.innerHTML = '<div class="card"><h2 style="margin:0">Approved DTs</h2><div class="msg err" style="margin-top:8px">Could not load the approved list: ' + esc(BP.err) + '. Press Refresh (top right) to try again.</div></div>'; return; }
   if (BP.st !== 2) { s.innerHTML = '<div class="card"><h2 style="margin:0">Approved DTs</h2><div class="muted" style="margin-top:6px">' + (BP.err ? esc(BP.err) : 'Loading the approved list...') + '</div></div>'; bpLoad().then(function () { if (CURTAB === 'bp') bpTab(); }); return; }
-  var hl = function () { bpHistLoad().then(function () { if (CURTAB !== 'bp') return; if (BPH.st === 3 && BPH.err === 'divisions not ready') return setTimeout(hl, 3000); bpTabDraw(); bpPrMap(); }); };
-  if (BPH.st === 0 || BPH.st === 3) hl();
+  var hl = function () { bpHistLoad().then(function () { if (CURTAB !== 'bp') return; if (BPH.st === 3 && BPH.err === 'divisions not ready') return setTimeout(hl, 1000); bpTabDraw(); bpPrMap(); }); };
+  if (BPH.st !== 2) hl();          // also when the Data Sheet already started the reading: wait for it, then draw
   bpTabDraw(); bpPrMap();
 }
 /* WORK DONE marks (SQL STEP 141): uc -> [date YYYY-MM-DD, remark, by, at]. Own server + (SE) the divisions that share Summary / Data Sheet. */
