@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">v202</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr221</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -4320,6 +4320,10 @@ function mapHead(rows) {      // null = no heading row in the first 5 rows
       PASTE_X.forEach(function (pc) { var j = -1; pc[1].some(function (al) { var q = hdr.indexOf(al); if (q < 0 && al.length >= 10) hdr.some(function (hh, k) { if (hh.indexOf(al) === 0 && idx.indexOf(k) < 0) { q = k; return true; } return false; }); if (q >= 0) { j = q; return true; } return false; }); x[pc[0]] = j; });
       var loose = { t: function (h) { return /TIME/.test(h) && /INDENT|CREAT|PR/.test(h) && !/REPL|RETURN|ISSUE/.test(h); }, g: function (h) { return /GATE/.test(h); }, f: function (h) { return /FUNC/.test(h) && /LOC/.test(h); }, e: function (h) { return /EQUIP|EQPT|EQPNO|EQUIPNO/.test(h); } };
       Object.keys(loose).forEach(function (k) { if (x[k] >= 0) return; var q = -1; hdr.some(function (hh, i) { if (idx.indexOf(i) < 0 && loose[k](hh)) { q = i; return true; } return false; }); x[k] = q; });   // "Functional Loc.", "Gate Out", "Equipment No." ... also found
+      if (x.f < 0) {                     // no heading for it: find the column whose cells look like a functional location (PU-46-681-2-1-1156-P2-CHU-D011)
+        var best = -1, bn = 0; (rows[h] || []).forEach(function (hh, i) { if (idx.indexOf(i) >= 0) return; var n = 0; for (var q = h + 1; q < Math.min(rows.length, h + 30); q++) if (/^[A-Z]{2}-\d{2,3}-\d{2,4}-[\dA-Z-]{4,}$/i.test(String(rows[q][i] || '').trim())) n++; if (n > bn) { bn = n; best = i; } });
+        if (bn >= 1) x.f = best;
+      }
       x.names = { t: 'Indent time', g: 'Gate out status', f: 'Functional location', e: 'Damaged equipment number' }; x.head = rows[h];
       return { start: h + 1, idx: idx, missing: missing, opt: opt, x: x };
     }
