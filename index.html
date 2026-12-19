@@ -4290,7 +4290,7 @@ var PASTE_OPT = [
    "confirmed repeated damage" check (same Functional Location / Damaged Equipment Number = the same transformer failed again). Indent time is
    also taken from the time part of "Indent Created Date" (15.12.2026 10:45:22). */
 var PASTE_X = [['t', ['INDENTCREATEDTIME', 'INDENTCREATIONTIME', 'INDENTTIME', 'CREATEDTIME']], ['g', ['GATEOUTSTATUS', 'GATEOUT', 'GATEPASSSTATUS']],
-  ['f', ['FUNCTIONALLOCATION', 'FUNCTLOCATION', 'FUNCTIONALLOC', 'FUNCLOCATION', 'FUNCLOC']], ['e', ['DAMAGEDEQUIPMENTNUMBER', 'DAMAGEDEQUIPMENTNO', 'DAMAGEDEQUIPNO', 'DAMAGEDEQPNO', 'DAMAGEDEQUIPMENT', 'EQUIPMENTNUMBER', 'EQUIPMENTNO']]];
+  ['f', ['FUNCTIONALLOCATION', 'FUNCTLOCATION', 'FUNCTIONALLOC', 'FUNCLOCATION', 'FUNCLOC', 'LOCATION']], ['e', ['DAMAGEDEQUIPMENTNUMBER', 'DAMAGEDEQUIPMENTNO', 'DAMAGEDEQUIPNO', 'DAMAGEDEQPNO', 'DAMAGEDEQUIPMENT', 'EQUIPMENTNUMBER', 'EQUIPMENTNO']]];
 function prxTime(v) {
   var s = String(v == null ? '' : v).trim(); if (!s) return '';
   var m = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i.exec(s);
