@@ -4318,6 +4318,9 @@ function mapHead(rows) {      // null = no heading row in the first 5 rows
       PASTE_OPT.forEach(function (pc) { pc[2].some(function (al) { var q = hdr.indexOf(al); if (q >= 0 && idx.indexOf(q) < 0) { idx[pc[0]] = q; opt.push(pc[1]); return true; } return false; }); });
       var x = { d: idx[9] };
       PASTE_X.forEach(function (pc) { var j = -1; pc[1].some(function (al) { var q = hdr.indexOf(al); if (q < 0 && al.length >= 10) hdr.some(function (hh, k) { if (hh.indexOf(al) === 0 && idx.indexOf(k) < 0) { q = k; return true; } return false; }); if (q >= 0) { j = q; return true; } return false; }); x[pc[0]] = j; });
+      var loose = { t: function (h) { return /TIME/.test(h) && /INDENT|CREAT|PR/.test(h) && !/REPL|RETURN|ISSUE/.test(h); }, g: function (h) { return /GATE/.test(h); }, f: function (h) { return /FUNC/.test(h) && /LOC/.test(h); }, e: function (h) { return /EQUIP|EQPT|EQPNO|EQUIPNO/.test(h); } };
+      Object.keys(loose).forEach(function (k) { if (x[k] >= 0) return; var q = -1; hdr.some(function (hh, i) { if (idx.indexOf(i) < 0 && loose[k](hh)) { q = i; return true; } return false; }); x[k] = q; });   // "Functional Loc.", "Gate Out", "Equipment No." ... also found
+      x.names = { t: 'Indent time', g: 'Gate out status', f: 'Functional location', e: 'Damaged equipment number' }; x.head = rows[h];
       return { start: h + 1, idx: idx, missing: missing, opt: opt, x: x };
     }
   }
@@ -4709,7 +4712,10 @@ $('xgo').onclick = function () {
     }
   }
   if (!items.length) return msg('xmsg', 'No rows found.', 'err');
+  var xHave = [], xMiss = [], xTimeFromDate = false;
+  if (m.x) { ['t', 'g', 'f', 'e'].forEach(function (k) { if (m.x[k] >= 0) xHave.push(m.x.names[k] + ' ("' + String(m.x.head[m.x[k]] || '').trim() + '")'); else if (k === 't' && XR.some(function (q) { return q.t; })) { xTimeFromDate = true; xHave.push('Indent time (from "Indent Created Date")'); } else xMiss.push(m.x.names[k]); }); }
   var fixTxt = (m.opt.length ? '<br>Also taken from the file: ' + m.opt.map(esc).join(', ') + ' (an existing PR gets these cells filled / changed).' : '')
+    + (m.x ? '<br>SAP extra columns found: ' + (xHave.length ? esc(xHave.join(', ')) : '<b>none</b>') + (xMiss.length ? ' &middot; <b>not in the heading row:</b> ' + esc(xMiss.join(', ')) : '') + '.' : '')
     + (fix.mob ? '<br>' + fix.mob + ' mobile number(s) were not 10 digits (e.g. ' + fix.mobEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '')
     + (fix.dt ? '<br>' + fix.dt + ' issue / replacement / return date(s) were not valid DD.MM.YYYY (e.g. ' + fix.dtEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '');
   var diag = pasteDiag(items);
@@ -4728,10 +4734,10 @@ $('xgo').onclick = function () {
       var el = Math.round((Date.now() - t0) / 100) / 10;
       xbgSet((tot.skipped ? '\u26A0 ' : '\u2714 ') + 'PR data saved: ' + tot.added + ' added, ' + tot.updated + ' updated' + (tot.skipped ? ', ' + tot.skipped + ' skipped - tap to see why' : '') + ' (' + el + ' s)', tot.skipped ? 'warn' : 'ok', tot.skipped ? 0 : 8000);
       msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped (' + el + ' s' + (TM.length ? ' &middot; server: ' + (TM.length > 6 ? TM.length + ' parts' : TM.map(esc).join(', ')) : '') + ').' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
-      loadData();
+      var ldP = loadData();
       if (XR.length) {          // indent time / gate out / functional location / equipment no.: AFTER the save, in the background
         var xm0 = $('xmsg'), ln0 = document.createElement('div'); ln0.className = 'muted'; ln0.style.marginTop = '4px'; ln0.textContent = 'Saving Indent time / Gate out / Functional location / Equipment no. of ' + XR.length + ' PR(s)...'; xm0.appendChild(ln0);
-        prxSave(XR).then(function (r) { ln0.textContent = 'Indent time / Gate out status / Functional location / Damaged equipment no.: kept for ' + r.n + ' PR(s) (not shown in the sheet - they come in the Excel download).' + (r.note ? ' ' + r.note : ''); PRX.st = 0; PRX.idx = null; bpSheetPrep(); });
+        Promise.resolve(ldP).catch(function () { }).then(function () { return prxSave(XR); }).then(function (r) { /* only after the PR save AND the sheet reload: the paste itself is not slowed */ ln0.textContent = 'Indent time / Gate out status / Functional location / Damaged equipment no.: kept for ' + r.n + ' PR(s) (not shown in the sheet - they come in the Excel download).' + (r.note ? ' ' + r.note : ''); PRX.st = 0; PRX.idx = null; bpSheetPrep(); });
       }
       if (JOBS.length) {        // JE mobile: AFTER the save, in the background (the paste is already finished)
         var xm = $('xmsg'), line = document.createElement('div'); line.className = 'muted'; line.style.marginTop = '4px'; line.textContent = 'Filling JE mobile from the 1912 data / earlier PRs... (you can close this window)'; xm.appendChild(line);
