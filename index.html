@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr221</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr223</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -3964,7 +3964,7 @@ function cleanMob(v) {            // '' | 10 digit | null (invalid, e.g. 8.88E+0
 function dotFmt(v) { var d = String(v).replace(/\D/g, '').slice(0, 8), o = d.slice(0, 2); if (d.length > 2) o += '.' + d.slice(2, 4); if (d.length > 4) o += '.' + d.slice(4); return o; }
 // grid columns: [index in the 20-value row, heading, kind]   (Category (6) and TIME (17) are not used any more)
 var DCOL = [[0, 'WORKSHOP', 'ws'], [1, 'DIVISION'], [2, 'SUBSTATION'], [3, 'FEEDER'], [4, 'PLACE OF DAMAGE'], [5, 'CAPACITY'], [7, 'COMPLAIN NUMBER'], [8, 'PR NO'], [26, 'FREQ DAMAGE CNT', 'frq'], [27, 'APPROVAL STATUS', 'bps'], [9, 'PR DATE', 'date'], [10, 'JE NAME'], [11, 'JE MOBILE', 'mob'],
-  [12, 'ISSUED TO FIRM'], [13, 'ISSUE DATE', 'date'], [14, 'DRIVER NAME'], [15, 'DRIVER MOBILE', 'mob'], [16, 'REPLACEMENT DATE', 'date'], [18, 'RETURN DATE', 'date'], [23, 'HT PROTECTION', 'yn'], [24, 'LT PROTECTION', 'yn'], [19, 'REMARK'], [25, 'COMPLAINT STATUS', 'cst']];
+  [12, 'ISSUED TO FIRM'], [13, 'ISSUE DATE', 'date'], [14, 'DRIVER NAME'], [15, 'DRIVER MOBILE', 'mob'], [16, 'REPLACEMENT DATE', 'date'], [18, 'RETURN DATE', 'date'], [23, 'HT PROTECTION', 'yn'], [24, 'LT PROTECTION', 'yn'], [19, 'REMARK'], [25, 'COMPLAINT STATUS', 'cst'], [28, 'CONFIRMED FREQ CNT', 'cfq']];
 var ALLCOLS = ['Workshop', 'DIVISION', 'SUBSTATION', 'FEEDER', 'PLACE OF DAMAGE', 'CAPACITY', 'Category of Transformer', 'COMPLAIN NUMBER', 'PR NO', 'PR DATE', 'JE Name', 'JE Mobile', 'ISSUED TO FIRM', 'ISSUE DATE', 'DRIVER NAME', 'DRIVER MOBILE', 'REPLACEMENT DATE', 'TIME', 'RETURN DATE', 'REMARK'];
 var DATE_IDX = [9, 13, 16, 18], DATE_UI = [9, 13, 16, 18, 22], EDIT_FROM = 10, DSHOW = 1500;
 var DROWS = [], DCAN = false, DTOTAL = 0, DSEQ = 0, DTM = null, DSAVING = false, DNEED = false, DLOADED = '';
@@ -3996,13 +3996,13 @@ function drawData() {
   DROWS.forEach(function (r, ri) { if (ws && r.c[0] !== ws && !r.isNew) return; if (q && r.c.join(' ').toLowerCase().indexOf(q) < 0 && !r.isNew) return; vis.push(ri); });
   var shown = vis.filter(function (ri) { return !DROWS[ri].keep; }).slice(0, DSHOW).concat(vis.filter(function (ri) { return DROWS[ri].keep; }));      // rows typed / pasted in this session always stay visible, at the bottom
   if (typeof bpSheetPrep === 'function') bpSheetPrep();
-  var h = '<thead><tr><th class="ix rn0" title="Select / unselect all rows shown">#</th>' + DCOL.map(function (c) { return '<th' + (c[0] === 4 ? ' class="stk"' : c[2] === 'frq' ? ' class="bph bph1"' : c[2] === 'bps' ? ' class="bph bph2"' : '') + '>' + c[1] + '</th>'; }).join('') + '<th class="ix"></th></tr></thead><tbody>';
+  var h = '<thead><tr><th class="ix rn0" title="Select / unselect all rows shown">#</th>' + DCOL.map(function (c) { return '<th' + (c[0] === 4 ? ' class="stk"' : c[2] === 'frq' || c[2] === 'cfq' ? ' class="bph bph1"' : c[2] === 'bps' ? ' class="bph bph2"' : '') + '>' + c[1] + '</th>'; }).join('') + '<th class="ix"></th></tr></thead><tbody>';
   shown.forEach(function (ri, n) {
     var r = DROWS[ri];
     h += '<tr data-r="' + ri + '" class="' + (r.dirty ? 'dirty ' : '') + (r.bad ? 'bad ' : '') + (r.sel ? 'sel' : '') + '"><td class="ix rn" title="' + (emgHit(r) ? 'EMERGENCY PR - click to select this row' : 'Click to select this row (Shift = range)') + '">' + (emgHit(r) ? '<b class="emgno"><i>EMG</i><u>EMERGENCY</u></b>' : (n + 1)) + '</td>' + DCOL.map(function (c) {
       var i = c[0], lk = rowLocked(r, i), kind = c[2] || '';
       if (kind === 'cst') return typeof dtrCell === 'function' ? dtrCell(r) : '<td class="gc lk"></td>';
-      if (kind === 'frq' || kind === 'bps') return typeof bpCell === 'function' ? bpCell(r, kind, ri) : '<td class="gc lk"></td>';
+      if (kind === 'frq' || kind === 'bps' || kind === 'cfq') return typeof bpCell === 'function' ? bpCell(r, kind, ri) : '<td class="gc lk"></td>';
       if (i === 7 && lk && r.k && typeof dtrOn === 'function' && dtrOn() && dtrKey(r.c[7])) return '<td class="gc lk dcn"><input type="text" data-i="7" class="cno" value="' + esc(r.c[7]) + '" readonly tabindex="-1" title="Open: JE / Driver / Consumer - call or WhatsApp"><button type="button" class="cgo" data-ri="' + ri + '" title="Call / WhatsApp" tabindex="-1">&#128222;</button></td>';
       return '<td class="gc' + (lk ? ' lk' : '') + (i === 4 ? ' stk' : '') + (i === 20 ? (r.c[20] === 'DONE' ? ' sirD' : r.c[20] ? ' sirP' : '') : (i === 21 || i === 22 ? ' dtc' : '')) + '"><input type="text" data-i="' + i + '" value="' + esc(r.c[i]) + '"' + (lk ? ' readonly tabindex="-1"' : '') + (kind === 'date' ? ' inputmode="numeric" maxlength="10" placeholder="DD.MM.YYYY"' : kind === 'mob' ? ' inputmode="numeric"' : kind === 'ws' ? ' list="wsdl"' : kind === 'yn' ? ' list="ynl" maxlength="3" placeholder="Yes / No"' : i === 12 ? ' list="frdl"' : i === 14 ? ' list="drdl"' : '') + (i === 8 || i === 9 ? ' class="b"' : '') + '>' + (i === 20 && r.c[20] === 'PENDING' && r.k && typeof sirCanFill === 'function' && sirCanFill() ? '<button type="button" class="sirgo2" data-ri="' + ri + '" title="Fill SIR for this PR" tabindex="-1">&#9998;</button>' : '') + '</td>';
     }).join('') + '<td class="ix">' + (canWrite() ? '<button class="rx" title="Delete this row">&#10005;</button>' : '') + '</td></tr>';
@@ -4232,7 +4232,7 @@ $('dxl').onclick = function () {
   Promise.all([dtrPrExtra(), PRX.st === 2 ? Promise.resolve() : prxLoad()]).then(function (A) {
     var E0 = A[0] || {}, E = {}; v.forEach(function (r) { var pr = String(r.c[8] || '').trim(), x = PRX.m[pr], o = E0[pr.replace(/\D/g, '')] || ['', '', '']; E[pr.replace(/\D/g, '')] = [(x && x[0]) || o[0] || '', (x && x[1]) || o[1] || '', (x && x[2]) || o[2] || '', (x && x[3]) || '']; });
     busy(b, false);
-    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [[].concat.apply([], DCOL.map(function (c) { return c[0] === 27 ? [c[1], 'APPROVAL REMARK'] : [c[1]]; })).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION', 'DAMAGED EQUIPMENT NUMBER'])].concat(v.map(function (r) { return [].concat.apply([], DCOL.map(function (c) { return c[0] === 27 && typeof bpTxt === 'function' ? [bpTxt(r, 27), bpSkip(r) ? '' : bpNoteTxt(r.c)] : [(c[0] === 26) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]]; })).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '', '']); })), hdr: 1, freeze: true }]);
+    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [[].concat.apply([], DCOL.map(function (c) { return c[0] === 27 ? [c[1], 'APPROVAL REMARK'] : [c[1]]; })).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION', 'DAMAGED EQUIPMENT NUMBER'])].concat(v.map(function (r) { return [].concat.apply([], DCOL.map(function (c) { return c[0] === 27 && typeof bpTxt === 'function' ? [bpTxt(r, 27), bpSkip(r) ? '' : bpNoteTxt(r.c)] : [(c[0] === 26 || c[0] === 28) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]]; })).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '', '']); })), hdr: 1, freeze: true }]);
   });
 };
 /* INDENT TIME, GATE OUT STATUS, FUNCTIONAL LOCATION: not kept in this app (no new database column, no SQL). They are read, only for the Excel download,
@@ -12246,9 +12246,13 @@ function bpCmpOf(c) { return (typeof dtrOn === 'function' && dtrOn() && typeof D
 function bpSkip(r) { return !r || !r.c || !String(r.c[8] || '').trim() || isDupFirm(r.c[12]); }
 function bpCell(r, kind, ri) {
   if (bpSkip(r)) { r.c[26] = r.c[27] = ''; return '<td class="gc lk bpc"></td>'; }
+  if (kind === 'cfq') {
+    var cq = bpConf(r.c); r.c[28] = cq ? bpOrd(cq.n) : '';
+    return cq ? '<td class="gc lk bpc"><a href="#" class="bpq bpqr" data-cf="1" title="CONFIRMED repeated damage: same ' + esc(cq.by) + '" data-ri="' + ri + '">' + bpOrd(cq.n) + '</a></td>' : '<td class="gc lk bpc"></td>';
+  }
   if (kind === 'frq') {
     var f = bpFreq(r.c), cf = bpConf(r.c);
-    if (cf) { var nn = Math.max(f && f.n || 0, cf.n); r.c[26] = bpOrd(nn) + ' (CONFIRMED)'; return '<td class="gc lk bpc"><a href="#" class="bpq bpqr" title="Confirmed repeated damage: same ' + (cf.fl ? 'functional location' : 'damaged equipment number') + ' in SAP" data-ri="' + ri + '">' + bpOrd(nn) + '</a></td>'; }
+    if (cf) { var nn = Math.max(f && f.n || 0, cf.n); r.c[26] = bpOrd(nn) + ' (CONFIRMED)'; return '<td class="gc lk bpc"><a href="#" class="bpq bpqr" title="CONFIRMED repeated damage: same ' + esc(cf.by) + '" data-ri="' + ri + '">' + bpOrd(nn) + '</a></td>'; }
     r.c[26] = f && f.n ? bpOrd(f.n) : '';
     if (!f) return '<td class="gc lk bpc"><span class="bpw">' + (BPH.st === 1 ? '&hellip;' : '') + '</span></td>';
     if (!f.n) return '<td class="gc lk bpc"></td>';
@@ -12330,21 +12334,30 @@ function prxIdx() {
   return (PRX.idx = { k: PRX.at, fl: fl, eq: eq });
 }
 function prxHist() { if (PRX.h && PRX.hk === BPH.at) return PRX.h; var h = {}; (BPH.rows || []).forEach(function (r) { h[r[1]] = r; }); PRX.h = h; PRX.hk = BPH.at; return h; }
-function bpConf(c) {                         // -> {n, tot, hist, fl, eq} when the SAME functional location / equipment had another PR since 01.04.2025, else null
-  var pr = String(c[8] || '').trim(), x = pr && PRX.m[pr]; if (!x) return null;
-  var I = prxIdx(), a = prxFl(x[2]), b = prxEq(x[3]), set = {}, byF = '', byE = '';
-  if (a && I.fl[a] && I.fl[a].length > 1) { byF = x[2]; I.fl[a].forEach(function (p) { set[p] = 1; }); }
-  if (b && I.eq[b] && I.eq[b].length > 1) { byE = x[3]; I.eq[b].forEach(function (p) { set[p] = 1; }); }
-  if (!byF && !byE) return null;
-  var H = prxHist(), L = [];
+function bpBrk(p) { var m = /\((\d{5,})\)/.exec(String(p || '')); return m ? m[1].replace(/^0+/, '') : ''; }    // "(758197)RANGDIH ROAD" -> 758197
+function prxBrIdx() {
+  if (PRX.bi && PRX.bk === BPH.at) return PRX.bi; var b = {};
+  (BPH.rows || []).forEach(function (r) { var k = bpBrk(r[3]); if (k) (b[k] || (b[k] = [])).push(r[1]); });
+  PRX.bk = BPH.at; return (PRX.bi = b);
+}
+function bpConf(c) {                         // CONFIRMED repeat: another PR since 01.04.2025 with the SAME SAP Location (functional location) or the SAME number in brackets in the place of damage
+  var pr = String(c[8] || '').trim(); if (!pr) return null;
+  var x = PRX.m[pr], a = x ? prxFl(x[2]) : '', k = bpBrk(c[4]), set = {}, byF = '', byB = '';
+  if (a) { var I = prxIdx(); if (I.fl[a] && I.fl[a].length > 1) { byF = x[2]; I.fl[a].forEach(function (p) { set[p] = 1; }); } }
+  if (k) { var B = prxBrIdx(), L0 = (B[k] || []).filter(function (p) { return p !== pr; }); if (L0.length) { byB = k; L0.forEach(function (p) { set[p] = 1; }); set[pr] = 1; } }
+  if (!byF && !byB) return null;
+  var gen = {}; ['PTW', 'TUBEWELL', 'TOLA', 'BASTI', 'HARIJAN', 'ABADI', 'PURVA', 'PURWA', 'KHURD', 'KALAN', 'BUJURG', 'BUZURG', 'COLONY', 'CHAURAHA', 'BAZAR', 'BAJAR', 'MANDIR', 'SCHOOL', 'MASJID', 'PRADHAN', 'RURAL', 'URBAN'].forEach(function (w) { gen[bpPh(w)] = 1; });
+  var vt = function (pl) { return bpPt(pl).filter(function (t) { return !gen[t]; }); };
+  var H = prxHist(), L = [], me = vt(c[4]);
+  var sameVill = function (pl) { if (!me.length) return true; var t = vt(pl); if (!t.length) return true; return me.some(function (a) { return t.some(function (b) { return bpTs(a, b) >= 0.85; }); }); };   // the village name must be the same too ("RERA GAW" and "MUDEHARA GAW" with one SAP code are not a repeat)
   Object.keys(set).forEach(function (p) {
     var h = H[p]; if (!h && p === pr) h = [d2i(c[9]) || '', pr, String(c[7] || ''), String(c[4] || ''), String(c[5] || ''), String(c[0] || ''), String(c[2] || ''), String(c[1] || '')];
-    if (!h || !h[0] || h[0] < BP_FROM) return; L.push(h);
+    if (!h || !h[0] || h[0] < BP_FROM) return; if (p !== pr && !sameVill(h[3])) return; L.push(h);
   });
   if (L.length < 2 || !L.some(function (h) { return h[1] === pr; })) return null;
   L.sort(function (u, v) { return u[0] < v[0] ? -1 : u[0] > v[0] ? 1 : (u[1] < v[1] ? -1 : 1); });
   var n = 0; L.forEach(function (h, i) { if (h[1] === pr) n = i + 1; });
-  return { n: n, tot: L.length, hist: L, fl: byF, eq: byE };
+  return { n: n, tot: L.length, hist: L, fl: byF, br: byB, by: [byF ? 'SAP Location ' + byF : '', byB ? 'number (' + byB + ') in the place of damage' : ''].filter(Boolean).join(' and ') };
 }
 
 /* ---------- cards ---------- */
@@ -12361,22 +12374,22 @@ function bpPeople(c, cmp, en, hi) {
     '<div class="bpmsg"><small>WhatsApp to SDO / EE (English)</small><div>' + esc(en) + '</div><small>WhatsApp to JE (Hinglish)</small><div>' + esc(hi) + '</div></div>';
 }
 function bpCapTxt(b) { return (b.k === 2 || b.k === 4) && b.f != null ? b.f + ' KVA to ' + (b.tl || b.t) + ' KVA' : String(b.cap || b.work || '').replace(/\s+/g, ' '); }
-function bpFreqCard(r) {
+function bpFreqCard(r, onlyConf) {
   var c = r.c, f = bpFreq(c), cf = bpConf(c); if ((!f || !f.n) && !cf) return;
-  if (cf && (!f || !f.n || f.tot < cf.tot)) f = { n: cf.n, tot: cf.tot, hist: cf.hist };       // the SAP functional location / equipment tells more than the place name
-  var cfTxt = cf ? 'CONFIRMED repeated damage - same ' + [cf.fl ? 'Functional Location ' + cf.fl : '', cf.eq ? 'Damaged Equipment No. ' + cf.eq : ''].filter(Boolean).join(' and ') + ' (SAP), ' + cf.tot + ' PRs since 01.04.2025' : '';
+  if (cf && (onlyConf || !f || !f.n)) f = { n: cf.n, tot: cf.tot, hist: cf.hist };       // CONFIRMED FREQ CNT column: only the PRs of the same location number
+  var cfTxt = cf ? 'CONFIRMED repeated damage - same ' + cf.by + ': ' + cf.tot + ' times since 01.04.2025' : '';
   var cmp = bpCmpOf(c), m = bpMatch(c, cmp), ap = m && m.cls === 'ok' ? m.t : '';
   var list = f.hist.map(function (h, i) { return (i + 1) + ') ' + i2d(h[0]) + ' - PR ' + h[1] + (h[2] ? ' (Complaint ' + h[2] + ')' : ''); }).join('\n');
   var head = 'Place: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1];
   if (cfTxt) head += '\n' + cfTxt;
-  var en = '*Repeated DT failure - please check*\n' + head + '\nThis transformer has failed ' + f.tot + ' times since 01.04.2025:\n' + list + '\nKindly check the load, earthing and LT/HT protection and remove the cause.' + (ap ? '\nApproved: ' + ap : '') + '\n- TF-Tracker';
-  var hi = '*Baar-baar jal raha DT - kripya check karein*\nSthan: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1] + (cf ? '\nPAKKA REPEAT: SAP me same ' + (cf.fl ? 'Functional Location ' + cf.fl : 'Damaged Equipment No. ' + cf.eq) : '') + '\nYe transformer 01.04.2025 se ' + f.tot + ' baar jal chuka hai:\n' + list + '\nKripya load, earthing aur LT/HT protection check karke kaaran door karein.' + (ap ? '\nPass hai: ' + ap : '') + '\n- TF-Tracker';
+  var en = (cf ? '*CONFIRMED repeated DT failure - please check*\n' : '*Repeated DT failure - please check*\n') + head + '\nThis transformer has failed ' + f.tot + ' times since 01.04.2025:\n' + list + '\nKindly check the load, earthing and LT/HT protection and remove the cause.' + (ap ? '\nApproved: ' + ap : '') + '\n- TF-Tracker';
+  var hi = (cf ? '*CONFIRMED - baar-baar jal raha DT - kripya check karein*\n' : '*Baar-baar jal raha DT - kripya check karein*\n') + 'Sthan: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1] + (cf ? '\nCONFIRMED: same ' + (cf.fl ? 'SAP Location ' + cf.fl : '') + (cf.fl && cf.br ? ' aur ' : '') + (cf.br ? 'number (' + cf.br + ')' : '') + ', ' + cf.tot + ' baar' : '') + '\nYe transformer 01.04.2025 se ' + f.tot + ' baar jal chuka hai:\n' + list + '\nKripya load, earthing aur LT/HT protection check karke kaaran door karein.' + (ap ? '\nPass hai: ' + ap : '') + '\n- TF-Tracker';
   var rows = f.hist.map(function (h, i) { var gap = i && h[0] && f.hist[i - 1][0] ? Math.round((new Date(h[0]) - new Date(f.hist[i - 1][0])) / 864e5) : ''; return '<tr' + (h[1] === String(c[8]).trim() ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + i2d(h[0]) + '</td><td>' + esc(h[1]) + '</td><td>' + esc(h[2]) + '</td><td>' + esc(h[5]) + '</td><td>' + esc(h[3]) + '</td><td>' + esc(h[4]) + '</td><td>' + gap + '</td></tr>'; }).join('');
   var tbl = '<table class="bptb"><thead><tr><th>#</th><th>PR DATE</th><th>PR NO</th><th>COMPLAINT</th><th>WORKSHOP</th><th>PLACE OF DAMAGE</th><th>CAPACITY</th><th>DAYS SINCE LAST</th></tr></thead><tbody>' + rows + '</tbody></table>';
-  var title = 'Damaged ' + f.tot + ' times since 01.04.2025: ' + c[4] + ', ' + c[5] + ' KVA';
+  var title = (cf && onlyConf ? 'CONFIRMED: damaged ' : 'Damaged ') + f.tot + ' times since 01.04.2025: ' + c[4] + ', ' + c[5] + ' KVA';
   bpOv(); $('bpmd').innerHTML = '<div class="bphd"><h2>' + esc(title) + '</h2><button class="btn sec" data-bpx>Close &#10005;</button></div>' +
     '<div class="muted bpsub">' + esc([cmp && cmp.z, cmp && cmp.c, c[1], '33/11 KV ' + c[2], c[3] ? 'Feeder ' + c[3] : ''].filter(Boolean).join(' · ')) + ' &middot; this PR is the ' + bpOrd(f.n).replace(' time', '') + ' damage</div>' +
-    (cf ? '<div class="bpconf">&#9888; ' + esc(cfTxt) + (cf.hist.length ? ': ' + cf.hist.map(function (h) { return 'PR ' + esc(h[1]) + ' (' + esc(i2d(h[0])) + ')'; }).join(', ') : '') + '</div>' : '') +
+    (cf ? '<div class="bpconf">&#9888; ' + esc(cfTxt) + (!onlyConf ? ' - PR ' + cf.hist.map(function (h) { return esc(h[1]) + ' (' + esc(i2d(h[0])) + ')'; }).join(', ') : '') + '</div>' : '') +
     '<div class="bpscroll">' + tbl + '</div><div class="bar" style="margin:8px 0"><button class="btn sec sm" id="bpfx">Excel</button><button class="btn sec sm" id="bpfp">Print / PDF</button></div>' + bpPeople(c, cmp, en, hi);
   $('bpfx').onclick = function () { xlsxDownload('Damage_history_' + fileSafe(c[4]) + '.xlsx', [{ name: 'HISTORY', rows: [['#', 'PR DATE', 'PR NO', 'COMPLAINT', 'WORKSHOP', 'SUBSTATION', 'PLACE OF DAMAGE', 'CAPACITY']].concat(f.hist.map(function (h, i) { return [i + 1, i2d(h[0]), h[1], h[2], h[5], h[6], h[3], h[4]]; })), hdr: 1, freeze: true }]); };
   $('bpfp').onclick = function () { printHtml(title, '<p>' + esc([c[1], '33/11 KV ' + c[2], c[3] ? 'Feeder ' + c[3] : ''].filter(Boolean).join(' · ')) + '</p>' + tbl); };
@@ -12441,7 +12454,7 @@ function bpApprCard(r) {
 $('dt').addEventListener('click', function (e) {
   var a = e.target.closest && e.target.closest('a.bpq, a.bps'); if (!a) return;
   e.preventDefault(); e.stopPropagation(); var r = DROWS[+a.dataset.ri]; if (!r) return;
-  if (a.classList.contains('bpq')) bpFreqCard(r); else bpApprCard(r);
+  if (a.classList.contains('bpq')) bpFreqCard(r, !!a.dataset.cf); else bpApprCard(r);
 }, true);
 
 /* ---------- Approved DTs tab ---------- */
@@ -12945,7 +12958,8 @@ function bpUpload() {
 
 function bpTxt(r, i) {                 // Excel download of the Data Sheet
   if (bpSkip(r)) return '';
-  if (i === 26) { var f = bpFreq(r.c), cf = bpConf(r.c); if (cf) return bpOrd(Math.max(f && f.n || 0, cf.n)) + ' - CONFIRMED REPEAT (same ' + (cf.fl ? 'functional location ' + cf.fl : 'equipment no. ' + cf.eq) + ')'; return f && f.n ? bpOrd(f.n) : ''; }
+  if (i === 26) { var f = bpFreq(r.c), cf = bpConf(r.c); if (cf) return bpOrd(Math.max(f && f.n || 0, cf.n)) + ' (CONFIRMED)'; return f && f.n ? bpOrd(f.n) : ''; }
+  if (i === 28) { var cq = bpConf(r.c); return cq ? bpOrd(cq.n) + ' of ' + cq.tot + ' - same ' + cq.by : ''; }
   var m = bpMatch(r.c, bpCmpOf(r.c)); return m ? m.t : '';
 }
 
