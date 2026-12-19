@@ -2672,7 +2672,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
             <button class="btn sm" id="dfgo" type="button" title="Show the data of every day from the From date to the To date">Show</button>
           </div>
           <div class="tg">
-            <select id="dws"><option value="">All workshops</option></select><button class="btn sec sm" id="dagency" type="button" title="Agency (firm) and driver performance">&#128202; Agency performance</button>
+            <select id="ddv" title="Workshop division"><option value="">All divisions</option></select><select id="dws"><option value="">All workshops</option></select><select id="dcap" title="Capacity"><option value="">All capacities</option><option value="lt">Below 100 KVA</option><option value="ge">100 KVA &amp; above</option></select><button class="btn sec sm" id="dagency" type="button" title="Agency (firm) and driver performance">&#128202; Agency performance</button>
             <input type="text" class="q" id="dq" placeholder="Search PR no, place, firm...">
           </div>
           <div class="tg r">
@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr225</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr227</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -3340,7 +3340,18 @@ function doLogout(expired) {
 }
 $('bout').onclick = function () { doLogout(false); };
 
-function fillWs() { $('dws').innerHTML = '<option value="">All workshops</option>' + WSL.map(function (w) { return '<option>' + esc(w) + '</option>'; }).join(''); $('wsdl').innerHTML = WSL.map(function (w) { return '<option value="' + esc(w) + '">'; }).join(''); }
+function dDivList() { var o = {}; WSL.forEach(function (w) { if (WSDIV[w]) o[WSDIV[w]] = 1; }); return Object.keys(o).sort(); }
+function dDivFill() {                    // Data Sheet: workshop division first, then only its workshops
+  var d = $('ddv'); if (!d) return; var cur = d.value, L = dDivList(); d.innerHTML = '<option value="">All divisions</option>' + L.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); d.value = L.indexOf(cur) >= 0 ? cur : '';
+  var w = $('dws'), wc = w.value, W = d.value ? WSL.filter(function (x) { return WSDIV[x] === d.value; }) : WSL; w.innerHTML = '<option value="">All workshops</option>' + W.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join(''); w.value = W.indexOf(wc) >= 0 ? wc : '';
+}
+function dRowOk(r) {
+  if (r.isNew) return true; var ws = $('dws').value, dv = $('ddv') ? $('ddv').value : '', cp = $('dcap') ? $('dcap').value : '';
+  if (ws && r.c[0] !== ws) return false; if (!ws && dv && WSDIV[r.c[0]] !== dv) return false;
+  if (cp) { var m = /(\d+(\.\d+)?)/.exec(String(r.c[5] || '')), n = m ? parseFloat(m[1]) : NaN; if (cp === 'lt' ? !(n < 100) : !(n >= 100)) return false; }
+  return true;
+}
+function fillWs() { setTimeout(dDivFill, 0); $('dws').innerHTML = '<option value="">All workshops</option>' + WSL.map(function (w) { return '<option>' + esc(w) + '</option>'; }).join(''); $('wsdl').innerHTML = WSL.map(function (w) { return '<option value="' + esc(w) + '">'; }).join(''); }
 /* ---------- password ---------- */
 var PWFORCE = false;
 function openPw(force) { PWFORCE = !!force; $('pw0').value = $('pw1').value = $('pw2').value = ''; msg('pwmsg', force ? 'Please create a new password before you continue.' : '', 'info'); $('pcancel').classList.toggle('hide', !!force); $('pov').classList.remove('hide'); }
@@ -3425,7 +3436,7 @@ $('brf').onclick = function () {
   try { if (typeof DTR !== 'undefined' && DTR) { DTR.tried = {}; DTR.map = {}; DTR.at = 0; DTR.full = null; } } catch (e) { }
   var t = CURTAB, nb = document.querySelector('nav button[data-t="' + t + '"]');
   if (t === 'sum') return loadSummary(true);
-  try { BPH.st = 0; BP.cache = {}; BPD.st = 0; BPN.st = 0; PRX.st = 0; } catch (e) { }
+  try { BPH.st = 0; BP.cache = {}; BPD.st = 0; BPN.st = 0; PRX.st = 0; BPA.st = 0; } catch (e) { }
   if (t === 'bp') return bpTab(true);
   if (t === 'data') return loadData(true);
   if (t === 'drv') return drvLoad();
@@ -3993,7 +4004,7 @@ function drawData() {
   if (typeof sirDataFill === 'function') sirDataFill();
   padBlank();
   var ws = $('dws').value, q = $('dq').value.trim().toLowerCase(), vis = [];
-  DROWS.forEach(function (r, ri) { if (ws && r.c[0] !== ws && !r.isNew) return; if (q && r.c.join(' ').toLowerCase().indexOf(q) < 0 && !r.isNew) return; vis.push(ri); });
+  DROWS.forEach(function (r, ri) { if (!dRowOk(r)) return; if (q && r.c.join(' ').toLowerCase().indexOf(q) < 0 && !r.isNew) return; vis.push(ri); });
   var shown = vis.filter(function (ri) { return !DROWS[ri].keep; }).slice(0, DSHOW).concat(vis.filter(function (ri) { return DROWS[ri].keep; }));      // rows typed / pasted in this session always stay visible, at the bottom
   if (typeof bpSheetPrep === 'function') bpSheetPrep();
   var h = '<thead><tr><th class="ix rn0" title="Select / unselect all rows shown">#</th>' + DCOL.map(function (c) { return '<th' + (c[0] === 4 ? ' class="stk"' : c[2] === 'frq' || c[2] === 'cfq' ? ' class="bph bph1"' : c[2] === 'bps' ? ' class="bph bph2"' : '') + '>' + c[1] + '</th>'; }).join('') + '<th class="ix"></th></tr></thead><tbody>';
@@ -4155,7 +4166,7 @@ $('dt').addEventListener('paste', function (e) {       // several rows copied fr
   });
   DROWS = DROWS.concat(add); drawData(); dstat('Unsaved changes...'); queueSave();
 });
-$('dws').onchange = drawData; $('dq').oninput = drawData; $('dall').onchange = function () { loadData(); };
+$('dws').onchange = drawData; $('dq').oninput = drawData; $('ddv').onchange = function () { dDivFill(); drawData(); }; $('dcap').onchange = drawData; $('dall').onchange = function () { loadData(); };
 $('dd').addEventListener('change', function () { var v = $('dd').value.trim(); if (validD(v) && (v !== DLOADED || $('dall').checked || DMULTI.length)) { $('dall').checked = false; dmClear(true); loadData(); } });
 $('dtoday').onclick = function () { $('dd').value = fmt(new Date()); $('dall').checked = false; dmClear(true); loadData(); };
 function dshift(n) { var d = parseD($('dd').value.trim()); if (isNaN(d)) return; d.setDate(d.getDate() + n); $('dd').value = fmt(d); $('dall').checked = false; dmClear(true); loadData(); }
@@ -4227,7 +4238,7 @@ $('dfgo').onclick = dfShow;
 $('dprev').onclick = function () { dshift(-1); }; $('dnext').onclick = function () { dshift(1); };
 window.addEventListener('beforeunload', function (e) { if (dirtyN() || DSAVING) { e.preventDefault(); e.returnValue = ''; } });
 $('dxl').onclick = function () {
-  var v = DROWS.filter(function (r) { return r.k; }); if (!v.length) return msg('dmsg', 'Nothing to download.', 'info');
+  var v = DROWS.filter(function (r) { return r.k && dRowOk(r); }); if (!v.length) return msg('dmsg', 'Nothing to download.', 'info');
   var b = $('dxl'); busy(b, true, '...');
   Promise.all([dtrPrExtra(), PRX.st === 2 ? Promise.resolve() : prxLoad()]).then(function (A) {
     var E0 = A[0] || {}, E = {}; v.forEach(function (r) { var pr = String(r.c[8] || '').trim(), x = PRX.m[pr], o = E0[pr.replace(/\D/g, '')] || ['', '', '']; E[pr.replace(/\D/g, '')] = [(x && x[0]) || o[0] || '', (x && x[1]) || o[1] || '', (x && x[2]) || o[2] || '', (x && x[3]) || '']; });
@@ -11921,6 +11932,9 @@ $('dt').addEventListener('click', function (e) {
 .gt td.bpc a{text-decoration:underline;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
 .gt td.bpc a.bpqr{color:#fff;background:#dc2626;padding:1px 6px;border-radius:4px;text-decoration:none;font-weight:700;animation:bpflash 1s steps(2,start) infinite}
 @keyframes bpflash{50%{background:#fee2e2;color:#991b1b}}@media (prefers-reduced-motion:reduce){.gt td.bpc a.bpqr{animation:none}}
+.atrtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.atrtabs a{padding:8px 12px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-weight:700;font-size:13px;text-decoration:none}.atrtabs a.on{background:#3730a3;color:#fff;border-color:#3730a3}
+.atrf{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:6px 0}.atrf label{display:flex;flex-direction:column;font-size:12px;gap:3px}.atrf .atrw{grid-column:1/-1}
+.atrd{display:flex;gap:6px;align-items:center;grid-column:span 2}.atrd input{width:110px;min-width:0}.atrlt tr.atrok td{background:#f0fdf4}.atrsum td a{font-weight:700}#t-data.agon #ddv{display:none}
 .bpconf{margin:6px 0 8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-weight:600;font-size:13px}
 .gt td.bpc a.bpq1{color:#b45309}.gt td.bpc a.bpq2{color:#c2410c}.gt td.bpc a.bpq3{color:#c62828}.gt td.bpc .bpq0,.gt td.bpc .bpw{color:#64748b}
 .gt td.bpc a.bps-ok{color:#15803d}.gt td.bpc a.bps-chk{color:#b45309}.gt td.bpc a.bps-no{color:#b91c1c;font-weight:600}
@@ -12291,7 +12305,8 @@ function bpNoteCan(c) {                        // -> 'own' | se division id | ''
   return '';
 }
 function bpSheetPrep() {
-  if (BPN.st === 0 || (BPN.st === 2 && Date.now() - BPN.at > 6e5)) bpNoteLoad().then(bpRedraw);               // called when the Data Sheet is drawn: loads the list and the history once, then draws the two columns
+  if (BPN.st === 0 || (BPN.st === 2 && Date.now() - BPN.at > 6e5)) bpNoteLoad().then(bpRedraw);
+  if (BPA.st === 0 || (BPA.st === 2 && Date.now() - BPA.at > 6e5)) atrLoad();               // called when the Data Sheet is drawn: loads the list and the history once, then draws the two columns
   if (BP.st === 0 || (BP.st === 3 && Date.now() - BP.errAt > 3e5)) bpLoad().then(bpRedraw);           // a failed load is tried again after 5 minutes (no loop)
   if (BPH.st === 0 || (BPH.st === 3 && Date.now() - BPH.errAt > 3e5) || (BPH.st === 2 && Date.now() - BPH.at > 18e5)) bpHistLoad(BPH.st === 2).then(bpRedraw);
   if (PRX.st === 0 || (PRX.st === 3 && Date.now() - PRX.errAt > 6e5) || (PRX.st === 2 && Date.now() - PRX.at > 6e5)) prxLoad().then(bpRedraw);
@@ -12363,7 +12378,7 @@ function bpConf(c) {                         // CONFIRMED repeat: another PR sin
   Object.keys(set).forEach(function (p) {
     var h = H[p]; if (!h && p === pr) h = [d2i(c[9]) || '', pr, String(c[7] || ''), String(c[4] || ''), String(c[5] || ''), String(c[0] || ''), String(c[2] || ''), String(c[1] || '')];
     if (!h || !h[0] || h[0] < BP_FROM) return;
-    if (p !== pr && (!sameVill(h[3]) || bpBrk(h[3]) !== k)) return;   // the village name AND the number in brackets must both be the same (no number on both sides: same SAP Location + name)
+    if (p !== pr && (!sameVill(h[3]) || bpBrk(h[3]) !== k || atrCap(h[4]) !== atrCap(c[5]))) return;   // 100 KVA first and 63 KVA now: not the same transformer   // the village name AND the number in brackets must both be the same (no number on both sides: same SAP Location + name)
     L.push(h);
   });
   if (L.length < 2 || !L.some(function (h) { return h[1] === pr; })) return null;
@@ -12442,7 +12457,8 @@ function bpApprCard(r) {
   if (m.cls === 'no') {
     var near = m.hit ? '<p>The place is in the list for another capacity: <b>' + esc(m.hit.b.place) + '</b> &middot; ' + esc(m.hit.b.kind) + ' UC-' + esc(m.hit.b.uc) + ' (' + esc(bpCapTxt(m.hit.b)) + '). This PR is ' + esc(c[5]) + ' KVA.</p>' : '';
     $('bpmd').innerHTML = hd + '<p>No new DT or capacity increase for ' + esc(c[5]) + ' KVA at <b>' + esc(c[4]) + '</b> (33/11 KV ' + esc(c[2]) + ') is in ' + esc((BP.sheets || []).map(function (s) { return s.label; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') || 'the approved list') + '.</p>' + near +
-      '<p class="muted" style="font-size:12px">Checked: same zone, circle, division and substation; the place of damage of the PR' + (cmp ? ' and the consumer address of complaint ' + esc(c[7]) : '') + '.</p>';
+      '<p class="muted" style="font-size:12px">Checked: same zone, circle, division and substation; the place of damage of the PR' + (cmp ? ' and the consumer address of complaint ' + esc(c[7]) : '') + '.</p>' + atrBox(c, 'N', '');
+    atrWire(c, 'N', '');
     $('bpov').classList.remove('hide'); return;
   }
   var b = m.hit.b, aug = b.k === 2 || b.k === 4, capt = bpCapTxt(b);
@@ -12459,9 +12475,9 @@ function bpApprCard(r) {
   var dn = BPD.map[b.uc];
   $('bpmd').innerHTML = hd + '<h2 class="bpt">' + esc(title) + '</h2>' + (dn ? '<div class="msg ok">' + esc(bpWorkName(b)) + ' on ' + esc(i2d(dn[0])) + (dn[1] ? ' - ' + esc(dn[1]) : '') + '</div>' : '') + (m.cls === 'chk' ? '<div class="msg info">Found only through the consumer address of the complaint, or only part of the name is the same. Please check before acting.</div>' : '') + body +
     (more.length ? '<div class="bpsec">Other entries of this place in the list</div><div class="bpoth">' + more.map(function (h) { return esc(h.b.kind + ' UC-' + h.b.uc + ' · ' + h.b.place + ' · ' + bpCapTxt(h.b)); }).join('<br>') + '</div>' : '') +
-    bpNoteBox(c, b) + '<div class="bar" style="margin:8px 0"><button class="btn sec sm" id="bpap">Print / PDF</button></div>' + bpPeople(c, cmp, en, hi);
+    bpNoteBox(c, b) + atrBox(c, 'A', b.uc) + '<div class="bar" style="margin:8px 0"><button class="btn sec sm" id="bpap">Print / PDF</button></div>' + bpPeople(c, cmp, en, hi);
   $('bpap').onclick = function () { printHtml(title, '<p><b>' + esc(m.t) + '</b></p>' + body + '<p>PR ' + esc(c[8]) + ' dated ' + esc(c[9]) + ' &middot; ' + esc(c[0]) + '</p>' + (bpNoteTxt(c) ? '<p><b>Action:</b> ' + esc(bpNoteTxt(c)) + '</p>' : '')); };
-  bpNoteWire(c, b);
+  bpNoteWire(c, b); atrWire(c, 'A', b.uc);
   $('bpov').classList.remove('hide'); $('bpmd').scrollTop = 0;
 }
 $('dt').addEventListener('click', function (e) {
@@ -12488,7 +12504,7 @@ function bpPrMap() {                   // approved list entry -> PRs (since 01.0
         m[k] = uc; if (uc) (out[uc] || (out[uc] = [])).push(L);
       }
       if (i < keys.length) { var pg = Math.floor(i * 100 / keys.length); if (pg !== BPT.prog) { BPT.prog = pg; var e = document.getElementById('bpprog'); if (e) e.textContent = pg + '%'; } return setTimeout(step, 5); }
-      BPT.busy = false; BPT.pr = out; BPT.prAt = at; BPT.prV = ver; bpIdb('put', ck, { sig: sig, m: m });
+      BPT.busy = false; BPT.pr = out; BPT.km = m; BPT.prAt = at; BPT.prV = ver; bpIdb('put', ck, { sig: sig, m: m });
       if (CURTAB === 'bp') bpTabDraw();
     })();
   });
@@ -12503,6 +12519,202 @@ function bpTab(force) {
   if (BPH.st !== 2) hl();          // also when the Data Sheet already started the reading: wait for it, then draw
   bpTabDraw(); bpPrMap();
 }
+
+/* ================= ACTION TAKEN REPORT (ATR, SQL STEP 144) =================
+   Two views inside Approved DTs: damaged DTs at places of the APPROVED list, and damaged DTs NOT in the approved list.
+   One row = one place where a DT failed (all its PRs since 01.04.2025 in "DT FAILED"); the JE / workshop fills the ATR from the row
+   or from the approval card of the PR in the Data Sheet. ATR is kept per PR: the newest ATR of the place's PRs is the place's ATR.
+   BPA.map['ws|pr'] = [kind, uc, newcap, newdt, apr, idate, fund, remark, by, at] */
+var BPA = { st: 0, map: {}, at: 0, noSql: false, v: { A: {}, N: { fq: '2' } } };     // NOT APPROVED opens with repeated damage only
+function atrLoad() {
+  BPA.st = 1; var map = {}, put = function (a) { (a || []).forEach(function (x) { if (!x || !x[0] || !x[1]) return; var k = String(x[0]).trim() + '|' + String(x[1]).trim(), o = map[k]; if (!o || String(x[11] || '') > String(o[9] || '')) map[k] = x.slice(2); }); };
+  var jobs = [rpc('bp_atr_list').then(function (a) { BPA.noSql = false; put(a); }, function () { BPA.noSql = true; })];
+  if (ME && ME.role === 'se' && typeof SE !== 'undefined') Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) jobs.push(seCall(id, 'bp_atr_list', {}).then(put, function () { })); });
+  return Promise.all(jobs).then(function () { BPA.map = map; BPA.st = 2; BPA.at = Date.now(); });
+}
+function atrOf(ws, pr) { return BPA.map[String(ws || '').trim() + '|' + String(pr || '').trim()] || null; }
+function atrGroup(L) { var best = null; (L || []).forEach(function (h) { var a = atrOf(h[5], h[1]); if (a && (!best || String(a[9] || '') > String(best[9] || ''))) best = a; }); return best; }
+function atrTxt(a) {
+  if (!a) return '';
+  return [a[2] ? 'New capacity ' + a[2] + ' KVA' : '', a[3] ? 'New DT ' + a[3] + ' KVA' : '', a[4] ? 'PR ' + a[4] : '', a[5] ? 'installed ' + i2d(a[5]) : 'not installed yet', a[6] ? 'fund ' + a[6] : '', a[7] || ''].filter(Boolean).join(' · ');
+}
+function atrCapOpts(v) { return '<option value="">-</option>' + [10, 16, 25, 63, 100, 160, 200, 250, 315, 400, 500, 630, 1000].map(function (k) { return '<option' + (String(v) === String(k) ? ' selected' : '') + '>' + k + '</option>'; }).join(''); }
+function atrBox(c, kind, uc) {                // the ATR part of a card; c = PR row array
+  var a = atrOf(c[0], c[8]), can = bpNoteCan(c);
+  var h = '<div class="bpsec">Action taken report (ATR)' + (kind === 'N' ? ' - not in the approved list' : '') + '</div><div class="bpnote">';
+  if (a) h += '<div class="bpnow ' + (a[5] ? 'ok' : 'no') + '">' + (a[5] ? '&#10004; ' : '&#9203; ') + esc(atrTxt(a)) + '<small> &middot; ' + esc(a[8] || '') + (a[9] ? ' &middot; ' + esc(i2d(String(a[9]).slice(0, 10))) : '') + '</small></div>';
+  if (!can) return h + (a ? '' : '<div class="muted" style="font-size:12px">ATR not filled yet.</div>') + '</div>';
+  h += '<div class="atrf">' +
+    '<label>New capacity after augmentation (KVA)<select id="atnc">' + atrCapOpts(a && a[2]) + '</select></label>' +
+    '<label>New DT capacity (KVA)<select id="atnd">' + atrCapOpts(a && a[3]) + '</select></label>' +
+    '<label>Capacity aug. / new DT PR no.<input type="text" id="atpr" maxlength="40" value="' + esc(a && a[4] || '') + '"></label>' +
+    '<label>Installation date<input type="text" id="atdt" inputmode="numeric" maxlength="10" placeholder="DD.MM.YYYY" value="' + esc(a && a[5] ? i2d(a[5]) : '') + '"></label>' +
+    (kind === 'N' ? '<label>Fund<select id="atfd"><option value="">-</option><option' + (a && a[6] === '08B' ? ' selected' : '') + '>08B</option><option' + (a && a[6] === 'OTHER' ? ' selected' : '') + ' value="OTHER">Other</option></select></label>' : '') +
+    '<label class="atrw">Remark<input type="text" id="atrm" maxlength="300" value="' + esc(a && a[7] || '') + '"></label></div>' +
+    '<div id="atmsg"></div><div class="bar"><button class="btn sm" id="atsv" type="button">Save ATR</button>' + (a ? '<button class="btn sec sm" id="atdl" type="button">Clear ATR</button>' : '') + '</div>';
+  return h + '</div>';
+}
+function atrWire(c, kind, uc, done) {
+  if (!$('atsv')) return; var can = bpNoteCan(c);
+  $('atdt').addEventListener('input', function () { var v = dotFmt(this.value); if (v !== this.value) this.value = v; });
+  var save = function (del) {
+    var nc = $('atnc').value, nd = $('atnd').value, apr = $('atpr').value.trim(), dt = $('atdt').value.trim(), fd = $('atfd') ? $('atfd').value : '', rm = $('atrm').value.trim();
+    if (!del) {
+      if (!nc && !nd && !apr && !dt && !fd && !rm) return msg('atmsg', 'Fill at least one field.', 'err');
+      if (dt && !validD(dt)) return msg('atmsg', 'Write the installation date as DD.MM.YYYY.', 'err');
+      if (dt && d2i(dt) > d2i(todayD())) return msg('atmsg', 'Installation date cannot be after today.', 'err');
+    }
+    var a = { p_ws: String(c[0] || '').trim(), p_pr: String(c[8] || '').trim(), p_kind: kind, p_uc: uc || null, p_newcap: nc || null, p_newdt: nd || null, p_apr: apr || null, p_idate: dt ? d2i(dt) : null, p_fund: fd || null, p_remark: rm || null, p_del: !!del };
+    var bt = $('atsv'); busy(bt, true, 'Saving...');
+    (can === 'own' ? rpc('bp_atr_set', a) : SE.cl[can].rpc('se_bp_atr_set', Object.assign({ p_code: SE.byId[can].code }, a)).then(function (r) { if (r.error) throw new Error(friendly(r.error)); return r.data; })).then(function () {
+      var k = a.p_ws + '|' + a.p_pr; if (del) delete BPA.map[k]; else BPA.map[k] = [kind, uc || '', nc, nd, apr, a.p_idate || '', fd, rm, ME.login || ME.display || '', new Date().toISOString()];
+      $('bpov').classList.add('hide'); if (done) done(); else bpRedraw();
+    }).catch(function (e) { busy(bt, false); msg('atmsg', /bp_atr_set|schema cache|Could not find/i.test(e.message || '') ? 'This server needs SQL STEP 144 once before the ATR can be saved.' : esc(e.message), 'err'); });
+  };
+  $('atsv').onclick = function () { save(false); };
+  if ($('atdl')) $('atdl').onclick = function () { save(true); };
+}
+function todayD() { var d = new Date(); return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear(); }
+function atrRowC(h) { return [h[5], h[7], h[6], '', h[3], h[4], '', h[2], h[1], i2d(h[0])]; }
+function atrOpen(row) {                         // ATR form for one place of the list
+  var h = row.last, c = atrRowC(h); bpOv();
+  $('bpmd').innerHTML = '<div class="bphd"><span class="bptag bptag-' + (row.kind === 'A' ? 'ok' : 'no') + '">' + (row.kind === 'A' ? esc(row.list + ' UC-' + row.uc) : 'NOT APPROVED') + '</span><button class="btn sec" data-bpx>Close &#10005;</button></div>' +
+    '<h2 class="bpt">' + esc(row.place) + ', ' + esc(row.cap) + ' KVA</h2><div class="muted" style="font-size:13px">' + esc([row.zone, row.circle, row.div, '33/11 KV ' + row.ss, row.ws].filter(Boolean).join(' · ')) + '</div>' +
+    '<div class="bpoth" style="margin-top:6px">DT failed since 01.04.2025: ' + row.prs.map(function (x) { return 'PR ' + esc(x[1]) + ' (' + esc(i2d(x[0])) + ')'; }).join(', ') + '</div>' +
+    '<div class="muted" style="font-size:12px;margin-top:4px">The ATR is kept on the newest PR: ' + esc(h[1]) + '.</div>' + atrBox(c, row.kind, row.uc);
+  atrWire(c, row.kind, row.uc, function () { if (CURTAB === 'bp') bpTabDraw(); });
+  $('bpov').classList.remove('hide'); $('bpmd').scrollTop = 0;
+}
+function atrCap(v) { var m = /(\d+(\.\d+)?)/.exec(String(v || '')); return m ? parseFloat(m[1]) : NaN; }
+function atrRows(kind) {                        // all places (A: of the approved list in my area, N: not approved) where a DT failed since 01.04.2025
+  var key = kind + '|' + BPH.at + '|' + BPT.prAt + '|' + BP.ver + '|' + (BPAR && BPAR.key || '');
+  if (BPA.rows && BPA.rows[kind] && BPA.rows[kind].key === key) return BPA.rows[kind].r;
+  var out = [], G = BP.grp;
+  if (kind === 'A') {
+    var AR = bpAreaSet(), byUc = {}; BP.rows.forEach(function (b) { byUc[b.uc] = b; });
+    Object.keys(BPT.pr || {}).forEach(function (uc) {
+      var b = byUc[uc]; if (!b || (AR !== 'all' && AR && !AR[b.gc])) return;
+      var prs = [].concat.apply([], BPT.pr[uc]).sort(function (u, v) { return u[0] < v[0] ? -1 : 1; }); if (!prs.length) return;
+      out.push({ kind: 'A', b: b, uc: uc, list: b.kind, prs: prs, zone: G.lab.gz[b.gz] || '', circle: G.lab.gc[b.gc] || '', div: b.gdl || String(b.division || ''), ss: String(b.ss || ''), place: String(b.place || prs[prs.length - 1][3]) });
+    });
+  } else {
+    var km = BPT.km || {};
+    Object.keys(BPH.map).forEach(function (k) {
+      if (km[k] !== '') return; var prs = BPH.map[k].slice(); if (!prs.length) return; var h = prs[prs.length - 1], mi = bpMaster(h[7], '', ''), M = mi >= 0 ? BPMD[mi] : null;
+      out.push({ kind: 'N', uc: '', list: '', prs: prs, zone: M ? M[0] : '', circle: M ? M[1] : '', div: M ? M[2] : String(h[7] || ''), ss: String(h[6] || ''), place: String(h[3] || '') });
+    });
+  }
+  BPA.rows = BPA.rows || {}; BPA.rows[kind] = { key: key, r: out };
+  return out;
+}
+function atrView(kind) {                      // rows after the filters, each with .last (newest PR in the dates), .n, .atr, .done
+  var V = BPA.v[kind], f = V.f ? d2i(V.f) : BP_FROM, t = V.t ? d2i(V.t) : '9999';
+  var R = atrRows(kind), out = [];
+  R.forEach(function (r) {
+    var inR = r.prs.filter(function (h) { return h[0] >= f && h[0] <= t; }); if (!inR.length) return;
+    if (V.z && r.zone !== V.z) return; if (V.c && r.circle !== V.c) return; if (V.d && r.div !== V.d) return; if (V.s && r.ss !== V.s) return;
+    var last = inR[inR.length - 1], cap = atrCap(last[4]);
+    if (V.cap === 'lt' && !(cap < 100)) return; if (V.cap === 'ge' && !(cap >= 100)) return;
+    if (V.k && String(r.b && r.b.k) !== V.k) return;
+    var n = r.prs.length, cf = null;
+    if (V.fb === 'c' || V.fq === 'c') { cf = bpConf(atrRowC(last)); }
+    var fn = V.fb === 'c' ? (cf ? cf.tot : 0) : n;                       // count used by the filter: damage freq cnt, or confirmed freq cnt
+    if (V.fq === 'c' && !cf) return; if (V.fq === '1' && fn !== 1) return; if (/^[2-9]$/.test(V.fq || '') && fn < +V.fq) return;
+    if (V.fb === 'c' && !V.fq && !cf) return;
+    if (V.q && [r.place, r.ss, r.div, r.uc, last[1], last[5]].join(' ').toUpperCase().indexOf(V.q.toUpperCase()) < 0) return;
+    var a = atrGroup(r.prs), dn = kind === 'A' && BPD.map[r.uc];
+    out.push(Object.assign({}, r, { last: last, ws: String(last[5] || ''), cap: String(last[4] || ''), n: n, atr: a, wd: dn || null, done: !!((a && a[5]) || dn) }));
+  });
+  return out;
+}
+var ATRLV = [['zone', 'ZONE'], ['ws', 'WORKSHOP'], ['circle', 'CIRCLE'], ['div', 'DIVISION'], ['ss', 'SUBSTATION']];
+function atrDraw(s, kind) {
+  var V = BPA.v[kind], ready = BPT.pr && BPH.st === 2 && (kind === 'A' || BPT.km);
+  if (BPA.st === 0) atrLoad().then(function () { if (CURTAB === 'bp' && BPT.view !== 'list') bpTabDraw(); });
+  var ttl = kind === 'A' ? 'Action taken - damaged DTs in the APPROVED list' : 'Action taken - damaged DTs NOT in the approved list';
+  if (!ready) { s.insertAdjacentHTML('beforeend', '<div class="card"><h2 style="margin:0">' + ttl + '</h2><div class="muted" style="margin-top:6px">' + (BPH.st === 3 ? 'Could not read the PRs (' + esc(BPH.err || '') + '). Press Refresh.' : 'Checking the PRs since 01.04.2025 against the approved list... <b id="bpprog">' + (BPT.prog || 0) + '%</b>') + '</div></div>'); bpPrMap(); return; }
+  var L = atrView(kind), lv = V.g || (V.d ? 'ss' : V.c ? 'div' : V.z ? 'circle' : 'zone'), lvT = ATRLV.filter(function (x) { return x[0] === lv; })[0][1];
+  var allR = atrRows(kind), uniqF = function (fld, pre) { var o = {}; allR.forEach(function (r) { if (pre(r) && r[fld]) o[r[fld]] = 1; }); return Object.keys(o).sort(); };
+  var sel = function (id, cur, list, all, dis) { return '<select id="' + id + '"' + (dis ? ' disabled' : '') + '><option value="">' + all + '</option>' + list.map(function (v) { return '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select>'; };
+  var T = kind === 'A' ? ['CAPACITY ENHANCEMENT / NEW DT APPROVED & DAMAGED', 'ENHANCEMENT / NEW DT INSTALLED', 'PENDING'] : ['DT DAMAGED - NOT APPROVED', 'ENHANCEMENT / NEW DT INSTALLED IN 08B OR OTHER FUND', 'PENDING'];
+  var grp = {}; L.forEach(function (r) { var g = r[lv] || '(blank)'; var x = grp[g] || (grp[g] = { t: 0, i: 0 }); x.t++; if (r.done) x.i++; });
+  var gk = Object.keys(grp).sort(), tt = { t: L.length, i: L.filter(function (r) { return r.done; }).length };
+  var cnt = function (g, st, v) { return v ? '<a href="#" data-ag="' + esc(g) + '" data-as="' + st + '">' + v.toLocaleString('en-IN') + '</a>' : '<span class="z">0</span>'; };
+  var pc = function (a, b) { return b ? Math.round(a * 1000 / b) / 10 : 0; };
+  var sumH = '<table class="bpsum atrsum"><thead><tr><th>' + lvT + '</th><th>' + T[0] + '</th><th>' + T[1] + '</th><th>' + T[2] + '</th><th>PROGRESS</th></tr></thead><tbody>' +
+    gk.map(function (g) { var x = grp[g]; return '<tr><td class="l">' + (lv === 'ss' || lv === 'ws' ? esc(g) : '<a href="#" data-adr="' + esc(g) + '">' + esc(g) + '</a>') + '</td><td>' + cnt(g, 't', x.t) + '</td><td>' + cnt(g, 'i', x.i) + '</td><td>' + cnt(g, 'p', x.t - x.i) + '</td><td>' + pc(x.i, x.t) + '%</td></tr>'; }).join('') +
+    '<tr class="tot"><td class="l"><b>TOTAL</b></td><td>' + cnt('*', 't', tt.t) + '</td><td>' + cnt('*', 'i', tt.i) + '</td><td>' + cnt('*', 'p', tt.t - tt.i) + '</td><td>' + pc(tt.i, tt.t) + '%</td></tr></tbody></table>';
+  var LS = L.filter(function (r) { if (!V.sel) return true; if (V.sel[0] !== '*' && (r[lv] || '(blank)') !== V.sel[0]) return false; return V.sel[1] === 't' || (V.sel[1] === 'i' ? r.done : !r.done); });
+  LS.sort(function (u, v) { return u.last[0] < v.last[0] ? 1 : -1; });
+  var show = LS.slice(0, V.show || 200), canA = !!ME && (ME.role === 'admin' || ME.role === 'creator' || ME.role === 'se' || (ME.role === 'je' && canWrite()));
+  var lh = ['ZONE', 'WORKSHOP', 'CIRCLE', 'DIVISION', 'SUBSTATION', 'PR RECEIVED', 'DATE', 'PLACE', 'CAPACITY', 'NEW CAPACITY AFTER AUGMENTATION', 'NEW DT CAPACITY', 'CAPACITY AUG/NEW DT PR', 'CAPACITY AUG/NEW DT INSTALLATION DATE'].concat(kind === 'A' ? ['UC', 'LIST'] : ['FUND 08B/OTHER']).concat(['DT FAILED SINCE 01.04.2025 (PRs)', 'ATR']);
+  var cells = function (r) { var a = r.atr || []; return [r.zone, r.ws, r.circle, r.div, r.ss, r.last[1], i2d(r.last[0]), r.place, r.cap, a[2] || '', a[3] || '', a[4] || '', a[5] ? i2d(a[5]) : (r.wd ? i2d(r.wd[0]) + ' (work done)' : '')].concat(kind === 'A' ? [r.uc, r.list] : [a[6] || '']).concat([r.prs.length + ': ' + r.prs.map(function (x) { return x[1] + ' (' + i2d(x[0]) + ')'; }).join(', ')]); };
+  var listH = '<div class="gwrap bpwrap"><table class="bplt atrlt"><thead><tr><th>#</th>' + lh.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    show.map(function (r, i) { var cl = cells(r); return '<tr class="' + (r.done ? 'atrok' : '') + '"><td>' + (i + 1) + '</td>' + cl.map(function (v, j) { return '<td' + (j === 7 || j === cl.length - 1 ? ' class="l"' : '') + '>' + esc(v) + '</td>'; }).join('') + '<td><a href="#" class="btn sec sm" data-ar="' + i + '">' + (r.atr ? (canA ? 'Edit ATR' : 'View') : (canA ? 'Fill ATR' : 'View')) + '</a></td></tr>'; }).join('') +
+    (show.length ? '' : '<tr><td colspan="' + (lh.length + 1) + '" class="muted">No place.</td></tr>') + '</tbody></table></div>' + (LS.length > show.length ? '<div class="bar"><button class="btn sec sm" id="atmore">Show more (' + (LS.length - show.length) + ' left)</button></div>' : '');
+  var crumbs = '<a href="#" data-adz="">' + (bpAreaSet() === 'all' || kind === 'N' ? 'ALL' : 'MY AREA') + '</a>' + [['z', V.z], ['c', V.c], ['d', V.d], ['s', V.s]].filter(function (x) { return x[1]; }).map(function (x) { return ' &rsaquo; <a href="#" data-adz="' + x[0] + '">' + esc(x[1]) + '</a>'; }).join('');
+  var h = '<div class="card bptab"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + ttl + '</h2>' +
+    (BPA.noSql ? '<span class="msg info" style="margin:0">This server needs SQL STEP 144 once to keep the ATR.</span>' : '') + '</div>' +
+    '<div class="bpflt">' +
+    '<div class="atrd"><b>From</b><input type="text" id="atf" inputmode="numeric" maxlength="10" placeholder="01.04.2025" value="' + esc(V.f || '') + '"><b>To</b><input type="text" id="att" inputmode="numeric" maxlength="10" placeholder="' + todayD() + '" value="' + esc(V.t || '') + '"><button class="btn sm" id="atgo" type="button">Show</button></div>' +
+    sel('atz', V.z, uniqF('zone', function () { return true; }), 'All zones') +
+    sel('atc', V.c, uniqF('circle', function (r) { return !V.z || r.zone === V.z; }), 'All circles') +
+    sel('atd', V.d, uniqF('div', function (r) { return (!V.z || r.zone === V.z) && (!V.c || r.circle === V.c); }), 'All divisions') +
+    sel('ats', V.s, uniqF('ss', function (r) { return (!V.z || r.zone === V.z) && (!V.c || r.circle === V.c) && (!V.d || r.div === V.d); }), 'All substations', !V.d) +
+    '<select id="atcap"><option value="">All capacities</option><option value="lt"' + (V.cap === 'lt' ? ' selected' : '') + '>Below 100 KVA</option><option value="ge"' + (V.cap === 'ge' ? ' selected' : '') + '>100 KVA &amp; above</option></select>' +
+    (kind === 'A' ? '<select id="atk"><option value="">All 4 lists</option>' + [1, 2, 3, 4].map(function (k) { return '<option value="' + k + '"' + (V.k === String(k) ? ' selected' : '') + '>' + BPKN[k] + '</option>'; }).join('') + '</select>' : '') +
+    '<select id="atfb" title="Count by"><option value="">DAMAGE FREQ CNT</option><option value="c"' + (V.fb === 'c' ? ' selected' : '') + '>CONFIRMED FREQ CNT</option></select>' +
+    '<select id="atfq" title="Times damaged since 01.04.2025"><option value="">All (any count)</option>' + (V.fb === 'c' ? '' : '<option value="1"' + (V.fq === '1' ? ' selected' : '') + '>1 time</option>') + [2, 3, 4, 5].map(function (k) { return '<option value="' + k + '"' + (V.fq === String(k) ? ' selected' : '') + '>' + k + ' times or more' + (k === 2 ? ' (repeated)' : '') + '</option>'; }).join('') + '</select>' +
+    '<select id="atg"><option value="">Summary by (auto)</option>' + ATRLV.map(function (x) { return '<option value="' + x[0] + '"' + (V.g === x[0] ? ' selected' : '') + '>Summary by ' + x[1].toLowerCase() + '</option>'; }).join('') + '</select>' +
+    '<input type="text" class="q" id="atq" placeholder="Search place, PR, substation, UC..." value="' + esc(V.q || '') + '">' +
+    '<button class="btn sec sm" id="atxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="atpp" type="button">Print / PDF</button></div>' +
+    '<div class="muted" style="font-size:12px;margin:4px 0">' + crumbs + ' &middot; one line = one place where a DT failed (PR between the dates); installed = ATR installation date' + (kind === 'A' ? ' or Work done mark' : '') + '. Click a number for its list; fill the ATR from the list or from the approval card in the Data Sheet.</div>' +
+    sumH + '<div class="bpsec2" style="margin-top:12px"><b>' + (V.sel ? esc(V.sel[0] === '*' ? 'TOTAL' : V.sel[0]) + ' - ' + T[{ t: 0, i: 1, p: 2 }[V.sel[1]]] : 'List') + '</b> (' + LS.length.toLocaleString('en-IN') + ')' + (V.sel ? ' <a href="#" id="atall">show all</a>' : '') + '</div>' + listH + '</div>';
+  s.insertAdjacentHTML('beforeend', h);
+  var redraw = function () { bpTabDraw(); };
+  ['atf', 'att'].forEach(function (id) { $(id).addEventListener('input', function () { var v = dotFmt(this.value); if (v !== this.value) this.value = v; }); });
+  $('atgo').onclick = function () { var f = $('atf').value.trim(), t = $('att').value.trim(); if ((f && !validD(f)) || (t && !validD(t))) return alert('Write the dates as DD.MM.YYYY.'); V.f = f; V.t = t; V.sel = null; redraw(); };
+  $('atz').onchange = function () { V.z = this.value; V.c = V.d = V.s = ''; V.sel = null; redraw(); };
+  $('atc').onchange = function () { V.c = this.value; V.d = V.s = ''; V.sel = null; redraw(); };
+  $('atd').onchange = function () { V.d = this.value; V.s = ''; V.sel = null; redraw(); };
+  $('ats').onchange = function () { V.s = this.value; V.sel = null; redraw(); };
+  $('atcap').onchange = function () { V.cap = this.value; V.sel = null; redraw(); };
+  if ($('atk')) $('atk').onchange = function () { V.k = this.value; V.sel = null; redraw(); };
+  $('atfq').onchange = function () { V.fq = this.value; V.sel = null; redraw(); };
+  $('atfb').onchange = function () { V.fb = this.value; if (V.fb === 'c' && V.fq === '1') V.fq = ''; V.sel = null; redraw(); };
+  $('atg').onchange = function () { V.g = this.value; V.sel = null; redraw(); };
+  var qt; $('atq').oninput = function () { var v = this.value; clearTimeout(qt); qt = setTimeout(function () { V.q = v; V.sel = null; redraw(); var e = $('atq'); if (e) { e.focus(); e.setSelectionRange(v.length, v.length); } }, 350); };
+  if ($('atmore')) $('atmore').onclick = function () { V.show = (V.show || 200) + 500; redraw(); };
+  if ($('atall')) $('atall').onclick = function (e) { e.preventDefault(); V.sel = null; redraw(); };
+  s.querySelectorAll('[data-ag]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); V.sel = [a.dataset.ag, a.dataset.as]; V.show = 200; redraw(); var t = s.querySelector('.atrlt'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; });
+  s.querySelectorAll('[data-adr]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var g = a.dataset.adr; if (lv === 'zone') { V.z = g; V.c = V.d = V.s = ''; } else if (lv === 'circle') { V.c = g; V.d = V.s = ''; } else if (lv === 'div') { V.d = g; V.s = ''; } V.g = ''; V.sel = null; redraw(); }; });
+  s.querySelectorAll('[data-adz]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var w = a.dataset.adz; if (!w) V.z = V.c = V.d = V.s = ''; else if (w === 'z') V.c = V.d = V.s = ''; else if (w === 'c') V.d = V.s = ''; else if (w === 'd') V.s = ''; V.sel = null; redraw(); }; });
+  s.querySelectorAll('[data-ar]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); atrOpen(show[+a.dataset.ar]); }; });
+  var period = (V.f || '01.04.2025') + ' to ' + (V.t || todayD()), filt = [V.z, V.c, V.d, V.s, V.cap === 'lt' ? 'Below 100 KVA' : V.cap === 'ge' ? '100 KVA & above' : '', V.k ? BPKN[V.k] : '', (V.fq ? (V.fb === 'c' ? 'Confirmed freq cnt ' : 'Damage freq cnt ') + (V.fq === '1' ? '1 time' : V.fq + ' times or more') : (V.fb === 'c' ? 'Confirmed repeated' : ''))].filter(Boolean).join(' · ') || 'All';
+  var head = (kind === 'A' ? 'REPEATED DAMAGE REPORT IN APPROVED LIST' : 'REPEATED DAMAGE REPORT IN NOT APPROVED LIST');
+  $('atxl').onclick = function () {
+    var srow = [[{ v: head + ' - ' + period, s: 1 }], ['Filter: ' + filt], [], [lvT, T[0], T[1], T[2], 'PROGRESS %']].concat(gk.map(function (g) { var x = grp[g]; return [g, x.t, x.i, x.t - x.i, pc(x.i, x.t)]; })).concat([['TOTAL', tt.t, tt.i, tt.t - tt.i, pc(tt.i, tt.t)]]);
+    var lrow = [lh.slice(0, -1).concat(['ATR REMARK', 'ATR BY'])].concat(LS.map(function (r) { var a = r.atr || []; return cells(r).concat([a[7] || '', a[8] || '']); }));
+    xlsxDownload((kind === 'A' ? 'ATR_Approved_list_' : 'ATR_Not_approved_') + fileSafe(period) + '.xlsx', [{ name: 'Summary', rows: srow, cw: [34, 18, 18, 14, 12] }, { name: 'List', rows: lrow, hdr: 1, freeze: true }]);
+  };
+  $('atpp').onclick = function () {
+    printHtml(head, '<p><b>' + esc(period) + '</b> &middot; ' + esc(filt) + '</p>' + sumH.replace(/<a [^>]*>|<\/a>/g, '') + '<h3>' + (V.sel ? esc(V.sel[0] === '*' ? 'TOTAL' : V.sel[0]) + ' - ' + T[{ t: 0, i: 1, p: 2 }[V.sel[1]]] : 'List') + ' (' + LS.length + ')</h3><table class="bppt"><thead><tr><th>#</th>' + lh.slice(0, -1).map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      LS.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td>' + cells(r).map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
+  };
+}
+function bpTabDraw() {                          // three views: the approved list | ATR approved | ATR not approved
+  var s = $('t-bp'); if (!s) return;
+  BPT.view = BPT.view || 'list';
+  var bar = '<div class="atrtabs">' + [['list', 'Approved list'], ['atra', 'ACTION TAKEN - DAMAGED DTs IN APPROVED LIST'], ['atrn', 'ACTION TAKEN - DAMAGED DTs IN NOT APPROVED LIST']].map(function (x) { return '<a href="#" data-av="' + x[0] + '"' + (BPT.view === x[0] ? ' class="on"' : '') + '>' + x[1] + '</a>'; }).join('') + '</div>';
+  if (BPT.view === 'list' || BP.st !== 2) { bpTabDraw0(); if (BP.st === 2) s.insertAdjacentHTML('afterbegin', bar); }
+  else {
+    bpGroups(); var AR = bpAreaSet();
+    if (AR !== 'all' && (!AR || !BPAR.n)) { bpTabDraw0(); s.insertAdjacentHTML('afterbegin', bar); }
+    else { s.innerHTML = bar; atrDraw(s, BPT.view === 'atra' ? 'A' : 'N'); }
+  }
+  s.querySelectorAll('[data-av]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); BPT.view = a.dataset.av; bpTabDraw(); }; });
+}
+
 /* WORK DONE marks (SQL STEP 141): uc -> [date YYYY-MM-DD, remark, by, at]. Own server + (SE) the divisions that share Summary / Data Sheet. */
 var BPD = { st: 0, map: {}, noSql: false };
 function bpDoneLoad() {
@@ -12581,7 +12793,7 @@ function bpAreaSet() {
   Object.keys(hit).forEach(function (g) { if (Object.keys(hit[g]).length >= 2) set[g] = 1; });      // at least 2 substations of that circle: one same name by chance is not enough
   BPAR = { key: key, set: set, n: Object.keys(set).length }; return set;
 }
-function bpTabDraw() {
+function bpTabDraw0() {
   var s = $('t-bp'); if (!s || BP.st !== 2) return;
   bpGroups(); var AR = bpAreaSet();
   if (AR !== 'all' && (!AR || !BPAR.n)) {
