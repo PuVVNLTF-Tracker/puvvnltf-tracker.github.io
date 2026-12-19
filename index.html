@@ -3425,7 +3425,7 @@ $('brf').onclick = function () {
   try { if (typeof DTR !== 'undefined' && DTR) { DTR.tried = {}; DTR.map = {}; DTR.at = 0; DTR.full = null; } } catch (e) { }
   var t = CURTAB, nb = document.querySelector('nav button[data-t="' + t + '"]');
   if (t === 'sum') return loadSummary(true);
-  try { BPH.st = 0; BP.cache = {}; BPD.st = 0; BPN.st = 0; } catch (e) { }
+  try { BPH.st = 0; BP.cache = {}; BPD.st = 0; BPN.st = 0; PRX.st = 0; } catch (e) { }
   if (t === 'bp') return bpTab(true);
   if (t === 'data') return loadData(true);
   if (t === 'drv') return drvLoad();
@@ -4229,9 +4229,10 @@ window.addEventListener('beforeunload', function (e) { if (dirtyN() || DSAVING) 
 $('dxl').onclick = function () {
   var v = DROWS.filter(function (r) { return r.k; }); if (!v.length) return msg('dmsg', 'Nothing to download.', 'info');
   var b = $('dxl'); busy(b, true, '...');
-  dtrPrExtra().then(function (E) {
+  Promise.all([dtrPrExtra(), PRX.st === 2 ? Promise.resolve() : prxLoad()]).then(function (A) {
+    var E0 = A[0] || {}, E = {}; v.forEach(function (r) { var pr = String(r.c[8] || '').trim(), x = PRX.m[pr], o = E0[pr.replace(/\D/g, '')] || ['', '', '']; E[pr.replace(/\D/g, '')] = [(x && x[0]) || o[0] || '', (x && x[1]) || o[1] || '', (x && x[2]) || o[2] || '', (x && x[3]) || '']; });
     busy(b, false);
-    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [[].concat.apply([], DCOL.map(function (c) { return c[0] === 27 ? [c[1], 'APPROVAL REMARK'] : [c[1]]; })).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION'])].concat(v.map(function (r) { return [].concat.apply([], DCOL.map(function (c) { return c[0] === 27 && typeof bpTxt === 'function' ? [bpTxt(r, 27), bpSkip(r) ? '' : bpNoteTxt(r.c)] : [(c[0] === 26) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]]; })).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '']); })), hdr: 1, freeze: true }]);
+    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [[].concat.apply([], DCOL.map(function (c) { return c[0] === 27 ? [c[1], 'APPROVAL REMARK'] : [c[1]]; })).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION', 'DAMAGED EQUIPMENT NUMBER'])].concat(v.map(function (r) { return [].concat.apply([], DCOL.map(function (c) { return c[0] === 27 && typeof bpTxt === 'function' ? [bpTxt(r, 27), bpSkip(r) ? '' : bpNoteTxt(r.c)] : [(c[0] === 26) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]]; })).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '', '']); })), hdr: 1, freeze: true }]);
   });
 };
 /* INDENT TIME, GATE OUT STATUS, FUNCTIONAL LOCATION: not kept in this app (no new database column, no SQL). They are read, only for the Excel download,
@@ -4285,6 +4286,18 @@ var PASTE_OPT = [
   [18, 'Return date', ['RETURNDATE', 'DATEOFRETURN']],
   [19, 'Remark', ['REMARK', 'REMARKS']]
 ];
+/* EXTRA SAP columns: kept on the server (table pr_x, SQL STEP 143), NOT shown in the sheet - only in the Excel download, and used for the
+   "confirmed repeated damage" check (same Functional Location / Damaged Equipment Number = the same transformer failed again). Indent time is
+   also taken from the time part of "Indent Created Date" (15.12.2026 10:45:22). */
+var PASTE_X = [['t', ['INDENTCREATEDTIME', 'INDENTCREATIONTIME', 'INDENTTIME', 'CREATEDTIME']], ['g', ['GATEOUTSTATUS', 'GATEOUT', 'GATEPASSSTATUS']],
+  ['f', ['FUNCTIONALLOCATION', 'FUNCTLOCATION', 'FUNCTIONALLOC', 'FUNCLOCATION', 'FUNCLOC']], ['e', ['DAMAGEDEQUIPMENTNUMBER', 'DAMAGEDEQUIPMENTNO', 'DAMAGEDEQUIPNO', 'DAMAGEDEQPNO', 'DAMAGEDEQUIPMENT', 'EQUIPMENTNUMBER', 'EQUIPMENTNO']]];
+function prxTime(v) {
+  var s = String(v == null ? '' : v).trim(); if (!s) return '';
+  var m = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i.exec(s);
+  if (m) { var h = +m[1]; if (m[4]) { h = h % 12; if (/PM/i.test(m[4])) h += 12; } if (h > 23 || +m[2] > 59) return ''; return p2(h) + ':' + m[2] + ':' + (m[3] || '00'); }
+  m = /^\d{0,5}\.(\d+)$/.exec(s); if (m) { var sec = Math.round(parseFloat('0.' + m[1]) * 86400); if (!sec || sec >= 86400) return ''; return p2(Math.floor(sec / 3600)) + ':' + p2(Math.floor(sec / 60) % 60) + ':' + p2(sec % 60); }
+  return '';
+}
 function pasteMob(v) {       // the same rule as tf_mob in the SQL: '' ok, 10 digits (+91 / 0 allowed), else null
   var s = String(v == null ? '' : v).trim(); if (!s) return '';
   var m = /^([0-9])(?:\.([0-9]+))?\s*[eE]\s*\+?([0-9]+)$/.exec(s);
@@ -4303,7 +4316,9 @@ function mapHead(rows) {      // null = no heading row in the first 5 rows
     if (found >= 3) {
       var opt = [];
       PASTE_OPT.forEach(function (pc) { pc[2].some(function (al) { var q = hdr.indexOf(al); if (q >= 0 && idx.indexOf(q) < 0) { idx[pc[0]] = q; opt.push(pc[1]); return true; } return false; }); });
-      return { start: h + 1, idx: idx, missing: missing, opt: opt };
+      var x = { d: idx[9] };
+      PASTE_X.forEach(function (pc) { var j = -1; pc[1].some(function (al) { var q = hdr.indexOf(al); if (q < 0 && al.length >= 10) hdr.some(function (hh, k) { if (hh.indexOf(al) === 0 && idx.indexOf(k) < 0) { q = k; return true; } return false; }); if (q >= 0) { j = q; return true; } return false; }); x[pc[0]] = j; });
+      return { start: h + 1, idx: idx, missing: missing, opt: opt, x: x };
     }
   }
   return null;
@@ -4319,7 +4334,7 @@ function mapCols(rows) {
   }
   if (!m) throw new Error('Nothing was pasted: the heading row is missing. Copy the rows WITH the heading row, or paste the data WITHOUT heading in this order: ' + PASTE_COLS.map(function (c) { return c[1]; }).join(', ') + '.');
   if (m.missing.length) throw new Error('Nothing was pasted: these column(s) are missing in the heading row: <b>' + m.missing.map(esc).join(', ') + '</b>. Copy all the columns (any order is fine).');
-  return { start: m.start, idx: m.idx, opt: m.opt || [] };
+  return { start: m.start, idx: m.idx, opt: m.opt || [], x: m.x || null };
 }
 function pasteDiag(items) {      // plain-words reason summary of the pasted rows (checked in the browser) - shown when rows are skipped
   var nk = function (v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }, mine = WSL.map(nk), badWs = {}, noPr = 0, badDt = 0, badDtEx = {}, nWs = 0;
@@ -4680,13 +4695,18 @@ function jeSweep() {
 $('xgo').onclick = function () {
   var t = $('xta').value; if (!t.trim()) return msg('xmsg', 'Paste the rows first.', 'err');
   var rows, m; try { rows = parseTSV(t); m = mapCols(rows); } catch (e) { return msg('xmsg', e.message, 'err'); }
-  var items = [], lines = [], fix = { mob: 0, mobEx: [], dt: 0, dtEx: [] };
+  var items = [], lines = [], fix = { mob: 0, mobEx: [], dt: 0, dtEx: [] }, XR = [];
   for (var k = m.start; k < rows.length; k++) {
     var src = rows[k]; if (!src.some(function (v) { return String(v).trim() !== ''; })) continue;
     var rr = m.idx.map(function (j, i) { var v = j >= 0 ? String(src[j] == null ? '' : src[j]).trim() : ''; return DATE_IDX.indexOf(i) >= 0 ? normDate(v) : v; });
     [11, 15].forEach(function (i) { if (rr[i] === '') return; var mb = pasteMob(rr[i]); if (mb === null) { fix.mob++; if (fix.mobEx.length < 3 && fix.mobEx.indexOf(rr[i]) < 0) fix.mobEx.push(rr[i]); rr[i] = ''; } else rr[i] = mb; });
     [13, 16, 18].forEach(function (i) { if (rr[i] !== '' && !validD(rr[i])) { fix.dt++; if (fix.dtEx.length < 3 && fix.dtEx.indexOf(rr[i]) < 0) fix.dtEx.push(rr[i]); rr[i] = ''; } });
     items.push({ r: rr }); lines.push(k + 1);
+    if (m.x && rr[8]) {
+      var gx = function (j) { return j >= 0 && j !== undefined ? String(src[j] == null ? '' : src[j]).trim() : ''; };
+      var xt = prxTime(gx(m.x.t)) || prxTime(gx(m.x.d)), xg = gx(m.x.g).toUpperCase(), xf = gx(m.x.f), xe = gx(m.x.e);
+      if (xt || xg || xf || xe) XR.push({ p: rr[8], w: rr[0], t: xt, g: xg, f: xf, e: xe });
+    }
   }
   if (!items.length) return msg('xmsg', 'No rows found.', 'err');
   var fixTxt = (m.opt.length ? '<br>Also taken from the file: ' + m.opt.map(esc).join(', ') + ' (an existing PR gets these cells filled / changed).' : '')
@@ -4709,6 +4729,10 @@ $('xgo').onclick = function () {
       xbgSet((tot.skipped ? '\u26A0 ' : '\u2714 ') + 'PR data saved: ' + tot.added + ' added, ' + tot.updated + ' updated' + (tot.skipped ? ', ' + tot.skipped + ' skipped - tap to see why' : '') + ' (' + el + ' s)', tot.skipped ? 'warn' : 'ok', tot.skipped ? 0 : 8000);
       msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped (' + el + ' s' + (TM.length ? ' &middot; server: ' + (TM.length > 6 ? TM.length + ' parts' : TM.map(esc).join(', ')) : '') + ').' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
       loadData();
+      if (XR.length) {          // indent time / gate out / functional location / equipment no.: AFTER the save, in the background
+        var xm0 = $('xmsg'), ln0 = document.createElement('div'); ln0.className = 'muted'; ln0.style.marginTop = '4px'; ln0.textContent = 'Saving Indent time / Gate out / Functional location / Equipment no. of ' + XR.length + ' PR(s)...'; xm0.appendChild(ln0);
+        prxSave(XR).then(function (r) { ln0.textContent = 'Indent time / Gate out status / Functional location / Damaged equipment no.: kept for ' + r.n + ' PR(s) (not shown in the sheet - they come in the Excel download).' + (r.note ? ' ' + r.note : ''); PRX.st = 0; PRX.idx = null; bpSheetPrep(); });
+      }
       if (JOBS.length) {        // JE mobile: AFTER the save, in the background (the paste is already finished)
         var xm = $('xmsg'), line = document.createElement('div'); line.className = 'muted'; line.style.marginTop = '4px'; line.textContent = 'Filling JE mobile from the 1912 data / earlier PRs... (you can close this window)'; xm.appendChild(line);
         jeRunJobs(JOBS).then(function (n) { line.textContent = n ? 'JE mobile filled (1912 complaint / earlier PRs of the same JE): ' + n + ' PR(s) - it can still be changed in the sheet.' : 'JE mobile: nothing more to fill.'; if (n) { cclear(); loadData(); } });
@@ -11885,6 +11909,9 @@ $('dt').addEventListener('click', function (e) {
 .gt th.bph{white-space:normal!important;line-height:1.15;vertical-align:middle}.gt th.bph1{min-width:58px;max-width:64px;width:60px}.gt th.bph2{min-width:120px;max-width:170px;width:150px}
 .gt td.bpc{padding:3px 5px!important;font-size:11.5px;line-height:1.25;white-space:normal;vertical-align:middle;background:#fff}
 .gt td.bpc a{text-decoration:underline;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.gt td.bpc a.bpqr{color:#fff;background:#dc2626;padding:1px 6px;border-radius:4px;text-decoration:none;font-weight:700;animation:bpflash 1s steps(2,start) infinite}
+@keyframes bpflash{50%{background:#fee2e2;color:#991b1b}}@media (prefers-reduced-motion:reduce){.gt td.bpc a.bpqr{animation:none}}
+.bpconf{margin:6px 0 8px;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;font-weight:600;font-size:13px}
 .gt td.bpc a.bpq1{color:#b45309}.gt td.bpc a.bpq2{color:#c2410c}.gt td.bpc a.bpq3{color:#c62828}.gt td.bpc .bpq0,.gt td.bpc .bpw{color:#64748b}
 .gt td.bpc a.bps-ok{color:#15803d}.gt td.bpc a.bps-chk{color:#b45309}.gt td.bpc a.bps-no{color:#b91c1c;font-weight:600}
 @media (min-width:761px){
@@ -12210,7 +12237,9 @@ function bpSkip(r) { return !r || !r.c || !String(r.c[8] || '').trim() || isDupF
 function bpCell(r, kind, ri) {
   if (bpSkip(r)) { r.c[26] = r.c[27] = ''; return '<td class="gc lk bpc"></td>'; }
   if (kind === 'frq') {
-    var f = bpFreq(r.c); r.c[26] = f && f.n ? bpOrd(f.n) : '';
+    var f = bpFreq(r.c), cf = bpConf(r.c);
+    if (cf) { var nn = Math.max(f && f.n || 0, cf.n); r.c[26] = bpOrd(nn) + ' (CONFIRMED)'; return '<td class="gc lk bpc"><a href="#" class="bpq bpqr" title="Confirmed repeated damage: same ' + (cf.fl ? 'functional location' : 'damaged equipment number') + ' in SAP" data-ri="' + ri + '">' + bpOrd(nn) + '</a></td>'; }
+    r.c[26] = f && f.n ? bpOrd(f.n) : '';
     if (!f) return '<td class="gc lk bpc"><span class="bpw">' + (BPH.st === 1 ? '&hellip;' : '') + '</span></td>';
     if (!f.n) return '<td class="gc lk bpc"></td>';
     if (f.tot <= 1) return '<td class="gc lk bpc"><span class="bpq0">' + bpOrd(f.n) + '</span></td>';
@@ -12242,6 +12271,70 @@ function bpSheetPrep() {
   if (BPN.st === 0 || (BPN.st === 2 && Date.now() - BPN.at > 6e5)) bpNoteLoad().then(bpRedraw);               // called when the Data Sheet is drawn: loads the list and the history once, then draws the two columns
   if (BP.st === 0 || (BP.st === 3 && Date.now() - BP.errAt > 3e5)) bpLoad().then(bpRedraw);           // a failed load is tried again after 5 minutes (no loop)
   if (BPH.st === 0 || (BPH.st === 3 && Date.now() - BPH.errAt > 3e5) || (BPH.st === 2 && Date.now() - BPH.at > 18e5)) bpHistLoad(BPH.st === 2).then(bpRedraw);
+  if (PRX.st === 0 || (PRX.st === 3 && Date.now() - PRX.errAt > 6e5) || (PRX.st === 2 && Date.now() - PRX.at > 6e5)) prxLoad().then(bpRedraw);
+}
+
+/* ---------- SAP extras of a PR (SQL STEP 143, table pr_x): indent time, gate out status, functional location, damaged equipment number.
+   Not shown in the sheet. Same Functional Location / Damaged Equipment Number in two PRs since 01.04.2025 = CONFIRMED repeated damage:
+   the FREQ DAMAGE CNT cell flashes red. Kept on this device (IndexedDB) and only the changes are fetched. PRX.m = {PR no: [time, gate, FL, equipment]} */
+var PRX = { st: 0, m: {}, at: 0, since: null, idx: null, p: null };
+function prxKey() { return 'x1_' + (ME && (ME.id || ME.login) || '') + '_' + (ME && ME.role || ''); }
+function prxLoad() {
+  if (PRX.st === 1 && PRX.p) return PRX.p;
+  PRX.st = 1; var key = prxKey();
+  PRX.p = bpIdb('get', key).then(function (c) {
+    if (c && c.v === 1 && c.m && !PRX.since) { PRX.m = c.m; PRX.since = c.since || {}; }
+    var since = PRX.since || {}, jobs = [], ok = 0;
+    var add = function (src, a) { ok++; var mx = since[src] || 0; (Array.isArray(a) ? a : []).forEach(function (x) { if (!x || !x[0]) return; PRX.m[String(x[0]).trim()] = [x[1] || '', x[2] || '', x[3] || '', x[4] || '']; if (+x[5] > mx) mx = +x[5]; }); since[src] = mx; };
+    var arg = function (src) { return { p_since: since[src] ? new Date(since[src] - 36e5).toISOString() : null }; };
+    var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined');
+    if (!isSe) jobs.push(rpc('prx_list', arg('own')).then(function (a) { add('own', a); }, function () { }));
+    else Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) jobs.push(seCall(id, 'prx_list', arg('se' + id)).then(function (a) { add('se' + id, a); }, function () { })); });
+    return Promise.all(jobs).then(function () {
+      PRX.since = since; PRX.idx = null; PRX.at = Date.now();
+      if (!ok && jobs.length) { PRX.st = 3; PRX.errAt = Date.now(); return; }       // STEP 143 not run yet: tried again after 10 minutes
+      PRX.st = 2; bpIdb('put', key, { v: 1, m: PRX.m, since: since });
+    });
+  }).catch(function () { PRX.st = 3; PRX.errAt = Date.now(); });
+  return PRX.p;
+}
+function prxSave(XR) {                       // -> Promise {n, note}
+  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), groups = {}, note = '', n = 0;
+  XR.forEach(function (x) {
+    var id = 'own';
+    if (isSe) { var mw = seWsMatch(x.w); id = mw === null ? null : SE.map[mw]; if (id == null || !SE.byId[id] || !SE.byId[id].perms || !SE.byId[id].perms.paste) return; }
+    (groups[id] || (groups[id] = [])).push({ p: x.p, t: x.t, g: x.g, f: x.f, e: x.e });
+  });
+  return Promise.all(Object.keys(groups).map(function (id) {
+    var L = groups[id], parts = []; for (var i = 0; i < L.length; i += 2000) parts.push(L.slice(i, i + 2000));
+    return parts.reduce(function (pr, part) {
+      return pr.then(function () { return id === 'own' ? rpc('prx_put', { p_rows: part }) : SE.cl[id].rpc('se_prx_put', { p_code: SE.byId[id].code, p_rows: part }).then(function (r) { if (r.error) throw new Error(friendly(r.error)); return r.data; }); }).then(function (k) { n += +k || 0; });
+    }, Promise.resolve()).catch(function (e) { note = /prx_put|schema cache|Could not find/i.test(e.message || '') ? 'This server needs SQL STEP 143 once - until then these 4 columns come only from the DT Complaint Report app.' : String(e.message || e); });
+  })).then(function () { return { n: n, note: note }; });
+}
+function prxFl(s) { s = String(s || '').toUpperCase().replace(/\s+/g, ''); return s.length >= 5 && /\d/.test(s) ? s : ''; }
+function prxEq(s) { s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+/, ''); return s.length >= 4 ? s : ''; }
+function prxIdx() {
+  if (PRX.idx && PRX.idx.k === PRX.at) return PRX.idx;
+  var fl = {}, eq = {}; Object.keys(PRX.m).forEach(function (p) { var x = PRX.m[p], a = prxFl(x[2]), b = prxEq(x[3]); if (a) (fl[a] || (fl[a] = [])).push(p); if (b) (eq[b] || (eq[b] = [])).push(p); });
+  return (PRX.idx = { k: PRX.at, fl: fl, eq: eq });
+}
+function prxHist() { if (PRX.h && PRX.hk === BPH.at) return PRX.h; var h = {}; (BPH.rows || []).forEach(function (r) { h[r[1]] = r; }); PRX.h = h; PRX.hk = BPH.at; return h; }
+function bpConf(c) {                         // -> {n, tot, hist, fl, eq} when the SAME functional location / equipment had another PR since 01.04.2025, else null
+  var pr = String(c[8] || '').trim(), x = pr && PRX.m[pr]; if (!x) return null;
+  var I = prxIdx(), a = prxFl(x[2]), b = prxEq(x[3]), set = {}, byF = '', byE = '';
+  if (a && I.fl[a] && I.fl[a].length > 1) { byF = x[2]; I.fl[a].forEach(function (p) { set[p] = 1; }); }
+  if (b && I.eq[b] && I.eq[b].length > 1) { byE = x[3]; I.eq[b].forEach(function (p) { set[p] = 1; }); }
+  if (!byF && !byE) return null;
+  var H = prxHist(), L = [];
+  Object.keys(set).forEach(function (p) {
+    var h = H[p]; if (!h && p === pr) h = [d2i(c[9]) || '', pr, String(c[7] || ''), String(c[4] || ''), String(c[5] || ''), String(c[0] || ''), String(c[2] || ''), String(c[1] || '')];
+    if (!h || !h[0] || h[0] < BP_FROM) return; L.push(h);
+  });
+  if (L.length < 2 || !L.some(function (h) { return h[1] === pr; })) return null;
+  L.sort(function (u, v) { return u[0] < v[0] ? -1 : u[0] > v[0] ? 1 : (u[1] < v[1] ? -1 : 1); });
+  var n = 0; L.forEach(function (h, i) { if (h[1] === pr) n = i + 1; });
+  return { n: n, tot: L.length, hist: L, fl: byF, eq: byE };
 }
 
 /* ---------- cards ---------- */
@@ -12259,16 +12352,21 @@ function bpPeople(c, cmp, en, hi) {
 }
 function bpCapTxt(b) { return (b.k === 2 || b.k === 4) && b.f != null ? b.f + ' KVA to ' + (b.tl || b.t) + ' KVA' : String(b.cap || b.work || '').replace(/\s+/g, ' '); }
 function bpFreqCard(r) {
-  var c = r.c, f = bpFreq(c); if (!f || !f.n) return; var cmp = bpCmpOf(c), m = bpMatch(c, cmp), ap = m && m.cls === 'ok' ? m.t : '';
+  var c = r.c, f = bpFreq(c), cf = bpConf(c); if ((!f || !f.n) && !cf) return;
+  if (cf && (!f || !f.n || f.tot < cf.tot)) f = { n: cf.n, tot: cf.tot, hist: cf.hist };       // the SAP functional location / equipment tells more than the place name
+  var cfTxt = cf ? 'CONFIRMED repeated damage - same ' + [cf.fl ? 'Functional Location ' + cf.fl : '', cf.eq ? 'Damaged Equipment No. ' + cf.eq : ''].filter(Boolean).join(' and ') + ' (SAP), ' + cf.tot + ' PRs since 01.04.2025' : '';
+  var cmp = bpCmpOf(c), m = bpMatch(c, cmp), ap = m && m.cls === 'ok' ? m.t : '';
   var list = f.hist.map(function (h, i) { return (i + 1) + ') ' + i2d(h[0]) + ' - PR ' + h[1] + (h[2] ? ' (Complaint ' + h[2] + ')' : ''); }).join('\n');
   var head = 'Place: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1];
+  if (cfTxt) head += '\n' + cfTxt;
   var en = '*Repeated DT failure - please check*\n' + head + '\nThis transformer has failed ' + f.tot + ' times since 01.04.2025:\n' + list + '\nKindly check the load, earthing and LT/HT protection and remove the cause.' + (ap ? '\nApproved: ' + ap : '') + '\n- TF-Tracker';
-  var hi = '*Baar-baar jal raha DT - kripya check karein*\nSthan: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1] + '\nYe transformer 01.04.2025 se ' + f.tot + ' baar jal chuka hai:\n' + list + '\nKripya load, earthing aur LT/HT protection check karke kaaran door karein.' + (ap ? '\nPass hai: ' + ap : '') + '\n- TF-Tracker';
+  var hi = '*Baar-baar jal raha DT - kripya check karein*\nSthan: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1] + (cf ? '\nPAKKA REPEAT: SAP me same ' + (cf.fl ? 'Functional Location ' + cf.fl : 'Damaged Equipment No. ' + cf.eq) : '') + '\nYe transformer 01.04.2025 se ' + f.tot + ' baar jal chuka hai:\n' + list + '\nKripya load, earthing aur LT/HT protection check karke kaaran door karein.' + (ap ? '\nPass hai: ' + ap : '') + '\n- TF-Tracker';
   var rows = f.hist.map(function (h, i) { var gap = i && h[0] && f.hist[i - 1][0] ? Math.round((new Date(h[0]) - new Date(f.hist[i - 1][0])) / 864e5) : ''; return '<tr' + (h[1] === String(c[8]).trim() ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + i2d(h[0]) + '</td><td>' + esc(h[1]) + '</td><td>' + esc(h[2]) + '</td><td>' + esc(h[5]) + '</td><td>' + esc(h[3]) + '</td><td>' + esc(h[4]) + '</td><td>' + gap + '</td></tr>'; }).join('');
   var tbl = '<table class="bptb"><thead><tr><th>#</th><th>PR DATE</th><th>PR NO</th><th>COMPLAINT</th><th>WORKSHOP</th><th>PLACE OF DAMAGE</th><th>CAPACITY</th><th>DAYS SINCE LAST</th></tr></thead><tbody>' + rows + '</tbody></table>';
   var title = 'Damaged ' + f.tot + ' times since 01.04.2025: ' + c[4] + ', ' + c[5] + ' KVA';
   bpOv(); $('bpmd').innerHTML = '<div class="bphd"><h2>' + esc(title) + '</h2><button class="btn sec" data-bpx>Close &#10005;</button></div>' +
     '<div class="muted bpsub">' + esc([cmp && cmp.z, cmp && cmp.c, c[1], '33/11 KV ' + c[2], c[3] ? 'Feeder ' + c[3] : ''].filter(Boolean).join(' · ')) + ' &middot; this PR is the ' + bpOrd(f.n).replace(' time', '') + ' damage</div>' +
+    (cf ? '<div class="bpconf">&#9888; ' + esc(cfTxt) + (cf.hist.length ? ': ' + cf.hist.map(function (h) { return 'PR ' + esc(h[1]) + ' (' + esc(i2d(h[0])) + ')'; }).join(', ') : '') + '</div>' : '') +
     '<div class="bpscroll">' + tbl + '</div><div class="bar" style="margin:8px 0"><button class="btn sec sm" id="bpfx">Excel</button><button class="btn sec sm" id="bpfp">Print / PDF</button></div>' + bpPeople(c, cmp, en, hi);
   $('bpfx').onclick = function () { xlsxDownload('Damage_history_' + fileSafe(c[4]) + '.xlsx', [{ name: 'HISTORY', rows: [['#', 'PR DATE', 'PR NO', 'COMPLAINT', 'WORKSHOP', 'SUBSTATION', 'PLACE OF DAMAGE', 'CAPACITY']].concat(f.hist.map(function (h, i) { return [i + 1, i2d(h[0]), h[1], h[2], h[5], h[6], h[3], h[4]]; })), hdr: 1, freeze: true }]); };
   $('bpfp').onclick = function () { printHtml(title, '<p>' + esc([c[1], '33/11 KV ' + c[2], c[3] ? 'Feeder ' + c[3] : ''].filter(Boolean).join(' · ')) + '</p>' + tbl); };
@@ -12837,7 +12935,7 @@ function bpUpload() {
 
 function bpTxt(r, i) {                 // Excel download of the Data Sheet
   if (bpSkip(r)) return '';
-  if (i === 26) { var f = bpFreq(r.c); return f && f.n ? bpOrd(f.n) : ''; }
+  if (i === 26) { var f = bpFreq(r.c), cf = bpConf(r.c); if (cf) return bpOrd(Math.max(f && f.n || 0, cf.n)) + ' - CONFIRMED REPEAT (same ' + (cf.fl ? 'functional location ' + cf.fl : 'equipment no. ' + cf.eq) + ')'; return f && f.n ? bpOrd(f.n) : ''; }
   var m = bpMatch(r.c, bpCmpOf(r.c)); return m ? m.t : '';
 }
 
