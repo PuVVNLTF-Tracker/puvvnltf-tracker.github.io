@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr231</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr232</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -12532,11 +12532,11 @@ function bpTab(force) {
 var BPA = { st: 0, map: {}, at: 0, noSql: false, v: { A: {}, N: { fq: '2' } } };     // NOT APPROVED opens with repeated damage only
 function atrLoad() {
   BPA.st = 1; var map = {}, put = function (a) { (a || []).forEach(function (x) { if (!x || !x[0] || !x[1]) return; var k = String(x[0]).trim() + '|' + String(x[1]).trim(), o = map[k]; if (!o || String(x[11] || '') > String(o[9] || '')) map[k] = x.slice(2); }); };
-  var isSe = ME && ME.role === 'se' && typeof SE !== 'undefined', jobs = [], bad = 0, tot = 0;
-  if (!isSe) jobs.push(rpc('bp_atr_list').then(function (a) { BPA.noSql = false; put(a); }, function () { BPA.noSql = true; }));
-  else Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) { tot++; jobs.push(seCall(id, 'bp_atr_list', {}).then(put, function () { bad++; })); } });
+  var isSe = ME && ME.role === 'se' && typeof SE !== 'undefined', jobs = [], bad = 0, tot = 0, errs = [];
+  if (!isSe) jobs.push(rpc('bp_atr_list').then(function (a) { BPA.noSql = false; put(a); }, function (e) { BPA.noSql = true; errs.push(String(e && e.message || e)); }));
+  else Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) { tot++; jobs.push(seCall(id, 'bp_atr_list', {}).then(put, function (e) { bad++; errs.push((x.label || x.name || x.code || id) + ': ' + String(e && e.message || e)); })); } });
   if (isSe) jobs.push(Promise.resolve().then(function () { }));
-  return Promise.all(jobs).then(function () { if (isSe) { BPA.noSql = bad > 0; BPA.seBad = bad + ' of ' + tot; } BPA.map = map; BPA.st = 2; BPA.at = Date.now(); });
+  return Promise.all(jobs).then(function () { if (isSe) { BPA.noSql = bad > 0; BPA.seBad = bad + ' of ' + tot; } BPA.errs = errs; BPA.map = map; BPA.st = 2; BPA.at = Date.now(); });
 }
 function atrOf(ws, pr) { return BPA.map[String(ws || '').trim() + '|' + String(pr || '').trim()] || null; }
 function atrGroup(L) { var best = null; (L || []).forEach(function (h) { var a = atrOf(h[5], h[1]); if (a && (!best || String(a[9] || '') > String(best[9] || ''))) best = a; }); return best; }
@@ -12655,7 +12655,7 @@ function atrView(kind) {                      // rows after the filters, each wi
 var ATRLV = [['zone', 'ZONE'], ['ws', 'WORKSHOP'], ['circle', 'CIRCLE'], ['div', 'DIVISION'], ['ss', 'SUBSTATION']];
 function atrDraw(s, kind) {
   var V = BPA.v[kind]; atrDefDates(V); var ready = BPT.pr && BPH.st === 2 && (kind === 'A' || BPT.km);
-  if (BPA.st === 0) atrLoad().then(function () { if (CURTAB === 'bp' && BPT.view !== 'list') bpTabDraw(); });
+  if (BPA.st === 0 || (BPA.st === 2 && BPA.noSql && Date.now() - BPA.at > 3e4)) atrLoad().then(function () { if (CURTAB === 'bp' && BPT.view !== 'list') bpTabDraw(); });
   var ttl = kind === 'A' ? 'Action taken - damaged DTs in the APPROVED list' : 'Action taken - damaged DTs NOT in the approved list';
   if (!ready) { s.insertAdjacentHTML('beforeend', '<div class="card"><h2 style="margin:0">' + ttl + '</h2><div class="muted" style="margin-top:6px">' + (BPH.st === 3 ? 'Could not read the PRs (' + esc(BPH.err || '') + '). Press Refresh.' : 'Checking the PRs since 01.04.2025 against the approved list... <b id="bpprog">' + (BPT.prog || 0) + '%</b>') + '</div></div>'); bpPrMap(); return; }
   var L = atrView(kind), lv = V.g || (V.d ? 'ss' : V.c ? 'div' : V.z ? 'circle' : 'zone'), lvT = ATRLV.filter(function (x) { return x[0] === lv; })[0][1];
@@ -12680,7 +12680,7 @@ function atrDraw(s, kind) {
     (show.length ? '' : '<tr><td colspan="' + (lh.length + 1) + '" class="muted">No place.</td></tr>') + '</tbody></table></div>' + (LS.length > show.length ? '<div class="bar"><button class="btn sec sm" id="atmore">Show more (' + (LS.length - show.length) + ' left)</button></div>' : '');
   var crumbs = '<a href="#" data-adz="">' + (bpAreaSet() === 'all' || kind === 'N' ? 'ALL' : 'MY AREA') + '</a>' + [['z', V.z], ['c', V.c], ['d', V.d], ['s', V.s]].filter(function (x) { return x[1]; }).map(function (x) { return ' &rsaquo; <a href="#" data-adz="' + x[0] + '">' + esc(x[1]) + '</a>'; }).join('');
   var h = '<div class="card bptab"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + ttl + '</h2>' +
-    (BPA.noSql ? '<span class="msg info" style="margin:0">' + (BPA.seBad ? BPA.seBad + ' division server(s) need SQL STEP 144 once to keep the ATR.' : 'This server needs SQL STEP 144 once to keep the ATR.') + '</span>' : '') + '</div>' +
+    (BPA.noSql ? '<span class="msg info" style="margin:0">' + (BPA.seBad ? BPA.seBad + ' division server(s) could not give the ATR' : 'This server could not give the ATR') + ' (SQL STEP 144 not run, or another error). <a href="#" id="atrerr">details</a> &middot; <a href="#" id="atrre">check again</a></span>' : '') + '</div>' +
     '<div class="bpflt">' +
     '<div class="atrd"><b>From</b><input type="text" id="atf" inputmode="numeric" maxlength="10" placeholder="01.04.2025" value="' + esc(V.f || '') + '"><b>To</b><input type="text" id="att" inputmode="numeric" maxlength="10" placeholder="' + todayD() + '" value="' + esc(V.t || '') + '"><button class="btn sm" id="atgo" type="button">Show</button></div>' +
     sel('atz', V.z, uniqF('zone', function () { return true; }), 'All zones') +
@@ -12698,6 +12698,8 @@ function atrDraw(s, kind) {
     sumH + '<div class="bpsec2" style="margin-top:12px"><b>' + (V.sel ? esc(V.sel[0] === '*' ? 'TOTAL' : V.sel[0]) + ' - ' + T[{ t: 0, i: 1, p: 2 }[V.sel[1]]] : 'List') + '</b> (' + LS.length.toLocaleString('en-IN') + ')' + (V.sel ? ' <a href="#" id="atall">show all</a>' : '') + '</div>' + listH + '</div>';
   s.insertAdjacentHTML('beforeend', h);
   var redraw = function () { bpTabDraw(); };
+  if ($('atrerr')) $('atrerr').onclick = function (e) { e.preventDefault(); alert((BPA.errs || []).join('\n\n') || 'No details.'); };
+  if ($('atrre')) $('atrre').onclick = function (e) { e.preventDefault(); BPA.st = 0; this.textContent = 'checking...'; atrLoad().then(redraw); };
   ['atf', 'att'].forEach(function (id) { $(id).addEventListener('input', function () { var v = dotFmt(this.value); if (v !== this.value) this.value = v; }); });
   $('atgo').onclick = function () { var f = $('atf').value.trim(), t = $('att').value.trim(); if ((f && !validD(f)) || (t && !validD(t))) return alert('Write the dates as DD.MM.YYYY.'); V.f = f; V.t = t; V.sel = null; redraw(); };
   $('atz').onchange = function () { V.z = this.value; V.c = V.d = V.s = ''; V.sel = null; redraw(); };
