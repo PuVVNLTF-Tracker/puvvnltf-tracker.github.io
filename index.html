@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr228</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr230</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -11932,7 +11932,7 @@ $('dt').addEventListener('click', function (e) {
 .gt td.bpc a{text-decoration:underline;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
 .gt td.bpc a.bpqr{color:#fff;background:#dc2626;padding:1px 6px;border-radius:4px;text-decoration:none;font-weight:700;animation:bpflash 1s steps(2,start) infinite}
 @keyframes bpflash{50%{background:#fee2e2;color:#991b1b}}@media (prefers-reduced-motion:reduce){.gt td.bpc a.bpqr{animation:none}}
-.atrtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.atrtabs a{padding:8px 12px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-weight:700;font-size:13px;text-decoration:none}.atrtabs a.on{background:#3730a3;color:#fff;border-color:#3730a3}
+.atrtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.atrtabs a{padding:8px 12px;border-radius:8px;border:1px solid #c7d2fe;background:#eef2ff;color:#3730a3;font-weight:700;font-size:13px;text-decoration:none}.atrtabs a.puv{margin-left:auto;background:#ecfdf5;border-color:#86efac;color:#166534}.atrtabs a.on{background:#3730a3;color:#fff;border-color:#3730a3}
 .atrf{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:6px 0}.atrf label{display:flex;flex-direction:column;font-size:12px;gap:3px}.atrf .atrw{grid-column:1/-1}
 .atrd{display:flex;gap:6px;align-items:center;grid-column:span 2}.atrd input{width:110px;min-width:0}.atrlt tr.atrok td{animation:atrg 1.4s ease-in-out infinite}@keyframes atrg{0%,100%{background:#f0fdf4}50%{background:#bbf7d0}}
 .bpdn{display:inline-block;background:#16a34a;color:#fff;font-weight:700;border-radius:4px;padding:0 5px;font-size:12px;animation:bpdnf 1s steps(2,start) infinite}@keyframes bpdnf{50%{background:#bbf7d0;color:#166534}}
@@ -12609,12 +12609,12 @@ function atrDoneOfC(c, m) {                     // Data Sheet: is the action don
   return a && a[5] ? 'Installed ' + i2d(a[5]) + (a[6] ? ' - fund ' + a[6] : '') : '';
 }
 function atrCap(v) { var m = /(\d+(\.\d+)?)/.exec(String(v || '')); return m ? parseFloat(m[1]) : NaN; }
-function atrRows(kind) {                        // all places (A: of the approved list in my area, N: not approved) where a DT failed since 01.04.2025
-  var key = kind + '|' + BPH.at + '|' + BPT.prAt + '|' + BP.ver + '|' + (BPAR && BPAR.key || '');
-  if (BPA.rows && BPA.rows[kind] && BPA.rows[kind].key === key) return BPA.rows[kind].r;
+function atrRows(kind, all) {                        // all places (A: of the approved list in my area, N: not approved) where a DT failed since 01.04.2025
+  var key = kind + '|' + (all ? 'all' : '') + '|' + BPH.at + '|' + BPT.prAt + '|' + BP.ver + '|' + (BPAR && BPAR.key || ''), ck = kind + (all ? 'x' : '');
+  if (BPA.rows && BPA.rows[ck] && BPA.rows[ck].key === key) return BPA.rows[ck].r;
   var out = [], G = BP.grp;
   if (kind === 'A') {
-    var AR = bpAreaSet(), byUc = {}; BP.rows.forEach(function (b) { byUc[b.uc] = b; });
+    var AR = all ? 'all' : bpAreaSet(), byUc = {}; BP.rows.forEach(function (b) { byUc[b.uc] = b; });
     Object.keys(BPT.pr || {}).forEach(function (uc) {
       var b = byUc[uc]; if (!b || (AR !== 'all' && AR && !AR[b.gc])) return;
       var prs = [].concat.apply([], BPT.pr[uc]).sort(function (u, v) { return u[0] < v[0] ? -1 : 1; }); if (!prs.length) return;
@@ -12627,7 +12627,7 @@ function atrRows(kind) {                        // all places (A: of the approve
       out.push({ kind: 'N', uc: '', list: '', prs: prs, zone: M ? M[0] : '', circle: M ? M[1] : '', div: M ? M[2] : String(h[7] || ''), ss: String(h[6] || ''), place: String(h[3] || '') });
     });
   }
-  BPA.rows = BPA.rows || {}; BPA.rows[kind] = { key: key, r: out };
+  BPA.rows = BPA.rows || {}; BPA.rows[ck] = { key: key, r: out };
   return out;
 }
 function atrView(kind) {                      // rows after the filters, each with .last (newest PR in the dates), .n, .atr, .done
@@ -12727,10 +12727,94 @@ function atrDraw(s, kind) {
       LS.map(function (r, i) { return '<tr><td>' + (i + 1) + (r.done ? ' &#10004;' : '') + '</td>' + cellsX(r).map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
   };
 }
+/* ---------- PUVVNL DIVISION WISE LIST: zone > circle > division summary (columns = the 4 lists) + list, for a date range, whole PUVVNL (no area filter) */
+function puvAreaOk(ar) {                       // '' = whole PUVVNL, 'my' = my area (its circles), 'Z:<zone>' = one zone
+  if (!ar) return function () { return true; };
+  if (ar.indexOf('Z:') === 0) { var z = ar.slice(2); return function (r) { return r.zone === z; }; }
+  var AR = bpAreaSet(); if (AR === 'all' || !AR) return function () { return true; };
+  var cs = {}; Object.keys(AR).forEach(function (k) { if (BP.grp.lab.gc[k]) cs[BP.grp.lab.gc[k]] = 1; });
+  return function (r) { return !!cs[r.circle]; };
+}
+function puvRows(kind, f, t, ar) {
+  var out = [], ok = puvAreaOk(ar);
+  atrRows(kind, true).forEach(function (r) {
+    if (!ok(r)) return;
+    var inR = r.prs.filter(function (h) { return h[0] >= f && h[0] <= t; }); if (!inR.length) return;
+    var last = inR[inR.length - 1], a = atrGroup(r.prs), dn = kind === 'A' && BPD.map[r.uc];
+    out.push(Object.assign({}, r, { last: last, ws: String(last[5] || ''), cap: String(last[4] || ''), atr: a, wd: dn || null, done: !!((a && a[5]) || dn) }));
+  });
+  out.sort(function (u, v) { return u.last[0] < v.last[0] ? 1 : u.last[0] > v.last[0] ? -1 : 0; });
+  return out;
+}
+function puvBuild(kind, fD, tD, ar) {
+  var R = puvRows(kind, d2i(fD), d2i(tD), ar), cols = kind === 'A' ? (function () { var o = {}; BP.rows.forEach(function (b) { if (b.kind) o[b.kind] = 1; }); return Object.keys(o).sort(); })() : ['DT DAMAGED - NOT APPROVED', 'INSTALLED (08B / OTHER FUND)', 'PENDING'];
+  var val = function (r) { return kind === 'A' ? [cols.indexOf(r.list)] : (r.done ? [0, 1] : [0, 2]); };
+  var T = {}, tot = cols.map(function () { return 0; });
+  R.forEach(function (r) {
+    var z = r.zone || '(no zone)', c = r.circle || '(no circle)', d = r.div || '(no division)';
+    var Z = T[z] || (T[z] = { n: cols.map(function () { return 0; }), c: {} }), C = Z.c[c] || (Z.c[c] = { n: cols.map(function () { return 0; }), d: {} }), D = C.d[d] || (C.d[d] = cols.map(function () { return 0; }));
+    val(r).forEach(function (i) { if (i < 0) return; Z.n[i]++; C.n[i]++; D[i]++; tot[i]++; });
+  });
+  var gt = function (n) { return kind === 'A' ? n.reduce(function (a, b) { return a + b; }, 0) : n[0]; }, sum = [];
+  Object.keys(T).sort().forEach(function (z) {
+    sum.push({ l: 0, name: z, n: T[z].n });
+    Object.keys(T[z].c).sort().forEach(function (c) { sum.push({ l: 1, name: c, n: T[z].c[c].n }); Object.keys(T[z].c[c].d).sort().forEach(function (d) { sum.push({ l: 2, name: d, n: T[z].c[c].d[d] }); }); });
+  });
+  var title = (kind === 'A' ? 'DT DAMAGED & APPROVED IN BP 2026-27 OR ADD BP 2026-27' : 'DT DAMAGED & NOT APPROVED IN BP 2026-27 / ADD BP 2026-27') + ' FROM ' + fD + ' TO ' + tD + (ar ? ' - ' + puvAreaName(ar) : '');
+  return { R: R, cols: cols, sum: sum, tot: tot, gt: gt, title: title, hasGt: kind === 'A' };
+}
+function puvAreaName(ar) { return !ar ? 'PUVVNL' : ar === 'my' ? 'MY AREA' : ar.slice(2) + ' ZONE'; }
+function puvListRow(kind, r) {
+  var a = r.atr || [];
+  return [r.zone, r.ws, r.circle, r.div, r.ss, r.last[1], i2d(r.last[0]), r.place, r.cap, a[2] || '', a[3] || '', a[4] || '', a[5] ? i2d(a[5]) : (r.wd ? i2d(r.wd[0]) + ' (work done)' : '')]
+    .concat(kind === 'A' ? [r.uc, r.list] : [a[6] || ''])
+    .concat([r.prs.length + ': ' + r.prs.map(function (x) { return x[1] + ' (' + i2d(x[0]) + ')'; }).join(', '), r.done ? 'DONE - ' + atrDoneTxt(r) : 'PENDING', a[7] || '', a[8] || '']);
+}
+var PUVLH = ['ZONE', 'WORKSHOP', 'CIRCLE', 'DIVISION', 'SUBSTATION', 'PR RECEIVED', 'DATE', 'PLACE', 'CAPACITY', 'NEW CAPACITY AFTER AUGMENTATION', 'NEW DT CAPACITY', 'CAPACITY AUG/NEW DT PR', 'CAPACITY AUG/NEW DT INSTALLATION DATE'];
+function puvHead(kind) { return PUVLH.concat(kind === 'A' ? ['UC', 'LIST'] : ['FUND 08B/OTHER']).concat(['DT FAILED SINCE 01.04.2025 (PRs)', 'STATUS', 'ATR REMARK', 'ATR BY']); }
+function puvXlsx(kind, fD, tD, ar) {
+  var B = puvBuild(kind, fD, tD, ar), nc = B.cols.length + (B.hasGt ? 2 : 1), st = [12, 5, 11], stN = [12, 5, 4];
+  var rows = [[{ v: B.title, s: 8 }].concat(Array(nc - 1).fill({ v: '', s: 8 })), [{ v: 'ZONE/CIRCLE/DIVISION', s: 1 }].concat(B.cols.map(function (c) { return { v: c, s: 1 }; })).concat(B.hasGt ? [{ v: 'Grand Total', s: 1 }] : [])];
+  B.sum.forEach(function (x) { rows.push([{ v: x.name, s: x.l === 2 ? 11 : x.l === 0 ? 12 : 6 }].concat(x.n.map(function (v) { return { v: v || '', s: stN[x.l] }; })).concat(B.hasGt ? [{ v: B.gt(x.n), s: stN[x.l] === 4 ? 5 : stN[x.l] }] : [])); });
+  rows.push([{ v: 'Grand Total', s: 7 }].concat(B.tot.map(function (v) { return { v: v, s: 7 }; })).concat(B.hasGt ? [{ v: B.gt(B.tot), s: 7 }] : []));
+  var list = [puvHead(kind)].concat(B.R.map(function (r) { return puvListRow(kind, r); }));
+  xlsxDownload((ar ? fileSafe(puvAreaName(ar)).replace(/\s+/g, '_') + '_' : 'PUVVNL_') + 'DIVISION_WISE_LIST_' + (kind === 'A' ? 'APPROVED_' : 'NOT_APPROVED_') + fileSafe(fD + '_to_' + tD) + '.xlsx',
+    [{ name: 'Summary', rows: rows, merges: [[0, 0, 0, nc - 1]], cw: [30].concat(B.cols.map(function () { return 24; })).concat(B.hasGt ? [16] : []) },
+     { name: 'List', rows: list, hdr: 1, freeze: true, cw: [14, 27, 18, 19, 30, 13, 12, 40, 10, 33, 17, 24, 39].concat(kind === 'A' ? [9, 26] : [16]).concat([40, 12, 20, 12]) }]);
+  return B;
+}
+function puvPrint(kind, fD, tD, ar) {
+  var B = puvBuild(kind, fD, tD, ar), H = puvHead(kind);
+  var sumH = '<table class="bppt"><thead><tr><th>ZONE/CIRCLE/DIVISION</th>' + B.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + (B.hasGt ? '<th>Grand Total</th>' : '') + '</tr></thead><tbody>' +
+    B.sum.map(function (x) { return '<tr' + (x.l < 2 ? ' style="font-weight:700' + (x.l === 0 ? ';background:#e3e9fb' : '') + '"' : '') + '><td style="text-align:left;padding-left:' + (4 + x.l * 12) + 'px">' + esc(x.name) + '</td>' + x.n.map(function (v) { return '<td>' + (v || '') + '</td>'; }).join('') + (B.hasGt ? '<td><b>' + B.gt(x.n) + '</b></td>' : '') + '</tr>'; }).join('') +
+    '<tr style="font-weight:700;background:#e3e9fb"><td style="text-align:left">Grand Total</td>' + B.tot.map(function (v) { return '<td>' + v + '</td>'; }).join('') + (B.hasGt ? '<td>' + B.gt(B.tot) + '</td>' : '') + '</tr></tbody></table>';
+  printHtml((ar ? puvAreaName(ar) : 'PUVVNL') + ' DIVISION WISE LIST', '<p><b>' + esc(B.title) + '</b></p>' + sumH + '<h3>List (' + B.R.length + ')</h3><table class="bppt"><thead><tr><th>#</th>' + H.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    B.R.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td>' + puvListRow(kind, r).map(function (v) { return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
+}
+function puvOpen() {                           // the dialog: date range + approved / not approved
+  bpOv(); var d = new Date(), f0 = '01.' + p2(d.getMonth() + 1) + '.' + d.getFullYear(), k0 = BPT.view === 'atrn' ? 'N' : 'A';
+  $('bpmd').innerHTML = '<div class="bphd"><b>PUVVNL DIVISION WISE LIST</b><button class="btn sec" data-bpx>Close &#10005;</button></div>' +
+    '<p class="muted" style="font-size:13px;margin:4px 0 10px">Summary zone &rsaquo; circle &rsaquo; division and the list of places where a DT failed (PR between the dates), for the whole PUVVNL, your area or one zone.</p>' +
+    '<div class="atrf"><label>From<input type="text" id="pvf" inputmode="numeric" maxlength="10" value="' + f0 + '"></label><label>To<input type="text" id="pvt" inputmode="numeric" maxlength="10" value="' + todayD() + '"></label>' +
+    '<label>Area<select id="pva"><option value="">Whole PUVVNL</option>' + (bpAreaSet() !== 'all' && BPAR && BPAR.n ? '<option value="my">My area (' + BPAR.n + ' circle(s))</option>' : '') +
+      (function () { var o = {}; BPMD.forEach(function (m) { o[m[0]] = 1; }); return Object.keys(o).sort().map(function (z) { return '<option value="Z:' + esc(z) + '">' + esc(z) + ' zone</option>'; }).join(''); })() + '</select></label>' +
+    '<label>Report<select id="pvk"><option value="A"' + (k0 === 'A' ? ' selected' : '') + '>Damaged &amp; APPROVED (4 lists)</option><option value="N"' + (k0 === 'N' ? ' selected' : '') + '>Damaged &amp; NOT APPROVED</option></select></label></div>' +
+    '<div id="pvmsg"></div><div class="bar"><button class="btn" id="pvx" type="button">&#11015; Excel</button><button class="btn sec" id="pvp" type="button">Print / PDF</button></div>';
+  ['pvf', 'pvt'].forEach(function (id) { $(id).addEventListener('input', function () { var v = dotFmt(this.value); if (v !== this.value) this.value = v; }); });
+  var go = function (pr) {
+    var f = $('pvf').value.trim(), t = $('pvt').value.trim(), k = $('pvk').value, ar = $('pva').value;
+    if (!validD(f) || !validD(t)) return msg('pvmsg', 'Write the dates as DD.MM.YYYY.', 'err');
+    if (d2i(f) > d2i(t)) return msg('pvmsg', '"From" is after "To".', 'err');
+    if (!(BPT.pr && BPH.st === 2 && (k === 'A' || BPT.km))) { bpPrMap(); return msg('pvmsg', 'Still checking the PRs against the approved list (' + (BPT.prog || 0) + '%). Try again in a moment.', 'info'); }
+    if (pr) puvPrint(k, f, t, ar); else { var B = puvXlsx(k, f, t, ar); msg('pvmsg', 'Downloaded: ' + B.R.length + ' place(s) - ' + puvAreaName(ar) + '.', 'ok'); }
+  };
+  $('pvx').onclick = function () { go(false); }; $('pvp').onclick = function () { go(true); };
+  $('bpov').classList.remove('hide');
+}
 function bpTabDraw() {                          // three views: the approved list | ATR approved | ATR not approved
   var s = $('t-bp'); if (!s) return;
   BPT.view = BPT.view || 'list';
-  var bar = '<div class="atrtabs">' + [['list', 'Approved list'], ['atra', 'ACTION TAKEN - DAMAGED DTs IN APPROVED LIST'], ['atrn', 'ACTION TAKEN - DAMAGED DTs IN NOT APPROVED LIST']].map(function (x) { return '<a href="#" data-av="' + x[0] + '"' + (BPT.view === x[0] ? ' class="on"' : '') + '>' + x[1] + '</a>'; }).join('') + '</div>';
+  var bar = '<div class="atrtabs">' + [['list', 'Approved list'], ['atra', 'ACTION TAKEN - DAMAGED DTs IN APPROVED LIST'], ['atrn', 'ACTION TAKEN - DAMAGED DTs IN NOT APPROVED LIST']].map(function (x) { return '<a href="#" data-av="' + x[0] + '"' + (BPT.view === x[0] ? ' class="on"' : '') + '>' + x[1] + '</a>'; }).join('') + '<a href="#" id="puvbt" class="puv">&#11015; PUVVNL DIVISION WISE LIST</a></div>';
   if (BPT.view === 'list' || BP.st !== 2) { bpTabDraw0(); if (BP.st === 2) s.insertAdjacentHTML('afterbegin', bar); }
   else {
     bpGroups(); var AR = bpAreaSet();
@@ -12738,6 +12822,7 @@ function bpTabDraw() {                          // three views: the approved lis
     else { s.innerHTML = bar; atrDraw(s, BPT.view === 'atra' ? 'A' : 'N'); }
   }
   s.querySelectorAll('[data-av]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); BPT.view = a.dataset.av; bpTabDraw(); }; });
+  if ($('puvbt')) $('puvbt').onclick = function (e) { e.preventDefault(); if (!BPT.pr) bpPrMap(); puvOpen(); };
 }
 
 /* WORK DONE marks (SQL STEP 141): uc -> [date YYYY-MM-DD, remark, by, at]. Own server + (SE) the divisions that share Summary / Data Sheet. */
