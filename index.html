@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr232</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr233</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -11994,7 +11994,10 @@ html.hs-3d #tbp{--a:#7ee08a;--b:#15803d}
    Excel in the Approved DTs tab (needs SQL STEP 140 once on that server).
    FREQ DAMAGE CNT: the how-many-th damage of the same transformer (same workshop, substation, place of damage and capacity) since 01.04.2025. */
 var BP = { st: 0, rows: null, name: '', src: '', at: '', by: '', err: '', ver: 0, cache: {}, ssg: null, df: null, al: {}, wait: [] };
-var BP_FILE = 'bp2026.json', BP_FROM = '2025-04-01';
+/* Financial year rolls by itself: FREQ / DT failed count from 1 April of the PREVIOUS financial year (on 25.12.2026 -> 01.04.2025; from 01.04.2027 -> 01.04.2026).
+   CUR_FY = this financial year (2026-27), used where the list itself does not say its year. Nothing to change in the code when the year changes. */
+var BP_FY0 = (function () { var d = new Date(); return (d.getMonth() < 3 ? d.getFullYear() - 1 : d.getFullYear()); })();
+var BP_FILE = 'bp.json', BP_FILE_OLD = 'bp2026.json', BP_FROM = (BP_FY0 - 1) + '-04-01', BPFD = '01.04.' + (BP_FY0 - 1), CUR_FY = BP_FY0 + '-' + String((BP_FY0 + 1) % 100).padStart(2, '0');
 var BPH = { st: 0, at: 0, map: {}, n: 0, err: '', wait: [] };      // PR history since 01.04.2025 (for FREQ DAMAGE CNT)
 var BPROM = { I: '1', II: '2', III: '3', IV: '4', V: '5', VI: '6', VII: '7', VIII: '8', IX: '9', X: '10' };
 var BPORG = {}; 'E EE EDD ED D DD DIVISION DIV ELECTRICITY DISTRIBUTION EDC CIRCLE ZONE EDSD SDO KV S SS GSS SUBSTATION SUB STATION 33 11 33KV PR AZH UP EUDD UEDD'.split(' ').forEach(function (w) { BPORG[w] = 1; });
@@ -12099,7 +12102,7 @@ function bpUse(j, src) {
   rows.forEach(function (b) {
     b.pt = bpPt(b.place); var seen = {}; b.pt.forEach(function (t) { if (!seen[t]) { seen[t] = 1; df[t] = (df[t] || 0) + 1; } });
     var sk = bpSsKey(b.ss); b.ssk = sk; var key = sk.join(''); (ssg[key] || (ssg[key] = { k: sk, L: [] })).L.push(b);
-    b.kind = BPKN[b.k] + ' ' + (b.yr || '2026-27');
+    b.kind = BPKN[b.k] + ' ' + (b.yr || CUR_FY);
     var f = null, t = null, n;
     if (b.k === 2) { n = bpNum(b.cap); if (n.length >= 2) { f = n[0]; t = n[1]; } }
     else if (b.k === 4) { var x = bpNum(b.excap), y = bpNum(b.prcap), mx = /(\d+)\s*[xX\u00d7]\s*(\d+)/.exec(String(b.prcap || '')); if (x.length && mx) { f = x[0]; t = +mx[1] * +mx[2]; b.tl = mx[1] + 'x' + mx[2]; } else if (x.length && y.length) { f = x[0]; t = y[y.length - 1]; } else { n = bpNum(b.work); if (n.length >= 2) { f = n[0]; t = n[1]; } } }
@@ -12113,7 +12116,7 @@ function bpLoad(force) {
   if (BP.st === 2 && !force) return Promise.resolve();
   if (BP.st === 1) return new Promise(function (ok) { BP.wait.push(ok); });
   BP.st = 1;
-  var fromFile = function () { return fetch(BP_FILE, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('approved list file not found (' + r.status + ')'); return r.json(); }).then(function (j) { BP.by = ''; bpUse(j, 'app'); }); };
+  var fromFile = function () { return fetch(BP_FILE, { cache: 'no-cache' }).then(function (r) { if (r.ok) return r; return fetch(BP_FILE_OLD, { cache: 'no-cache' }); }).then(function (r) { if (!r.ok) throw new Error('approved list file not found (' + r.status + ')'); return r.json(); }).then(function (j) { BP.by = ''; bpUse(j, 'app'); }); };
   var p = rpc('bp_meta').then(function (m) {
     if (!m || !m.parts) return fromFile();
     var parts = [], i = 0;
@@ -12194,7 +12197,7 @@ function bpIdb(mode, key, val) {
     } catch (e) { ok(null); }
   });
 }
-function bpHistKey() { return 'h5_' + (ME && (ME.id || ME.login) || '') + '_' + (ME && ME.role || ''); }
+function bpHistKey() { return 'h5_' + (ME && (ME.id || ME.login) || '') + '_' + (ME && ME.role || '') + (BP_FROM === '2025-04-01' ? '' : '_' + BP_FROM); }   // a new financial year = a fresh history from its start date
 function bpHistBuild(rows) {
   var map = {}, n = 0;
   rows.forEach(function (h) { var k = h[8] !== undefined ? h[8] : (h[8] = bpLocKey(h[5], h[6], h[3], h[4])); if (!k) return; n++; (map[k] || (map[k] = [])).push(h); });
@@ -12408,17 +12411,17 @@ function bpCapTxt(b) { return (b.k === 2 || b.k === 4) && b.f != null ? b.f + ' 
 function bpFreqCard(r, onlyConf) {
   var c = r.c, fa = bpFreqAll(c), f = fa.f, cf = fa.cf; if ((!f || !f.n) && !cf) return;
   if (cf && onlyConf) f = { n: cf.n, tot: cf.tot, hist: cf.hist };       // CONFIRMED FREQ CNT column: only the PRs of the same location number
-  var cfTxt = cf ? 'CONFIRMED repeated damage - same ' + cf.by + ': ' + cf.tot + ' times since 01.04.2025' : '';
+  var cfTxt = cf ? 'CONFIRMED repeated damage - same ' + cf.by + ': ' + cf.tot + ' times since ' + BPFD + '' : '';
   var cmp = bpCmpOf(c), m = bpMatch(c, cmp), ap = m && m.cls === 'ok' ? m.t : '';
   var list = f.hist.map(function (h, i) { return (i + 1) + ') ' + i2d(h[0]) + ' - PR ' + h[1] + (h[2] ? ' (Complaint ' + h[2] + ')' : ''); }).join('\n');
   var head = 'Place: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1];
   if (cfTxt) head += '\n' + cfTxt;
-  var en = (cf ? '*CONFIRMED repeated DT failure - please check*\n' : '*Repeated DT failure - please check*\n') + head + '\nThis transformer has failed ' + f.tot + ' times since 01.04.2025:\n' + list + '\nKindly check the load, earthing and LT/HT protection and remove the cause.' + (ap ? '\nApproved: ' + ap : '') + '\n- TF-Tracker';
-  var hi = (cf ? '*CONFIRMED - baar-baar jal raha DT - kripya check karein*\n' : '*Baar-baar jal raha DT - kripya check karein*\n') + 'Sthan: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1] + (cf ? '\nCONFIRMED: same ' + (cf.fl ? 'SAP Location ' + cf.fl : '') + (cf.fl && cf.br ? ' aur ' : '') + (cf.br ? 'number (' + cf.br + ')' : '') + ', ' + cf.tot + ' baar' : '') + '\nYe transformer 01.04.2025 se ' + f.tot + ' baar jal chuka hai:\n' + list + '\nKripya load, earthing aur LT/HT protection check karke kaaran door karein.' + (ap ? '\nPass hai: ' + ap : '') + '\n- TF-Tracker';
+  var en = (cf ? '*CONFIRMED repeated DT failure - please check*\n' : '*Repeated DT failure - please check*\n') + head + '\nThis transformer has failed ' + f.tot + ' times since ' + BPFD + ':\n' + list + '\nKindly check the load, earthing and LT/HT protection and remove the cause.' + (ap ? '\nApproved: ' + ap : '') + '\n- TF-Tracker';
+  var hi = (cf ? '*CONFIRMED - baar-baar jal raha DT - kripya check karein*\n' : '*Baar-baar jal raha DT - kripya check karein*\n') + 'Sthan: ' + c[4] + ', ' + c[5] + ' KVA\n33/11 KV S/S: ' + c[2] + ' | ' + c[1] + (cf ? '\nCONFIRMED: same ' + (cf.fl ? 'SAP Location ' + cf.fl : '') + (cf.fl && cf.br ? ' aur ' : '') + (cf.br ? 'number (' + cf.br + ')' : '') + ', ' + cf.tot + ' baar' : '') + '\nYe transformer ' + BPFD + ' se ' + f.tot + ' baar jal chuka hai:\n' + list + '\nKripya load, earthing aur LT/HT protection check karke kaaran door karein.' + (ap ? '\nPass hai: ' + ap : '') + '\n- TF-Tracker';
   var cfSet = {}; if (cf && !onlyConf) cf.hist.forEach(function (h) { cfSet[h[1]] = 1; });
   var rows = f.hist.map(function (h, i) { var gap = i && h[0] && f.hist[i - 1][0] ? Math.round((new Date(h[0]) - new Date(f.hist[i - 1][0])) / 864e5) : ''; return '<tr' + (h[1] === String(c[8]).trim() ? ' class="me"' : '') + '><td>' + (i + 1) + (cfSet[h[1]] ? ' <b style="color:#dc2626" title="CONFIRMED: same SAP Location / number">&#9888;</b>' : '') + '</td><td>' + i2d(h[0]) + '</td><td>' + esc(h[1]) + '</td><td>' + esc(h[2]) + '</td><td>' + esc(h[5]) + '</td><td>' + esc(h[3]) + '</td><td>' + esc(h[4]) + '</td><td>' + gap + '</td></tr>'; }).join('');
   var tbl = '<table class="bptb"><thead><tr><th>#</th><th>PR DATE</th><th>PR NO</th><th>COMPLAINT</th><th>WORKSHOP</th><th>PLACE OF DAMAGE</th><th>CAPACITY</th><th>DAYS SINCE LAST</th></tr></thead><tbody>' + rows + '</tbody></table>';
-  var title = (cf && onlyConf ? 'CONFIRMED: damaged ' : 'Damaged ') + f.tot + ' times since 01.04.2025: ' + c[4] + ', ' + c[5] + ' KVA';
+  var title = (cf && onlyConf ? 'CONFIRMED: damaged ' : 'Damaged ') + f.tot + ' times since ' + BPFD + ': ' + c[4] + ', ' + c[5] + ' KVA';
   bpOv(); $('bpmd').innerHTML = '<div class="bphd"><h2>' + esc(title) + '</h2><button class="btn sec" data-bpx>Close &#10005;</button></div>' +
     '<div class="muted bpsub">' + esc([cmp && cmp.z, cmp && cmp.c, c[1], '33/11 KV ' + c[2], c[3] ? 'Feeder ' + c[3] : ''].filter(Boolean).join(' · ')) + ' &middot; this PR is the ' + bpOrd(f.n).replace(' time', '') + ' damage</div>' +
     (cf ? '<div class="bpconf">&#9888; ' + esc(cfTxt) + (!onlyConf ? ' (rows marked &#9888; below)' : '') + '</div>' : '') +
@@ -12471,8 +12474,8 @@ function bpApprCard(r) {
     ['Place', b.place], ['Approved work', (aug ? 'Capacity increase ' : 'New DT ') + capt], ['Work description', b.work], ['Cost', b.cost ? 'Rs ' + b.cost + ' lakh' : ''], ['Load', b.load ? b.load + (/^\d+(\.\d+)?$/.test(String(b.load)) ? ' A' : '') : ''], ['Consumers', b.cons], ['Justification', b.just], ['Why matched', why]].filter(function (x) { return x[1]; });
   var map = b.lat && b.lon && !isNaN(+b.lat) && !isNaN(+b.lon) ? 'https://maps.google.com/?q=' + b.lat + ',' + b.lon : '';
   var pr = 'PR ' + c[8] + ' dated ' + c[9] + (c[7] ? ' (Complaint ' + c[7] + ')' : '');
-  var en = '*' + (aug ? 'DT capacity increase' : 'New DT') + ' already approved - please check and get it installed*\nPlace: ' + b.place + ', 33/11 KV S/S ' + c[2] + ', ' + c[1] + '\nApproved: ' + (aug ? capt : 'New DT ' + capt) + ', ' + b.kind + ' (UC-' + b.uc + ')' + (b.cost ? ', cost Rs ' + b.cost + ' lakh' : '') + '.\nThe ' + c[5] + ' KVA DT here has failed again: ' + pr + '.' + (nTot > 1 ? ' It has failed ' + nTot + ' times since 01.04.2025.' : '') + '\nKindly check the site and get the approved work done.' + (map ? '\nLocation: ' + map : '') + '\n- TF-Tracker';
-  var hi = '*' + (aug ? 'DT ki capacity badhana' : 'Naya DT') + ' pass hai - kripya check karke lagwayein*\nSthan: ' + b.place + ', 33/11 KV S/S ' + c[2] + ', ' + c[1] + '\nPass: ' + (aug ? capt : 'Naya DT ' + capt) + ', ' + b.kind + ' (UC-' + b.uc + ')' + (b.cost ? ', lagat Rs ' + b.cost + ' lakh' : '') + '.\nYahan ka ' + c[5] + ' KVA DT phir jala hai: PR ' + c[8] + ' dinank ' + c[9] + (c[7] ? ' (Complaint ' + c[7] + ')' : '') + '.' + (nTot > 1 ? ' 01.04.2025 se ye ' + nTot + ' baar jala hai.' : '') + '\nKripya site check karke pass hua kaam karwayein.' + (map ? '\nLocation: ' + map : '') + '\n- TF-Tracker';
+  var en = '*' + (aug ? 'DT capacity increase' : 'New DT') + ' already approved - please check and get it installed*\nPlace: ' + b.place + ', 33/11 KV S/S ' + c[2] + ', ' + c[1] + '\nApproved: ' + (aug ? capt : 'New DT ' + capt) + ', ' + b.kind + ' (UC-' + b.uc + ')' + (b.cost ? ', cost Rs ' + b.cost + ' lakh' : '') + '.\nThe ' + c[5] + ' KVA DT here has failed again: ' + pr + '.' + (nTot > 1 ? ' It has failed ' + nTot + ' times since ' + BPFD + '.' : '') + '\nKindly check the site and get the approved work done.' + (map ? '\nLocation: ' + map : '') + '\n- TF-Tracker';
+  var hi = '*' + (aug ? 'DT ki capacity badhana' : 'Naya DT') + ' pass hai - kripya check karke lagwayein*\nSthan: ' + b.place + ', 33/11 KV S/S ' + c[2] + ', ' + c[1] + '\nPass: ' + (aug ? capt : 'Naya DT ' + capt) + ', ' + b.kind + ' (UC-' + b.uc + ')' + (b.cost ? ', lagat Rs ' + b.cost + ' lakh' : '') + '.\nYahan ka ' + c[5] + ' KVA DT phir jala hai: PR ' + c[8] + ' dinank ' + c[9] + (c[7] ? ' (Complaint ' + c[7] + ')' : '') + '.' + (nTot > 1 ? ' ' + BPFD + ' se ye ' + nTot + ' baar jala hai.' : '') + '\nKripya site check karke pass hua kaam karwayein.' + (map ? '\nLocation: ' + map : '') + '\n- TF-Tracker';
   var title = b.place + ': ' + (aug ? capt : 'new DT ' + capt) + ' approved';
   var body = '<div class="bpkv">' + kv.map(function (x) { return '<b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span>'; }).join('') + (map ? '<b>Location</b><span><a href="' + esc(map) + '" target="_blank" rel="noopener">' + esc((+b.lat).toFixed(5) + ', ' + (+b.lon).toFixed(5)) + ' - open map</a></span>' : '') + '</div>';
   var more = m.all.filter(function (h) { return h !== m.hit; }).slice(0, 4);
@@ -12496,7 +12499,7 @@ function bpCanUpload() { return !!ME && (ME.role === 'admin' || ME.role === 'cre
 function bpPrMap() {                   // approved list entry -> PRs (since 01.04.2025) found at that place; small time slices, and the answer for every
   if (BPT.busy || BP.st !== 2 || BPH.st !== 2) return;     // place is kept on this device, so next time only new places are checked
   if (BPT.pr && BPT.prAt === BPH.at && BPT.prV === BP.ver) return;
-  BPT.busy = true; BPT.prog = 0; var at = BPH.at, ver = BP.ver, ck = 'pm4_' + (ME && (ME.id || ME.login) || ''), sig = [BP.name, BP.rows.length, BP.at].join('|');
+  BPT.busy = true; BPT.prog = 0; var at = BPH.at, ver = BP.ver, ck = 'pm4_' + (ME && (ME.id || ME.login) || ''), sig = [BP.name, BP.rows.length, BP.at, BP_FROM].join('|');
   bpIdb('get', ck).then(function (sv) {
     var old = sv && sv.sig === sig ? sv.m : {}, keys = Object.keys(BPH.map), i = 0, out = {}, m = {};
     (function step() {
@@ -12587,7 +12590,7 @@ function atrOpen(row) {                         // ATR form for one place of the
   var h = row.last, c = atrRowC(h); bpOv();
   $('bpmd').innerHTML = '<div class="bphd"><span class="bptag bptag-' + (row.kind === 'A' ? 'ok' : 'no') + '">' + (row.kind === 'A' ? esc(row.list + ' UC-' + row.uc) : 'NOT APPROVED') + '</span><button class="btn sec" data-bpx>Close &#10005;</button></div>' +
     '<h2 class="bpt">' + esc(row.place) + ', ' + esc(row.cap) + ' KVA</h2><div class="muted" style="font-size:13px">' + esc([row.zone, row.circle, row.div, '33/11 KV ' + row.ss, row.ws].filter(Boolean).join(' · ')) + '</div>' +
-    '<div class="bpoth" style="margin-top:6px">DT failed since 01.04.2025: ' + row.prs.map(function (x) { return 'PR ' + esc(x[1]) + ' (' + esc(i2d(x[0])) + ')'; }).join(', ') + '</div>' +
+    '<div class="bpoth" style="margin-top:6px">DT failed since ' + BPFD + ': ' + row.prs.map(function (x) { return 'PR ' + esc(x[1]) + ' (' + esc(i2d(x[0])) + ')'; }).join(', ') + '</div>' +
     '<div class="muted" style="font-size:12px;margin-top:4px">The ATR is kept on the newest PR: ' + esc(h[1]) + '.</div>' + atrBox(c, row.kind, row.uc);
   atrWire(c, row.kind, row.uc, function () { if (CURTAB === 'bp') bpTabDraw(); });
   $('bpov').classList.remove('hide'); $('bpmd').scrollTop = 0;
@@ -12595,7 +12598,7 @@ function atrOpen(row) {                         // ATR form for one place of the
 function atrDoneTxt(r) { var a = r.atr || []; if (r.kind === 'N') return 'installed' + (a[5] ? ' ' + i2d(a[5]) : '') + (a[6] ? ' - fund ' + a[6] : ''); return (a[2] ? 'capacity enhanced to ' + a[2] + ' KVA' : a[3] ? 'new DT ' + a[3] + ' KVA installed' : r.b ? bpWorkName(r.b) : 'done') + (a[5] ? ' on ' + i2d(a[5]) : r.wd ? ' on ' + i2d(r.wd[0]) : ''); }
 function atrPrs(r) {                            // the PRs of one place (DT FAILED count clicked)
   bpOv(); var me = r.last[1];
-  $('bpmd').innerHTML = '<div class="bphd"><b>DT failed ' + r.prs.length + ' time(s) since 01.04.2025</b><button class="btn sec" data-bpx>Close &#10005;</button></div><h2 class="bpt">' + esc(r.place) + ', ' + esc(r.cap) + ' KVA</h2><div class="muted" style="font-size:13px">' + esc([r.zone, r.circle, r.div, '33/11 KV ' + r.ss].filter(Boolean).join(' · ')) + '</div>' +
+  $('bpmd').innerHTML = '<div class="bphd"><b>DT failed ' + r.prs.length + ' time(s) since ' + BPFD + '</b><button class="btn sec" data-bpx>Close &#10005;</button></div><h2 class="bpt">' + esc(r.place) + ', ' + esc(r.cap) + ' KVA</h2><div class="muted" style="font-size:13px">' + esc([r.zone, r.circle, r.div, '33/11 KV ' + r.ss].filter(Boolean).join(' · ')) + '</div>' +
     '<div class="bpscroll"><table class="bplt"><thead><tr><th>#</th><th>PR DATE</th><th>PR NO</th><th>COMPLAINT</th><th>WORKSHOP</th><th>PLACE OF DAMAGE</th><th>CAPACITY</th><th>DAYS SINCE LAST</th></tr></thead><tbody>' +
     r.prs.map(function (h, i) { var gap = i && h[0] && r.prs[i - 1][0] ? Math.round((new Date(h[0]) - new Date(r.prs[i - 1][0])) / 864e5) : ''; return '<tr' + (h[1] === me ? ' class="me"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(i2d(h[0])) + '</td><td>' + esc(h[1]) + '</td><td>' + esc(h[2]) + '</td><td>' + esc(h[5]) + '</td><td>' + esc(h[3]) + '</td><td>' + esc(h[4]) + '</td><td>' + gap + '</td></tr>'; }).join('') + '</tbody></table></div>';
   $('bpov').classList.remove('hide'); $('bpmd').scrollTop = 0;
@@ -12657,7 +12660,7 @@ function atrDraw(s, kind) {
   var V = BPA.v[kind]; atrDefDates(V); var ready = BPT.pr && BPH.st === 2 && (kind === 'A' || BPT.km);
   if (BPA.st === 0 || (BPA.st === 2 && BPA.noSql && Date.now() - BPA.at > 3e4)) atrLoad().then(function () { if (CURTAB === 'bp' && BPT.view !== 'list') bpTabDraw(); });
   var ttl = kind === 'A' ? 'Action taken - damaged DTs in the APPROVED list' : 'Action taken - damaged DTs NOT in the approved list';
-  if (!ready) { s.insertAdjacentHTML('beforeend', '<div class="card"><h2 style="margin:0">' + ttl + '</h2><div class="muted" style="margin-top:6px">' + (BPH.st === 3 ? 'Could not read the PRs (' + esc(BPH.err || '') + '). Press Refresh.' : 'Checking the PRs since 01.04.2025 against the approved list... <b id="bpprog">' + (BPT.prog || 0) + '%</b>') + '</div></div>'); bpPrMap(); return; }
+  if (!ready) { s.insertAdjacentHTML('beforeend', '<div class="card"><h2 style="margin:0">' + ttl + '</h2><div class="muted" style="margin-top:6px">' + (BPH.st === 3 ? 'Could not read the PRs (' + esc(BPH.err || '') + '). Press Refresh.' : 'Checking the PRs since ' + BPFD + ' against the approved list... <b id="bpprog">' + (BPT.prog || 0) + '%</b>') + '</div></div>'); bpPrMap(); return; }
   var L = atrView(kind), lv = V.g || (V.d ? 'ss' : V.c ? 'div' : V.z ? 'circle' : 'zone'), lvT = ATRLV.filter(function (x) { return x[0] === lv; })[0][1];
   var allR = atrRows(kind), uniqF = function (fld, pre) { var o = {}; allR.forEach(function (r) { if (pre(r) && r[fld]) o[r[fld]] = 1; }); return Object.keys(o).sort(); };
   var sel = function (id, cur, list, all, dis) { return '<select id="' + id + '"' + (dis ? ' disabled' : '') + '><option value="">' + all + '</option>' + list.map(function (v) { return '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select>'; };
@@ -12672,7 +12675,7 @@ function atrDraw(s, kind) {
   var LS = L.filter(function (r) { if (!V.sel) return true; if (V.sel[0] !== '*' && (r[lv] || '(not found)') !== V.sel[0]) return false; return V.sel[1] === 't' || (V.sel[1] === 'i' ? r.done : !r.done); });
   LS.sort(function (u, v) { return u.last[0] < v.last[0] ? 1 : -1; });
   var show = LS.slice(0, V.show || 200), canA = !!ME && (ME.role === 'admin' || ME.role === 'creator' || ME.role === 'se' || (ME.role === 'je' && canWrite()));
-  var lh = ['ZONE', 'WORKSHOP', 'CIRCLE', 'DIVISION', 'SUBSTATION', 'PR RECEIVED', 'DATE', 'PLACE', 'CAPACITY', 'NEW CAPACITY AFTER AUGMENTATION', 'NEW DT CAPACITY', 'CAPACITY AUG/NEW DT PR', 'CAPACITY AUG/NEW DT INSTALLATION DATE'].concat(kind === 'A' ? ['UC', 'LIST'] : ['FUND 08B/OTHER']).concat(['DT FAILED SINCE 01.04.2025 (PRs)', 'ATR']);
+  var lh = ['ZONE', 'WORKSHOP', 'CIRCLE', 'DIVISION', 'SUBSTATION', 'PR RECEIVED', 'DATE', 'PLACE', 'CAPACITY', 'NEW CAPACITY AFTER AUGMENTATION', 'NEW DT CAPACITY', 'CAPACITY AUG/NEW DT PR', 'CAPACITY AUG/NEW DT INSTALLATION DATE'].concat(kind === 'A' ? ['UC', 'LIST'] : ['FUND 08B/OTHER']).concat(['DT FAILED SINCE ' + BPFD + ' (PRs)', 'ATR']);
   var cells = function (r) { var a = r.atr || []; return [r.zone, r.ws, r.circle, r.div, r.ss, r.last[1], i2d(r.last[0]), r.place, r.cap, a[2] || '', a[3] || '', a[4] || '', a[5] ? i2d(a[5]) : (r.wd ? i2d(r.wd[0]) + ' (work done)' : '')].concat(kind === 'A' ? [r.uc, r.list] : [a[6] || '']).concat([r.prs.length]); };
   var cellsX = function (r) { var c0 = cells(r); c0[c0.length - 1] = r.prs.length + ': ' + r.prs.map(function (x) { return x[1] + ' (' + i2d(x[0]) + ')'; }).join(', '); return c0; };   // Excel / print keep the PR numbers
   var listH = '<div class="gwrap bpwrap"><table class="bplt atrlt"><thead><tr><th>#</th>' + lh.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -12682,7 +12685,7 @@ function atrDraw(s, kind) {
   var h = '<div class="card bptab"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + ttl + '</h2>' +
     (BPA.noSql ? '<span class="msg info" style="margin:0">' + (BPA.seBad ? BPA.seBad + ' division server(s) could not give the ATR' : 'This server could not give the ATR') + ' (SQL STEP 144 not run, or another error). <a href="#" id="atrerr">details</a> &middot; <a href="#" id="atrre">check again</a></span>' : '') + '</div>' +
     '<div class="bpflt">' +
-    '<div class="atrd"><b>From</b><input type="text" id="atf" inputmode="numeric" maxlength="10" placeholder="01.04.2025" value="' + esc(V.f || '') + '"><b>To</b><input type="text" id="att" inputmode="numeric" maxlength="10" placeholder="' + todayD() + '" value="' + esc(V.t || '') + '"><button class="btn sm" id="atgo" type="button">Show</button></div>' +
+    '<div class="atrd"><b>From</b><input type="text" id="atf" inputmode="numeric" maxlength="10" placeholder="' + BPFD + '" value="' + esc(V.f || '') + '"><b>To</b><input type="text" id="att" inputmode="numeric" maxlength="10" placeholder="' + todayD() + '" value="' + esc(V.t || '') + '"><button class="btn sm" id="atgo" type="button">Show</button></div>' +
     sel('atz', V.z, uniqF('zone', function () { return true; }), 'All zones') +
     sel('atc', V.c, uniqF('circle', function (r) { return !V.z || r.zone === V.z; }), 'All circles') +
     sel('atd', V.d, uniqF('div', function (r) { return (!V.z || r.zone === V.z) && (!V.c || r.circle === V.c); }), 'All divisions') +
@@ -12690,7 +12693,7 @@ function atrDraw(s, kind) {
     '<select id="atcap"><option value="">All capacities</option><option value="lt"' + (V.cap === 'lt' ? ' selected' : '') + '>Below 100 KVA</option><option value="ge"' + (V.cap === 'ge' ? ' selected' : '') + '>100 KVA &amp; above</option></select>' +
     (kind === 'A' ? '<select id="atk"><option value="">All 4 lists</option>' + [1, 2, 3, 4].map(function (k) { return '<option value="' + k + '"' + (V.k === String(k) ? ' selected' : '') + '>' + BPKN[k] + '</option>'; }).join('') + '</select>' : '') +
     '<select id="atfb" title="Count by"><option value="">DAMAGE FREQ CNT</option><option value="c"' + (V.fb === 'c' ? ' selected' : '') + '>CONFIRMED FREQ CNT</option></select>' +
-    '<select id="atfq" title="Times damaged since 01.04.2025"><option value="">All (any count)</option>' + (V.fb === 'c' ? '' : '<option value="1"' + (V.fq === '1' ? ' selected' : '') + '>1 time</option>') + [2, 3, 4, 5].map(function (k) { return '<option value="' + k + '"' + (V.fq === String(k) ? ' selected' : '') + '>' + k + ' times or more' + (k === 2 ? ' (repeated)' : '') + '</option>'; }).join('') + '</select>' +
+    '<select id="atfq" title="Times damaged since ' + BPFD + '"><option value="">All (any count)</option>' + (V.fb === 'c' ? '' : '<option value="1"' + (V.fq === '1' ? ' selected' : '') + '>1 time</option>') + [2, 3, 4, 5].map(function (k) { return '<option value="' + k + '"' + (V.fq === String(k) ? ' selected' : '') + '>' + k + ' times or more' + (k === 2 ? ' (repeated)' : '') + '</option>'; }).join('') + '</select>' +
     '<select id="atg"><option value="">Summary by (auto)</option>' + ATRLV.map(function (x) { return '<option value="' + x[0] + '"' + (V.g === x[0] ? ' selected' : '') + '>Summary by ' + x[1].toLowerCase() + '</option>'; }).join('') + '</select>' +
     '<input type="text" class="q" id="atq" placeholder="Search place, PR, substation, UC..." value="' + esc(V.q || '') + '">' +
     '<button class="btn sec sm" id="atxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="atpp" type="button">Print / PDF</button></div>' +
@@ -12719,7 +12722,7 @@ function atrDraw(s, kind) {
   s.querySelectorAll('[data-adz]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var w = a.dataset.adz; if (!w) V.z = V.c = V.d = V.s = ''; else if (w === 'z') V.c = V.d = V.s = ''; else if (w === 'c') V.d = V.s = ''; else if (w === 'd') V.s = ''; V.sel = null; redraw(); }; });
   s.querySelectorAll('[data-ar]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); atrOpen(show[+a.dataset.ar]); }; });
   s.querySelectorAll('[data-ap]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); atrPrs(show[+a.dataset.ap]); }; });
-  var period = (V.f || '01.04.2025') + ' to ' + (V.t || todayD()), filt = [V.z, V.c, V.d, V.s, V.cap === 'lt' ? 'Below 100 KVA' : V.cap === 'ge' ? '100 KVA & above' : '', V.k ? BPKN[V.k] : '', (V.fq ? (V.fb === 'c' ? 'Confirmed freq cnt ' : 'Damage freq cnt ') + (V.fq === '1' ? '1 time' : V.fq + ' times or more') : (V.fb === 'c' ? 'Confirmed repeated' : ''))].filter(Boolean).join(' · ') || 'All';
+  var period = (V.f || '' + BPFD + '') + ' to ' + (V.t || todayD()), filt = [V.z, V.c, V.d, V.s, V.cap === 'lt' ? 'Below 100 KVA' : V.cap === 'ge' ? '100 KVA & above' : '', V.k ? BPKN[V.k] : '', (V.fq ? (V.fb === 'c' ? 'Confirmed freq cnt ' : 'Damage freq cnt ') + (V.fq === '1' ? '1 time' : V.fq + ' times or more') : (V.fb === 'c' ? 'Confirmed repeated' : ''))].filter(Boolean).join(' · ') || 'All';
   var head = (kind === 'A' ? 'REPEATED DAMAGE REPORT IN APPROVED LIST' : 'REPEATED DAMAGE REPORT IN NOT APPROVED LIST');
   $('atxl').onclick = function () {
     var srow = [[{ v: head + ' - ' + period, s: 1 }], ['Filter: ' + filt], [], [lvT, T[0], T[1], T[2], 'PROGRESS %']].concat(gk.map(function (g) { var x = grp[g]; return [g, x.t, x.i, x.t - x.i, pc(x.i, x.t)]; })).concat([['TOTAL', tt.t, tt.i, tt.t - tt.i, pc(tt.i, tt.t)]]);
@@ -12771,7 +12774,7 @@ function puvBuild(kind, fD, tD, ar, fb, fq) {
     sum.push({ l: 0, name: z, n: T[z].n });
     Object.keys(T[z].c).sort().forEach(function (c) { sum.push({ l: 1, name: c, n: T[z].c[c].n }); Object.keys(T[z].c[c].d).sort().forEach(function (d) { sum.push({ l: 2, name: d, n: T[z].c[c].d[d] }); }); });
   });
-  var title = (kind === 'A' ? 'DT DAMAGED & APPROVED IN BP 2026-27 OR ADD BP 2026-27' : 'DT DAMAGED & NOT APPROVED IN BP 2026-27 / ADD BP 2026-27') + ' FROM ' + fD + ' TO ' + tD + (ar ? ' - ' + puvAreaName(ar) : '') + (fq || fb ? ' - ' + (fb === 'c' ? 'CONFIRMED FREQ CNT ' : 'DAMAGE FREQ CNT ') + (fq === '1' ? '1 TIME' : fq ? fq + ' TIMES OR MORE' : 'ALL') : '');
+  var byr = (BP.rows && BP.rows[0] && BP.rows[0].yr) || CUR_FY, title = (kind === 'A' ? 'DT DAMAGED & APPROVED IN BP ' + byr + ' OR ADD BP ' + byr : 'DT DAMAGED & NOT APPROVED IN BP ' + byr + ' / ADD BP ' + byr) + ' FROM ' + fD + ' TO ' + tD + (ar ? ' - ' + puvAreaName(ar) : '') + (fq || fb ? ' - ' + (fb === 'c' ? 'CONFIRMED FREQ CNT ' : 'DAMAGE FREQ CNT ') + (fq === '1' ? '1 TIME' : fq ? fq + ' TIMES OR MORE' : 'ALL') : '');
   return { R: R, cols: cols, sum: sum, tot: tot, gt: gt, title: title, hasGt: kind === 'A' };
 }
 function puvAreaName(ar) { return !ar ? 'PUVVNL' : ar === 'my' ? 'MY AREA' : ar.slice(2) + ' ZONE'; }
@@ -12782,7 +12785,7 @@ function puvListRow(kind, r) {
     .concat([r.prs.length + ': ' + r.prs.map(function (x) { return x[1] + ' (' + i2d(x[0]) + ')'; }).join(', '), r.done ? 'DONE - ' + atrDoneTxt(r) : 'PENDING', a[7] || '', a[8] || '']);
 }
 var PUVLH = ['ZONE', 'WORKSHOP', 'CIRCLE', 'DIVISION', 'SUBSTATION', 'PR RECEIVED', 'DATE', 'PLACE', 'CAPACITY', 'NEW CAPACITY AFTER AUGMENTATION', 'NEW DT CAPACITY', 'CAPACITY AUG/NEW DT PR', 'CAPACITY AUG/NEW DT INSTALLATION DATE'];
-function puvHead(kind) { return PUVLH.concat(kind === 'A' ? ['UC', 'LIST'] : ['FUND 08B/OTHER']).concat(['DT FAILED SINCE 01.04.2025 (PRs)', 'STATUS', 'ATR REMARK', 'ATR BY']); }
+function puvHead(kind) { return PUVLH.concat(kind === 'A' ? ['UC', 'LIST'] : ['FUND 08B/OTHER']).concat(['DT FAILED SINCE ' + BPFD + ' (PRs)', 'STATUS', 'ATR REMARK', 'ATR BY']); }
 function puvXlsx(kind, fD, tD, ar, fb, fq) {
   var B = puvBuild(kind, fD, tD, ar, fb, fq), nc = B.cols.length + (B.hasGt ? 2 : 1), st = [12, 5, 11], stN = [12, 5, 4];
   var rows = [[{ v: B.title, s: 8 }].concat(Array(nc - 1).fill({ v: '', s: 8 })), [{ v: 'ZONE/CIRCLE/DIVISION', s: 1 }].concat(B.cols.map(function (c) { return { v: c, s: 1 }; })).concat(B.hasGt ? [{ v: 'Grand Total', s: 1 }] : [])];
@@ -12811,7 +12814,7 @@ function puvOpen() {                           // the dialog: date range + appro
       (function () { var o = {}; BPMD.forEach(function (m) { o[m[0]] = 1; }); return Object.keys(o).sort().map(function (z) { return '<option value="Z:' + esc(z) + '">' + esc(z) + ' zone</option>'; }).join(''); })() + '</select></label>' +
     '<label>Report<select id="pvk"><option value="A"' + (k0 === 'A' ? ' selected' : '') + '>Damaged &amp; APPROVED (4 lists)</option><option value="N"' + (k0 === 'N' ? ' selected' : '') + '>Damaged &amp; NOT APPROVED</option></select></label>' +
     '<label>Count by<select id="pvb"><option value="">DAMAGE FREQ CNT</option><option value="c">CONFIRMED FREQ CNT</option></select></label>' +
-    '<label>Times damaged since 01.04.2025<select id="pvq"><option value="">All (any count)</option><option value="1">1 time</option><option value="2"' + (k0 === 'N' ? ' selected' : '') + '>2 times or more (repeated)</option><option value="3">3 times or more</option><option value="4">4 times or more</option><option value="5">5 times or more</option></select></label></div>' +
+    '<label>Times damaged since ' + BPFD + '<select id="pvq"><option value="">All (any count)</option><option value="1">1 time</option><option value="2"' + (k0 === 'N' ? ' selected' : '') + '>2 times or more (repeated)</option><option value="3">3 times or more</option><option value="4">4 times or more</option><option value="5">5 times or more</option></select></label></div>' +
     '<div id="pvmsg"></div><div class="bar"><button class="btn" id="pvx" type="button">&#11015; Excel</button><button class="btn sec" id="pvp" type="button">Print / PDF</button></div>';
   ['pvf', 'pvt'].forEach(function (id) { $(id).addEventListener('input', function () { var v = dotFmt(this.value); if (v !== this.value) this.value = v; }); });
   var go = function (pr) {
@@ -12871,7 +12874,7 @@ function bpMarkOpen(uc) {
       $('bpov').classList.add('hide'); if (CURTAB === 'bp') bpTabDraw();
     }).catch(function (e) { busy(bt, false); msg('bpmkm', /bp_done_set|schema cache|Could not find/i.test(e.message || '') ? 'This server needs SQL STEP 141 once (Approved DTs - work done) before marks can be saved.' : esc(e.message), 'err'); });
   };
-  $('bpmks').onclick = function () { var v = $('bpmd1').value.trim(); if (!validD(v)) return msg('bpmkm', 'Write the date as DD.MM.YYYY.', 'err'); var dd = d2i(v); if (dd > d2i(fmt(new Date())) || dd < BP_FROM) return msg('bpmkm', 'The date must be between 01.04.2025 and today.', 'err'); save(v); };
+  $('bpmks').onclick = function () { var v = $('bpmd1').value.trim(); if (!validD(v)) return msg('bpmkm', 'Write the date as DD.MM.YYYY.', 'err'); var dd = d2i(v); if (dd > d2i(fmt(new Date())) || dd < BP_FROM) return msg('bpmkm', 'The date must be between ' + BPFD + ' and today.', 'err'); save(v); };
   if ($('bpmkx')) $('bpmkx').onclick = function () { if (confirm('Remove the work done mark of ' + b.place + '?')) save(''); };
   $('bpov').classList.remove('hide'); setTimeout(function () { $('bpmd1').focus(); }, 50);
 }
@@ -12922,10 +12925,10 @@ function bpTabDraw0() {
   var s = $('t-bp'); if (!s || BP.st !== 2) return;
   bpGroups(); var AR = bpAreaSet();
   if (AR !== 'all' && (!AR || !BPAR.n)) {
-    s.innerHTML = '<div class="card"><h2 style="margin:0">Approved DTs</h2><div class="' + (AR ? 'msg err' : 'muted') + '" style="margin-top:8px">' + (AR ? 'Your area could not be found: no PR of your workshop since 01.04.2025 matches a division of the approved list.' : BPH.st === 3 && BPH.err !== 'divisions not ready' ? 'Your area could not be found (' + esc(BPH.err) + '). Press Refresh (top right) to try again.' : 'Finding your area (circles of your workshops)...') + '</div></div>';
+    s.innerHTML = '<div class="card"><h2 style="margin:0">Approved DTs</h2><div class="' + (AR ? 'msg err' : 'muted') + '" style="margin-top:8px">' + (AR ? 'Your area could not be found: no PR of your workshop since ' + BPFD + ' matches a division of the approved list.' : BPH.st === 3 && BPH.err !== 'divisions not ready' ? 'Your area could not be found (' + esc(BPH.err) + '). Press Refresh (top right) to try again.' : 'Finding your area (circles of your workshops)...') + '</div></div>';
     return;
   }
-  var G = BP.grp, R = AR === 'all' ? BP.rows : BP.rows.filter(function (b) { return AR[b.gc]; }), PRM = BPT.pr || {}, yr = (R[0] && R[0].yr) || '2026-27', q = BPT.q.toUpperCase(), fail = !!BPT.pr;
+  var G = BP.grp, R = AR === 'all' ? BP.rows : BP.rows.filter(function (b) { return AR[b.gc]; }), PRM = BPT.pr || {}, yr = (R[0] && R[0].yr) || CUR_FY, q = BPT.q.toUpperCase(), fail = !!BPT.pr;
   var inArea = function (b) { return (!BPT.z || b.gz === BPT.z) && (!BPT.c || b.gc === BPT.c) && (!BPT.d || b.gd === BPT.d) && (!BPT.s || b.gs === BPT.s); };
   var A = R.filter(function (b) { if (!inArea(b)) return false; if (BPT.only && !PRM[b.uc]) return false; return !q || [b.uc, b.zone, b.circle, b.division, b.ss, b.place, b.cap, b.work].join(' ').toUpperCase().indexOf(q) >= 0; });
   var n = { 1: 0, 2: 0, 3: 0, 4: 0 }; A.forEach(function (b) { n[b.k]++; });
@@ -12942,7 +12945,7 @@ function bpTabDraw0() {
   var failN = function (list) { var p = 0, pr = 0; list.forEach(function (b) { var x = PRM[b.uc]; if (x) { p++; x.forEach(function (l) { pr += l.length; }); } }); return [p, pr]; };
   var doneN = function (list) { var n = 0; list.forEach(function (b) { if (BPD.map[b.uc]) n++; }); return n; };
   var pct = function (a, b) { return b ? Math.round(a * 1000 / b) / 10 : 0; };
-  var th = '<tr><th class="l">' + lvName + '</th>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '<th>TOTAL</th><th>WORK DONE<br><small>installed / enhanced</small></th><th>PROGRESS</th>' + (fail ? '<th>DT FAILED HERE<br><small>places / PRs since 01.04.2025</small></th>' : '') + '</tr>';
+  var th = '<tr><th class="l">' + lvName + '</th>' + cols.map(function (c) { return '<th>' + esc(c.t) + '</th>'; }).join('') + '<th>TOTAL</th><th>WORK DONE<br><small>installed / enhanced</small></th><th>PROGRESS</th>' + (fail ? '<th>DT FAILED HERE<br><small>places / PRs since ' + BPFD + '</small></th>' : '') + '</tr>';
   var line = function (key, list, label, cls) {
     var fn = fail ? failN(list) : null;
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="l">' + (cls ? esc(label) : '<a href="#" data-bpdn="' + esc(key) + '">' + esc(label) + '</a>') + '</td>' + cols.map(function (c) { return '<td>' + cell(list.filter(c.f), key, c.id) + '</td>'; }).join('') +
@@ -12958,11 +12961,11 @@ function bpTabDraw0() {
   var crumbs = [['', AR === 'all' ? 'PUVVNL' : 'MY AREA']]; if (BPT.z) crumbs.push(['z', G.lab.gz[BPT.z]]); if (BPT.c) crumbs.push(['c', G.lab.gc[BPT.c]]); if (BPT.d) crumbs.push(['d', G.lab.gd[BPT.d]]); if (BPT.s) crumbs.push(['s', G.lab.gs[BPT.s]]);
   var src = BP.src === 'server' ? 'uploaded ' + (BP.at ? i2d(String(BP.at).slice(0, 10)) : '') + (BP.by ? ' by ' + BP.by : '') : BP.src === 'device' ? 'this device only (not saved)' : 'list that comes with the app';
   var h = '<div class="card bptab"><div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Approved DTs</h2>' +
-    (bpCanUpload() ? '<label class="btn sec sm" style="margin:0;cursor:pointer">Upload approved list (Excel)<input type="file" id="bpup" accept=".xlsx,.xlsm,.pdf" hidden></label>' + (BP.src === 'server' ? '<button class="btn sec sm" id="bpdef" type="button">Use the list that comes with the app</button>' : '') + (BPT.pack ? '<button class="btn sec sm" id="bpgh" type="button" title="Put this file on GitHub (in place of bp2026.json): then every division and every user gets this list">&#11015; bp2026.json for GitHub</button>' : '') : '') +
+    (bpCanUpload() ? '<label class="btn sec sm" style="margin:0;cursor:pointer">Upload approved list (Excel)<input type="file" id="bpup" accept=".xlsx,.xlsm,.pdf" hidden></label>' + (BP.src === 'server' ? '<button class="btn sec sm" id="bpdef" type="button">Use the list that comes with the app</button>' : '') + (BPT.pack ? '<button class="btn sec sm" id="bpgh" type="button" title="Put this file on GitHub (as bp.json; the old bp2026.json can then be deleted): then every division and every user gets this list">&#11015; bp.json for GitHub</button>' : '') : '') +
     '<span class="muted" style="font-size:12px">' + esc(BP.name || 'Approved list') + ' &middot; ' + (AR === 'all' ? R.length.toLocaleString('en-IN') + ' places' : 'your area: ' + BPAR.n + ' circle(s), ' + R.length.toLocaleString('en-IN') + ' places') + ' &middot; ' + esc(src) + '</span></div><div id="bpmsg">' + (BPT.flash && Date.now() - BPT.flash[2] < 6e4 ? '<div class="msg ' + BPT.flash[1] + '">' + esc(BPT.flash[0]) + '</div>' : '') + '</div>' +
     '<div class="bpkp">' + [1, 2, 3, 4].map(function (k) { return '<a href="#" data-bpk="' + k + '"' + (BPT.k === String(k) ? ' class="on"' : '') + '><small>' + BPKN[k] + ' ' + yr + '</small><b>' + n[k].toLocaleString('en-IN') + '</b></a>'; }).join('') +
     '<a href="#" data-bps="*" data-col="done" class="d"><small>Work done (installed / enhanced)</small><b>' + doneN(L).toLocaleString('en-IN') + ' <span>/ ' + L.length.toLocaleString('en-IN') + ' &middot; ' + pct(doneN(L), L.length) + '%</span></b></a>' +
-    '<a href="#" data-bpo="1" class="g' + (BPT.only ? ' on' : '') + '"><small>Approved places where a DT failed since 01.04.2025</small><b>' + (fail ? failN(A.filter(function (b) { return !BPT.k || String(b.k) === BPT.k; }))[0].toLocaleString('en-IN') : (BPH.err ? '-' : '&hellip;')) + '</b></a></div>' +
+    '<a href="#" data-bpo="1" class="g' + (BPT.only ? ' on' : '') + '"><small>Approved places where a DT failed since ' + BPFD + '</small><b>' + (fail ? failN(A.filter(function (b) { return !BPT.k || String(b.k) === BPT.k; }))[0].toLocaleString('en-IN') : (BPH.err ? '-' : '&hellip;')) + '</b></a></div>' +
     '<div class="bpflt">' +
     '<select id="bpz">' + opt('gz', BPT.z, AR === 'all' ? 'PUVVNL (all zones)' : 'My area (all zones)') + '</select>' +
     '<select id="bpc"' + (BPT.z ? '' : ' disabled') + '>' + opt('gc', BPT.c, 'All circles', function (b) { return b.gz === BPT.z; }) + '</select>' +
@@ -12973,7 +12976,7 @@ function bpTabDraw0() {
     '<input type="text" id="bpq" placeholder="Search place, UC, substation" value="' + esc(BPT.q) + '"><button class="btn sec sm" id="bpxl" type="button">&#11015; Excel</button><button class="btn sec sm" id="bpsp" type="button">Print / PDF</button></div>' +
     '<div class="bpcr">' + crumbs.map(function (c, i) { return i === crumbs.length - 1 ? '<b>' + esc(c[1]) + '</b>' : '<a href="#" data-bpcr="' + c[0] + '">' + esc(c[1]) + '</a>'; }).join(' &rsaquo; ') +
     ' <span class="muted">&middot; ' + (BPT.k ? BPKN[BPT.k] + ' ' + yr + ' by capacity' : 'all 4 lists') + (BPT.only ? ' &middot; only places where a DT failed' : '') + (fail ? '' : BPH.st === 3 && BPH.err !== 'divisions not ready' ? ' &middot; DT failures could not be counted: ' + esc(BPH.err) : ' &middot; <i>counting DT failures... <b id="bpprog">' + (BPT.busy ? (BPT.prog || 0) + '%' : '') + '</b></i>') + '</span></div>' +
-    (BPH.st === 2 ? '<div class="muted bpbase">DT failed = places of this list where a PR came since 01.04.2025 (same zone, circle, division, substation and place; checked ' + (BPH.raw || 0).toLocaleString('en-IN') + ' PRs' + (BPH.info && BPH.info.length && ME && ME.role === 'se' ? ': ' + esc(BPH.info.join(' · ')) : '') + ').</div>' : '') +
+    (BPH.st === 2 ? '<div class="muted bpbase">DT failed = places of this list where a PR came since ' + BPFD + ' (same zone, circle, division, substation and place; checked ' + (BPH.raw || 0).toLocaleString('en-IN') + ' PRs' + (BPH.info && BPH.info.length && ME && ME.role === 'se' ? ': ' + esc(BPH.info.join(' · ')) : '') + ').</div>' : '') +
     (BPT.s ? '' : '<div class="gwrap bpwrap">' + sum + '</div>') + '<div id="bplist"></div></div>';
   var keep = document.activeElement && document.activeElement.id === 'bpq';
   s.innerHTML = h; if (keep) { var i = $('bpq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
@@ -12986,7 +12989,7 @@ function bpTabDraw0() {
   $('bpo').onchange = function () { BPT.only = this.checked; reset(); bpTabDraw(); };
   var T = null; $('bpq').oninput = function () { var v = this.value; clearTimeout(T); T = setTimeout(function () { BPT.q = v; BPT.show = 300; bpTabDraw(); }, 300); };
   if ($('bpup')) $('bpup').onchange = bpUpload;
-  if ($('bpgh')) $('bpgh').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(BPT.pack)], { type: 'application/json' })); a.download = 'bp2026.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  if ($('bpgh')) $('bpgh').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(BPT.pack)], { type: 'application/json' })); a.download = 'bp.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   if ($('bpdef')) $('bpdef').onclick = function () { if (!confirm('Remove the uploaded list from this server and use the list that comes with the app?')) return; rpc('bp_clear').then(function () { bpTab(true); }).catch(function (e) { msg('bpmsg', esc(e.message), 'err'); }); };
   var listRows = function () {                     // the places behind the clicked number (or all of the substation / the search)
     if (!BPT.sel) return (BPT.s || q) ? L : null;
@@ -12998,11 +13001,11 @@ function bpTabDraw0() {
     order.concat(['*']).forEach(function (key) { var list = key === '*' ? L : rowsM[key], fn = fail ? failN(list) : null; sumRows.push([key === '*' ? 'TOTAL' : G.lab[lv][key]].concat(cols.map(function (c) { return list.filter(c.f).length; }), [list.length, doneN(list), pct(doneN(list), list.length)], fail ? fn : [])); });
     var P = listRows() || L;
     xlsxDownload('Approved_DTs_' + fileSafe(crumbs.map(function (c) { return c[1]; }).join('_')) + '.xlsx', [{ name: 'SUMMARY', rows: sumRows, hdr: 1, freeze: true },
-      { name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE 01.04.2025 (PRs)', 'WORK DONE', 'WORK DONE DATE', 'DONE REMARK', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc], d = BPD.map[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', d ? bpWorkName(b) : '', d ? i2d(d[0]) : '', d ? d[1] : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]);
+      { name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE ' + BPFD + ' (PRs)', 'WORK DONE', 'WORK DONE DATE', 'DONE REMARK', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc], d = BPD.map[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', d ? bpWorkName(b) : '', d ? i2d(d[0]) : '', d ? d[1] : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]);
   };
   var plain = function (h) { return h.replace(/<a [^>]*>/g, '').replace(/<\/a>/g, ''); };
   var crumbTxt = crumbs.map(function (c) { return c[1]; }).join(' > ') + ' - ' + (BPT.k ? BPKN[BPT.k] + ' ' + yr + ' by capacity' : 'all 4 lists') + (BPT.only ? ' - only places where a DT failed' : '');
-  var listXl = function (P, nm) { xlsxDownload('Approved_DTs_list_' + fileSafe(nm) + '.xlsx', [{ name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE 01.04.2025 (PRs)', 'WORK DONE', 'WORK DONE DATE', 'DONE REMARK', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc], d = BPD.map[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', d ? bpWorkName(b) : '', d ? i2d(d[0]) : '', d ? d[1] : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]); };
+  var listXl = function (P, nm) { xlsxDownload('Approved_DTs_list_' + fileSafe(nm) + '.xlsx', [{ name: 'PLACES', rows: [['UC', 'LIST', 'ZONE', 'CIRCLE', 'DIVISION', 'DISTRICT', 'SUBSTATION', 'PLACE', 'CAPACITY / WORK', 'WORK DESCRIPTION', 'COST (LAKH)', 'LATITUDE', 'LONGITUDE', 'DT FAILED SINCE ' + BPFD + ' (PRs)', 'WORK DONE', 'WORK DONE DATE', 'DONE REMARK', 'SHEET', 'ROW']].concat(P.map(function (b) { var x = PRM[b.uc], d = BPD.map[b.uc]; return [b.uc, b.kind, b.zone, b.circle, b.division, b.district, b.ss, b.place, bpCapTxt(b), b.work, b.cost, b.lat, b.lon, x ? x.reduce(function (a, l) { return a + l.length; }, 0) : '', d ? bpWorkName(b) : '', d ? i2d(d[0]) : '', d ? d[1] : '', b.sheet, b.row]; })), hdr: 1, freeze: true }]); };
   var listPr = function (P, nm) {
     if (P.length > 3000 && !confirm(P.length.toLocaleString('en-IN') + ' places will be printed (many pages). Continue?')) return;
     printHtml('Approved DTs - ' + nm + ' (' + P.length + ' places)', '<table class="bppt"><thead><tr><th>#</th><th>UC</th><th>LIST</th><th>CIRCLE</th><th>DIVISION</th><th>SUBSTATION</th><th>PLACE</th><th>CAPACITY / WORK</th><th>COST (LAKH)</th><th>DT FAILED (PRs)</th><th>WORK DONE</th></tr></thead><tbody>' +
@@ -13280,9 +13283,9 @@ $('t-bp') && $('t-bp').addEventListener('click', function (e) {
   var b = BP.rows.filter(function (x) { return x.uc === a.dataset.uc; })[0], Ls = (BPT.pr || {})[a.dataset.uc] || []; if (!b) return;
   var all = []; Ls.forEach(function (l) { all = all.concat(l); }); all.sort(function (x, y) { return x[0] < y[0] ? -1 : 1; });
   var tbl = '<table class="bptb"><thead><tr><th>#</th><th>PR DATE</th><th>PR NO</th><th>COMPLAINT</th><th>WORKSHOP</th><th>SUBSTATION</th><th>PLACE OF DAMAGE</th><th>CAPACITY</th></tr></thead><tbody>' + all.map(function (h, i) { return '<tr><td>' + (i + 1) + '</td><td>' + i2d(h[0]) + '</td><td>' + esc(h[1]) + '</td><td>' + esc(h[2]) + '</td><td>' + esc(h[5]) + '</td><td>' + esc(h[6]) + '</td><td>' + esc(h[3]) + '</td><td>' + esc(h[4]) + '</td></tr>'; }).join('') + '</tbody></table>';
-  bpOv(); $('bpmd').innerHTML = '<div class="bphd"><h2>' + esc(b.place + ' · ' + b.kind + ' UC-' + b.uc) + '</h2><button class="btn sec" data-bpx>Close &#10005;</button></div><div class="muted bpsub">' + esc([b.zone, b.circle, b.division, '33/11 KV ' + b.ss, bpCapTxt(b)].filter(Boolean).join(' · ')) + '</div><div class="bpsec">DT failed here since 01.04.2025 (found by the place of damage)</div><div class="bpscroll">' + tbl + '</div>' +
+  bpOv(); $('bpmd').innerHTML = '<div class="bphd"><h2>' + esc(b.place + ' · ' + b.kind + ' UC-' + b.uc) + '</h2><button class="btn sec" data-bpx>Close &#10005;</button></div><div class="muted bpsub">' + esc([b.zone, b.circle, b.division, '33/11 KV ' + b.ss, bpCapTxt(b)].filter(Boolean).join(' · ')) + '</div><div class="bpsec">DT failed here since ' + BPFD + ' (found by the place of damage)</div><div class="bpscroll">' + tbl + '</div>' +
     '<div class="bar" style="margin-top:8px"><button class="btn sec sm" id="bpnx" type="button">Excel</button><button class="btn sec sm" id="bpnp" type="button">Print / PDF</button></div>';
-  $('bpnp').onclick = function () { printHtml('DT failed since 01.04.2025 - ' + b.place + ' (' + b.kind + ' UC-' + b.uc + ')', '<p>' + esc([b.zone, b.circle, b.division, '33/11 KV ' + b.ss, bpCapTxt(b)].filter(Boolean).join(' · ')) + '</p>' + tbl); };
+  $('bpnp').onclick = function () { printHtml('DT failed since ' + BPFD + ' - ' + b.place + ' (' + b.kind + ' UC-' + b.uc + ')', '<p>' + esc([b.zone, b.circle, b.division, '33/11 KV ' + b.ss, bpCapTxt(b)].filter(Boolean).join(' · ')) + '</p>' + tbl); };
   $('bpnx').onclick = function () { xlsxDownload('DT_failed_' + fileSafe(b.uc + '_' + b.place) + '.xlsx', [{ name: 'PRs', rows: [['#', 'PR DATE', 'PR NO', 'COMPLAINT', 'WORKSHOP', 'SUBSTATION', 'PLACE OF DAMAGE', 'CAPACITY']].concat(all.map(function (h, i) { return [i + 1, i2d(h[0]), h[1], h[2], h[5], h[6], h[3], h[4]]; })), hdr: 1, freeze: true }]); };
   $('bpov').classList.remove('hide');
 });
