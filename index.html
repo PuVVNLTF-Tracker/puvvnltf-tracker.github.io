@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr233</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr235</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -6080,7 +6080,7 @@ function tfWaMsg(who, i) {
 function emgPerson(name, m) { var d = emgTel(m); return esc(name || '-') + (d ? ' <a class="ecall" href="tel:' + d + '">&#128222; ' + d + '</a>' : ''); }
 function emgStatus(r) {
   var t = { R0: r.pr ? (r.dup ? 'Wrong / duplicate PR' : 'PR not found in ' + r.ws) : 'Waiting for PR no.', R1: r.via === 'cmp' ? 'PR received, not issued' : 'PR filled, not issued', G: 'Issued - replace now', D: 'Replaced' }[r.st];
-  return '<span class="edot ' + emgState(r) + '"></span><span class="etag ' + emgState(r) + '">' + t + '</span>' + (r.via === 'cmp' ? '<small class="eleft">PR ' + esc(r.pr_auto) + ' found by complaint no.</small>' : '') + (r.st === 'D' && r.left != null ? '<small class="eleft">goes in ' + r.left + ' day' + (r.left === 1 ? '' : 's') + '</small>' : '');
+  return '<span class="edot ' + emgState(r) + '"></span><span class="etag ' + emgState(r) + '">' + t + '</span>' + (r.via === 'cmp' ? '<small class="eleft">PR ' + esc(r.pr_auto) + ' found by complaint no.</small>' : '') + (r.early ? '<small class="eleft" style="color:#b45309;font-weight:700">DT already replaced on ' + esc(r.repl || '') + ', before this line was added - goes to history tomorrow</small>' : r.st === 'D' && r.left != null && r.left > 0 ? '<small class="eleft">goes in ' + r.left + ' day' + (r.left === 1 ? '' : 's') + '</small>' : '');
 }
 function emgCell(r, f, val, lab) {
   var ed = r.can_edit;
@@ -6141,6 +6141,7 @@ function emgRender() {
   var ae = document.activeElement, keep = ae && ae.dataset && ae.dataset.id ? [ae.dataset.f, ae.dataset.id, ae.closest && ae.closest('.ecard') ? ae.closest('.ecard').dataset.dv || '' : ''] : null;
   o.innerHTML = h;
   if ($('ef_dv')) seEmgWs();
+  if (emgMsg.last && Date.now() - emgMsg.last.at < 20000) { var es = $('emstat'); if (es) { es.textContent = emgMsg.last.t; es.style.color = emgMsg.last.bad ? '#a31515' : '#15803d'; } }   // a redraw (complaint status came) does not wipe "Added."
   emgAutoAll();
   if (typeof dtrOn === 'function' && dtrOn() && !DTR.err && !emgRender._busy) {      // complaint status from the DT report, then draw again
     var ks = EMG.map(function (r) { return dtrKey(r.complain || r.complaint); }).filter(function (k) { return k && !DTR.tried[k]; });
@@ -6174,7 +6175,13 @@ function seEmgWs() {                  // the workshops of the chosen division
   w.innerHTML = Object.keys(SE.map).filter(function (n) { return String(SE.map[n]) === String(id); }).sort().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
 }
 document.addEventListener('change', function (e) { if (e.target && e.target.id === 'ef_dv') seEmgWs(); });
-function emgMsg(t, bad) { var s = $('emstat'); if (s) { s.textContent = t; s.style.color = bad ? '#a31515' : '#15803d'; } }
+function emgAddedMsg(nid) {          // saved - and say why when the new line is not in the open list
+  var r = (EMG || []).filter(function (x) { return nid != null && String(x.id) === String(nid); })[0];
+  if (nid != null && !r) return emgMsg('Saved. It is not in the open list because the DT of this complaint is already replaced - see Emergency history.', 1);
+  if (r && r.early) return emgMsg('Added. Note: the DT of this complaint was already replaced on ' + (r.repl || '') + ' (PR ' + (r.pr_auto || '') + ').', 1);
+  emgMsg('Added.');
+}
+function emgMsg(t, bad) { emgMsg.last = { t: t, bad: bad, at: Date.now() }; var s = $('emstat'); if (s) { s.textContent = t; s.style.color = bad ? '#a31515' : '#15803d'; } }
 document.addEventListener('click', function (e) {
   var t = e.target;
   if (t && t.id === 'ef_add' && ME && ME.role === 'se') {          // SE Workshop: the division first, then the workshop of that division
@@ -6183,13 +6190,13 @@ document.addEventListener('click', function (e) {
     t.disabled = true; emgMsg('Adding...');
     SE.cl[dvid].rpc('se_emg_add', { p_code: SE.byId[dvid].code, p_ws: wsn, p_by: vs('ef_by'), p_village: vs('ef_vil'), p_mob: vs('ef_mob'), p_complaint: vs('ef_cmp'), p_detail: vs('ef_det') }).then(function (x) {
       if (x.error) throw new Error(friendly(x.error)); return emgFetch();
-    }).then(function () { emgRender(); emgMsg('Added.'); }).catch(function (x) { t.disabled = false; emgMsg(/se_emg_add|schema cache/i.test(x.message) ? 'The Admin of this division must run the new setup.sql (STEP 123) once.' : x.message, 1); });
+    }).then(function () { emgRender(); emgAddedMsg(null); }).catch(function (x) { t.disabled = false; emgMsg(/se_emg_add|schema cache/i.test(x.message) ? 'The Admin of this division must run the new setup.sql (STEP 123) once.' : x.message, 1); });
     return;
   }
   if (t && t.id === 'ef_add') {
     var v = function (i) { return $(i).value.trim(); };
     t.disabled = true;
-    rpc('emg_add', { p_by: v('ef_by'), p_village: v('ef_vil'), p_mob: v('ef_mob'), p_complaint: v('ef_cmp'), p_detail: v('ef_det'), p_ws: $('ef_ws').value }).then(function () { return emgFetch(); }).then(function () { emgRender(); emgMsg('Added.'); })
+    rpc('emg_add', { p_by: v('ef_by'), p_village: v('ef_vil'), p_mob: v('ef_mob'), p_complaint: v('ef_cmp'), p_detail: v('ef_det'), p_ws: $('ef_ws').value }).then(function (nid) { return emgFetch().then(function () { return nid; }); }).then(function (nid) { emgRender(); emgAddedMsg(nid); })
       .catch(function (x) { t.disabled = false; emgMsg(x.message, 1); });
   }
   var d = t.closest && t.closest('[data-del]');
