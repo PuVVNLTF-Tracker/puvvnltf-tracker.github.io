@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr236</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr237</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -12140,12 +12140,16 @@ function bpLoad(force) {
   var fromFile = function () { return fetch(BP_FILE, { cache: 'no-cache' }).then(function (r) { if (r.ok) return r; return fetch(BP_FILE_OLD, { cache: 'no-cache' }); }).then(function (r) { if (!r.ok) throw new Error('approved list file not found (' + r.status + ')'); return r.json(); }).then(function (j) { BP.by = ''; bpUse(j, 'app'); }); };
   var p = rpc('bp_meta').then(function (m) {
     if (!m || !m.parts) return fromFile();
-    var parts = [], i = 0;
+    var parts = [], i = 0, ck = 'bps_' + ((typeof ttConn === 'function' && ttConn().u) || '') + '_' + m.parts + '_' + String(m.at || '');
     return fromFile().catch(function () { }).then(function () {        // the app's file first: it also brings the division name table
-      return (function nx() { if (i >= m.parts) return Promise.resolve(); var k = i++; return rpc('bp_get', { p_part: k }).then(function (d) { parts.push(d); return nx(); }); })();
-    }).then(function () {
-      var j = { name: m.name, at: m.at, sheets: (parts[0] && parts[0].sheets) || [], f: (parts[0] && parts[0].f) || BPF, r: [] };
-      parts.forEach(function (d) { j.r = j.r.concat((d && d.r) || []); }); BP.by = m.by || ''; bpUse(j, 'server');
+      return bpIdb('get', ck);
+    }).then(function (c) {
+      if (c && c.j && c.j.r && c.j.r.length) { BP.by = m.by || ''; bpUse(c.j, 'server'); return; }   // same upload as last time: kept on this device, NOT downloaded again (saves Supabase egress)
+      return (function nx() { if (i >= m.parts) return Promise.resolve(); var k = i++; return rpc('bp_get', { p_part: k }).then(function (d) { parts.push(d); return nx(); }); })().then(function () {
+        var j = { name: m.name, at: m.at, sheets: (parts[0] && parts[0].sheets) || [], f: (parts[0] && parts[0].f) || BPF, r: [] };
+        parts.forEach(function (d) { j.r = j.r.concat((d && d.r) || []); }); BP.by = m.by || ''; bpUse(j, 'server');
+        bpIdb('put', ck, { j: j });
+      });
     });
   }, function () { return fromFile(); });
   return p.catch(function (e) { BP.st = 3; BP.errAt = Date.now(); BP.err = e.message || 'could not load the approved list'; }).then(function () { var w = BP.wait; BP.wait = []; w.forEach(function (f) { f(); }); });
