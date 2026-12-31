@@ -2775,6 +2775,8 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
         <div id="rpmsg"></div>
         <div id="rpout"></div>
       </div>
+      <div id="rpnw" class="hide"></div>
+      <div id="rpupw" class="hide"></div>
     </section>
 
     <!-- ADMIN -->
@@ -3003,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr238</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr239</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -4242,9 +4244,9 @@ $('dxl').onclick = function () {
   var v = DROWS.filter(function (r) { return r.k && dRowOk(r); }); if (!v.length) return msg('dmsg', 'Nothing to download.', 'info');
   var b = $('dxl'); busy(b, true, '...');
   Promise.all([dtrPrExtra(), PRX.st === 2 ? Promise.resolve() : prxLoad()]).then(function (A) {
-    var E0 = A[0] || {}, E = {}; v.forEach(function (r) { var pr = String(r.c[8] || '').trim(), x = PRX.m[pr], o = E0[pr.replace(/\D/g, '')] || ['', '', '']; E[pr.replace(/\D/g, '')] = [(x && x[0]) || o[0] || '', (x && x[1]) || o[1] || '', (x && x[2]) || o[2] || '', (x && x[3]) || '']; });
+    var E0 = A[0] || {}, E = {}; v.forEach(function (r) { var pr = String(r.c[8] || '').trim(), x = PRX.m[pr], o = E0[pr.replace(/\D/g, '')] || ['', '', '']; E[pr.replace(/\D/g, '')] = [(x && x[0]) || o[0] || '', (x && x[1]) || o[1] || '', (x && x[2]) || o[2] || '', (x && x[3]) || ''].concat(x ? [x[4] || '', x[5] || '', x[6] || '', x[7] || '', x[8] || '', x[9] || ''] : ['', '', '', '', '', '']); });
     busy(b, false);
-    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [[].concat.apply([], DCOL.map(function (c) { return c[0] === 27 ? [c[1], 'APPROVAL REMARK'] : [c[1]]; })).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION', 'DAMAGED EQUIPMENT NUMBER'])].concat(v.map(function (r) { return [].concat.apply([], DCOL.map(function (c) { return c[0] === 27 && typeof bpTxt === 'function' ? [bpTxt(r, 27), bpSkip(r) ? '' : [bpNoteTxt(r.c), (function () { var m = bpMatch(r.c, bpCmpOf(r.c)), d = atrDoneOfC(r.c, m); return d ? 'DONE: ' + d : ''; })()].filter(Boolean).join(' | ')] : [(c[0] === 26 || c[0] === 28) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]]; })).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '', '']); })), hdr: 1, freeze: true }]);
+    xlsxDownload('Data_' + fileSafe(DLOADED) + '.xlsx', [{ name: 'DATA', rows: [[].concat.apply([], DCOL.map(function (c) { return c[0] === 27 ? [c[1], 'APPROVAL REMARK'] : [c[1]]; })).concat(['INDENT TIME', 'GATE OUT STATUS', 'FUNCTIONAL LOCATION', 'DAMAGED EQUIPMENT NUMBER', 'GATE PASS NO.', 'GUARANTEE PERIOD', 'CATEGORY OF TRANSFORMER', 'REASON FOR DAMAGE', 'CURRENT LOAD OF TF', 'DATE OF DAMAGE'])].concat(v.map(function (r) { return [].concat.apply([], DCOL.map(function (c) { return c[0] === 27 && typeof bpTxt === 'function' ? [bpTxt(r, 27), bpSkip(r) ? '' : [bpNoteTxt(r.c), (function () { var m = bpMatch(r.c, bpCmpOf(r.c)), d = atrDoneOfC(r.c, m); return d ? 'DONE: ' + d : ''; })()].filter(Boolean).join(' | ')] : [(c[0] === 26 || c[0] === 28) && typeof bpTxt === 'function' ? bpTxt(r, c[0]) : r.c[c[0]]]; })).concat(E[String(r.c[8] || '').replace(/\D/g, '')] || ['', '', '', '', '', '', '', '', '', '']); })), hdr: 1, freeze: true }]);
   });
 };
 /* INDENT TIME, GATE OUT STATUS, FUNCTIONAL LOCATION: not kept in this app (no new database column, no SQL). They are read, only for the Excel download,
@@ -4314,7 +4316,11 @@ var PASTE_OPT = [
    "confirmed repeated damage" check (same Functional Location / Damaged Equipment Number = the same transformer failed again). Indent time is
    also taken from the time part of "Indent Created Date" (15.12.2026 10:45:22). */
 var PASTE_X = [['t', ['INDENTCREATEDTIME', 'INDENTCREATIONTIME', 'INDENTTIME', 'CREATEDTIME']], ['g', ['GATEOUTSTATUS', 'GATEOUT', 'GATEPASSSTATUS']],
-  ['f', ['FUNCTIONALLOCATION', 'FUNCTLOCATION', 'FUNCTIONALLOC', 'FUNCLOCATION', 'FUNCLOC', 'LOCATION']], ['e', ['DAMAGEDEQUIPMENTNUMBER', 'DAMAGEDEQUIPMENTNO', 'DAMAGEDEQUIPNO', 'DAMAGEDEQPNO', 'DAMAGEDEQUIPMENT', 'EQUIPMENTNUMBER', 'EQUIPMENTNO']]];
+  ['f', ['FUNCTIONALLOCATION', 'FUNCTLOCATION', 'FUNCTIONALLOC', 'FUNCLOCATION', 'FUNCLOC', 'LOCATION']], ['e', ['DAMAGEDEQUIPMENTNUMBER', 'DAMAGEDEQUIPMENTNO', 'DAMAGEDEQUIPNO', 'DAMAGEDEQPNO', 'DAMAGEDEQUIPMENT', 'EQUIPMENTNUMBER', 'EQUIPMENTNO']],
+  /* STEP 147: 6 more (the new reports): Gate Pass No., Guarantee Period, Category of Transformer, Reason for Damage, Current Load Of TF, Date Of Damage */
+  ['gp', ['GATEPASSNO', 'GATEPASSNUMBER']], ['gu', ['GUARANTEEPERIOD', 'GUARANTEE', 'GUARANTEESTATUS']], ['c', ['CATEGORYOFTRANSFORMER', 'TRANSFORMERCATEGORY', 'TFCATEGORY']],
+  ['r', ['REASONFORDAMAGE', 'REASONOFDAMAGE', 'DAMAGEREASON']], ['l', ['CURRENTLOADOFTF', 'CURRENTLOADOFTRANSFORMER', 'CURRENTLOAD']], ['dd', ['DATEOFDAMAGE', 'DAMAGEDATE']]];
+function prxIso(v) { var d = normDate(String(v == null ? '' : v).trim()); return validD(d) ? d.split('.').reverse().join('-') : ''; }     // "30.11.2026" -> "2026-11-30" (Date Of Damage)
 function prxTime(v) {
   var s = String(v == null ? '' : v).trim(); if (!s) return '';
   var m = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i.exec(s);
@@ -4348,7 +4354,7 @@ function mapHead(rows) {      // null = no heading row in the first 5 rows
         var best = -1, bn = 0; (rows[h] || []).forEach(function (hh, i) { if (idx.indexOf(i) >= 0) return; var n = 0; for (var q = h + 1; q < Math.min(rows.length, h + 30); q++) if (/^[A-Z]{2}-\d{2,3}-\d{2,4}-[\dA-Z-]{4,}$/i.test(String(rows[q][i] || '').trim())) n++; if (n > bn) { bn = n; best = i; } });
         if (bn >= 1) x.f = best;
       }
-      x.names = { t: 'Indent time', g: 'Gate out status', f: 'Functional location', e: 'Damaged equipment number' }; x.head = rows[h];
+      x.names = { t: 'Indent time', g: 'Gate out status', f: 'Functional location', e: 'Damaged equipment number', gp: 'Gate pass no.', gu: 'Guarantee period', c: 'Category of transformer', r: 'Reason for damage', l: 'Current load', dd: 'Date of damage' }; x.head = rows[h];
       return { start: h + 1, idx: idx, missing: missing, opt: opt, x: x };
     }
   }
@@ -4736,12 +4742,13 @@ $('xgo').onclick = function () {
     if (m.x && rr[8]) {
       var gx = function (j) { return j >= 0 && j !== undefined ? String(src[j] == null ? '' : src[j]).trim() : ''; };
       var xt = prxTime(gx(m.x.t)) || prxTime(gx(m.x.d)), xg = gx(m.x.g).toUpperCase(), xf = gx(m.x.f), xe = gx(m.x.e);
-      if (xt || xg || xf || xe) XR.push({ p: rr[8], w: rr[0], t: xt, g: xg, f: xf, e: xe });
+      var x6 = { gp: gx(m.x.gp), gu: gx(m.x.gu).toUpperCase(), c: gx(m.x.c).toUpperCase(), r: gx(m.x.r), l: gx(m.x.l), dd: prxIso(gx(m.x.dd)) };
+      if (xt || xg || xf || xe || x6.gp || x6.gu || x6.c || x6.r || x6.l || x6.dd) XR.push({ p: rr[8], w: rr[0], t: xt, g: xg, f: xf, e: xe, gp: x6.gp, gu: x6.gu, c: x6.c, r: x6.r, l: x6.l, dd: x6.dd });
     }
   }
   if (!items.length) return msg('xmsg', 'No rows found.', 'err');
   var xHave = [], xMiss = [], xTimeFromDate = false;
-  if (m.x) { ['t', 'g', 'f', 'e'].forEach(function (k) { if (m.x[k] >= 0) xHave.push(m.x.names[k] + ' ("' + String(m.x.head[m.x[k]] || '').trim() + '")'); else if (k === 't' && XR.some(function (q) { return q.t; })) { xTimeFromDate = true; xHave.push('Indent time (from "Indent Created Date")'); } else xMiss.push(m.x.names[k]); }); }
+  if (m.x) { ['t', 'g', 'f', 'e', 'gp', 'gu', 'c', 'r', 'l', 'dd'].forEach(function (k) { if (m.x[k] >= 0) xHave.push(m.x.names[k] + ' ("' + String(m.x.head[m.x[k]] || '').trim() + '")'); else if (k === 't' && XR.some(function (q) { return q.t; })) { xTimeFromDate = true; xHave.push('Indent time (from "Indent Created Date")'); } else xMiss.push(m.x.names[k]); }); }
   var fixTxt = (m.opt.length ? '<br>Also taken from the file: ' + m.opt.map(esc).join(', ') + ' (an existing PR gets these cells filled / changed).' : '')
     + (m.x ? '<br>SAP extra columns found: ' + (xHave.length ? esc(xHave.join(', ')) : '<b>none</b>') + (xMiss.length ? ' &middot; <b>not in the heading row:</b> ' + esc(xMiss.join(', ')) : '') + '.' : '')
     + (fix.mob ? '<br>' + fix.mob + ' mobile number(s) were not 10 digits (e.g. ' + fix.mobEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '')
@@ -4764,8 +4771,8 @@ $('xgo').onclick = function () {
       msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped (' + el + ' s' + (TM.length ? ' &middot; server: ' + (TM.length > 6 ? TM.length + ' parts' : TM.map(esc).join(', ')) : '') + ').' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
       var ldP = loadData();
       if (XR.length) {          // indent time / gate out / functional location / equipment no.: AFTER the save, in the background
-        var xm0 = $('xmsg'), ln0 = document.createElement('div'); ln0.className = 'muted'; ln0.style.marginTop = '4px'; ln0.textContent = 'Saving Indent time / Gate out / Functional location / Equipment no. of ' + XR.length + ' PR(s)...'; xm0.appendChild(ln0);
-        Promise.resolve(ldP).catch(function () { }).then(function () { return prxSave(XR); }).then(function (r) { /* only after the PR save AND the sheet reload: the paste itself is not slowed */ ln0.textContent = 'Indent time / Gate out status / Functional location / Damaged equipment no.: kept for ' + r.n + ' PR(s) (not shown in the sheet - they come in the Excel download).' + (r.note ? ' ' + r.note : ''); PRX.st = 0; PRX.idx = null; bpSheetPrep(); });
+        var xm0 = $('xmsg'), ln0 = document.createElement('div'); ln0.className = 'muted'; ln0.style.marginTop = '4px'; ln0.textContent = 'Saving the SAP extra columns of ' + XR.length + ' PR(s)...'; xm0.appendChild(ln0);
+        Promise.resolve(ldP).catch(function () { }).then(function () { return prxSave(XR); }).then(function (r) { /* only after the PR save AND the sheet reload: the paste itself is not slowed */ ln0.textContent = 'SAP extra columns (indent time, gate out, functional location, equipment no., gate pass, guarantee, category, reason, load, date of damage): kept for ' + r.n + ' PR(s) (not shown in the sheet - they come in the Excel download).' + (r.note ? ' ' + r.note : ''); PRX.st = 0; PRX.idx = null; bpSheetPrep(); });
       }
       if (JOBS.length) {        // JE mobile: AFTER the save, in the background (the paste is already finished)
         var xm = $('xmsg'), line = document.createElement('div'); line.className = 'muted'; line.style.marginTop = '4px'; line.textContent = 'Filling JE mobile from the 1912 data / earlier PRs... (you can close this window)'; xm.appendChild(line);
@@ -8727,7 +8734,7 @@ var RP_DEFS = [
 ];
 var RP_PANEL = { cmp: 'rpcmpw', dw: 'rpcmpw', kit: 'rpkitw', ks: 'rpksw', lyk: 'rplykw', chm: 'rpchmw', pl: 'rppw', circ: 'rpcircw' }, RPK = null, RPKS = 0, PLM = null, PLS = 0;
 function rpShow(k) {
-  ['rpcmpw', 'rpkitw', 'rpksw', 'rplykw', 'rpchmw', 'rppw', 'rpwebw', 'rpcircw'].forEach(function (id) { $(id).classList.add('hide'); });
+  ['rpcmpw', 'rpkitw', 'rpksw', 'rplykw', 'rpchmw', 'rppw', 'rpwebw', 'rpcircw', 'rpnw', 'rpupw'].forEach(function (id) { var e = $(id); if (e) e.classList.add('hide'); });
   if (k !== 'web') { try { $('rpwebf').src = 'about:blank'; } catch (e) { } }
   $('rpmenu').classList.toggle('hide', !!k);
   if (k) $(RP_PANEL[k] || 'rpwebw').classList.remove('hide');
@@ -8735,7 +8742,7 @@ function rpShow(k) {
 var RPC = { rows: [], admin: false };
 function rpDrawChips() {
   var mr = typeof mrAccess === 'function' && mrAccess(), h = '';
-  var se = ME && ME.role === 'se'; RP_DEFS.forEach(function (d) { h += '<button type="button" class="achip" data-rp="' + d.k + '"><span class="ic" style="--c:' + d.c + '">' + d.i + '</span><span><b>' + esc(d.t) + '</b><small>' + esc(d.s) + '</small></span></button>'; });
+  var se = ME && ME.role === 'se'; RP_DEFS.forEach(function (d) { if (d.sh && !d.sh()) return; h += '<button type="button" class="achip" data-rp="' + d.k + '"><span class="ic" style="--c:' + d.c + '">' + d.i + '</span><span><b>' + esc(d.t) + '</b><small>' + esc(d.s) + '</small></span></button>'; });
   (se ? [] : RPC.rows).forEach(function (r) { h += '<button type="button" class="achip" data-rpweb="' + r[0] + '"><span class="ic" style="--c:#e0f2fe">\u{1F310}</span><span><b>' + esc(r[1]) + '</b><small>Added web app</small></span></button>'; });
   if (RPC.admin) h += '<button type="button" class="achip" data-rpadd="1"><span class="ic" style="--c:#e4f6e8">+</span><span><b>Add report</b><small>Paste the link of your web app</small></span></button>';
   $('rpchips').innerHTML = h;
@@ -8778,6 +8785,8 @@ function rpOpen(k) {
   else if (k === 'lyk') { if (!validD($('rld').value.trim())) $('rld').value = fmt(new Date()); rlkLoad(); }
   else if (k === 'chm') { if (!validD($('rhd').value.trim())) $('rhd').value = fmt(new Date()); msg('rhmsg', ''); }
   else if (k === 'pl') plInit();
+  else if (RPT_DEF && RPT_DEF[k]) rptOpen(k);
+  else if (k === 'oldup') uplOpen();
 }
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t.closest) return;
@@ -10587,13 +10596,457 @@ function homeFit() {
 window.addEventListener('resize', homeFit); window.addEventListener('load', function () { setTimeout(homeFit, 50); });
 new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 </script>
+<style id="rpt-css">
+/* the 4 new reports (STEP 147): same cards / tables as the other reports */
+.rptt td.l{text-align:left!important}.rptt td.l:first-child{white-space:nowrap}
+.rptt tr.rz td{background:#fff2cc!important;font-weight:700!important;color:#111!important}
+.rptt tr.rc td{background:#eaf3ff!important;font-weight:700!important;color:#1e3a8a!important}
+.rptt tr.t td{background:#eef2ff!important;font-weight:800!important}
+.rptt td.y{background:#fff7d6!important;font-weight:700!important}
+.rptt td.w{padding-left:20px!important}
+.rptt a.rlk{color:#1d4ed8;text-decoration:underline;font-weight:700;cursor:pointer}
+.rpt2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}@media(max-width:900px){.rpt2{grid-template-columns:1fr}}
+.rptnote{font-size:12px;color:#6b7280;margin-top:6px}
+#rptlo .md{max-width:1100px;width:96vw}
+#rpup table td,#rpup table th{padding:4px 7px!important}
+</style>
+<script id="rpt-js">
+/* =====================  4 NEW REPORTS (SQL STEP 147)  =====================
+   Indent vs Gate Pass vs Equipment No. / PTW DT Damage Analysis / Damaged DTs Loading / Damaged Again in 15 Days - EWC workshops only.
+   Data: rpt_json of each server (SE: every division through its share). Show by Zone, Circle, Division (with circle + zone, circle total after its
+   divisions) or Workshop (each EWC under its own zone). Zone / circle / division come from the PUVVNL master (BPMD) by the division of the PR.
+   + "Old SAP Data Upload": the 6 SAP values of the PRs since 01.04.2026, and the missing PRs (filled so that old ones are not pending). */
+var RPT = { c: {}, st: { by: 'Zone', view: 'zw', cat: 'All', days: 15 }, k: '', cur: null };
+var RPT_DEF = {
+  ig: { t: 'Indent vs Gate Pass vs Equipment No.', f: 'month' },
+  ptw: { t: 'PTW DT Damage Analysis', f: 'fy' },
+  ld: { t: 'Damaged DTs Loading Data', f: 'fy' },
+  r15: { t: 'DTs Damaged Again Within 15 Days (Same Plinth)', f: 'fy' }
+};
+RP_DEFS.splice(RP_DEFS.length - 1, 0,
+  { k: 'ig', t: 'Indent vs Gate Pass', s: 'Gate pass, equipment no., UGP', i: '\u{1F69A}', c: '#e6f0ff' },
+  { k: 'ptw', t: 'PTW Damage Analysis', s: 'Reason, loading, proposed kVA', i: '\u{1F6B0}', c: '#e4f6e8' },
+  { k: 'ld', t: 'Damaged DTs Loading', s: 'Loading interval of damaged DTs', i: '\u{1F4C8}', c: '#fff4cc' },
+  { k: 'r15', t: 'Damaged Again in 15 Days', s: 'Same plinth, General and PTW', i: '\u{1F501}', c: '#ffe8e8' },
+  { k: 'oldup', t: 'Old SAP Data Upload', s: 'One time: SAP values since 01.04.2026', i: '\u{1F4E4}', c: '#efe6ff', sh: function () { return rptCanUp(); } });
+['ig', 'ptw', 'ld', 'r15'].forEach(function (k) { RP_PANEL[k] = 'rpnw'; }); RP_PANEL.oldup = 'rpupw';
+function rptCanUp() { if (!ME) return false; if (ME.role === 'se') return Object.keys((typeof SE !== 'undefined' && SE.byId) || {}).some(function (id) { var x = SE.byId[id]; return x && x.perms && x.perms.paste && x.perms.data; }); return canWrite() && ME.role === 'admin'; }
+function rptSince() { var a = new Date(2026, 8, 1), b = new Date(BP_FY0, 3, 1); return fmt(a > b ? a : b); }     // 2nd block of the Indent report: 01.09.2026 (Equipment No. is in SAP from then), later years 01.04
+function rptIso(d) { return d.split('.').reverse().join('-'); }
+function rptN(n) { return n == null ? '-' : Number(n).toLocaleString('en-IN'); }
+function rptP(a, b) { return (a == null || !b) ? '-' : (a / b * 100).toFixed(1) + '%'; }
+function rptSum(a, b) { return a.map(function (x, i) { return x + (+b[i] || 0); }); }
+/* ---- data of a period (cached 5 minutes) ---- */
+function rptLoad(f, t) {
+  var key = f + '|' + t, c = RPT.c[key]; if (c && Date.now() - c.at < 3e5) return Promise.resolve(c);
+  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), jobs = [], out = { ig: [], id: [], pt: [], ld: [], rp: [], nx: 0, errs: [], at: Date.now() };
+  var add = function (j) { ['ig', 'id', 'pt', 'ld', 'rp'].forEach(function (k) { out[k] = out[k].concat((j && j[k]) || []); }); out.nx += +(j && j.nx) || 0; };
+  var arg = { p_from: rptIso(f), p_to: rptIso(t) };
+  if (!isSe) jobs.push(rpc('rpt_json', arg).then(add));
+  else Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) jobs.push(seCall(id, 'rpt_json', arg).then(add, function (e) { out.errs.push((x.label || x.name || x.code) + ': ' + (e.message || e)); })); });
+  return Promise.all(jobs).then(function () { RPT.c[key] = out; return out; });
+}
+function rptNeedSql(e) { return /rpt_json|rpt_list|pr_have|schema cache|Could not find|not available/i.test((e && e.message) || String(e || '')); }
+/* ---- zone / circle / division of a division name (PUVVNL master) ---- */
+var RPTM = {};
+function rptM(dv) {
+  if (RPTM[dv]) return RPTM[dv];
+  var i = typeof bpMaster === 'function' ? bpMaster(String(dv || '').replace(/\(([^)]*)\)/, ' $1 '), '', '') : -1, r = i >= 0 ? BPMD[i] : null;
+  return (RPTM[dv] = r ? { z: r[0], ci: r[1], dv: r[2] } : { z: 'OTHER', ci: '-', dv: String(dv || '-').toUpperCase() });
+}
+function rptZo() { var z = []; (BPMD || []).forEach(function (r) { if (z.indexOf(r[0]) < 0) z.push(r[0]); }); z.push('OTHER'); return z; }
+function rptWz(rows, wsI, dvI, nI) {      // the zone of each workshop = the zone of most of its PRs
+  var c = {}; rows.forEach(function (r) { var w = r[wsI], z = rptM(r[dvI]).z, o = c[w] || (c[w] = {}); o[z] = (o[z] || 0) + (nI == null ? 1 : +r[nI] || 0); });
+  var out = {}; Object.keys(c).forEach(function (w) { var b = '', n = -1; Object.keys(c[w]).forEach(function (z) { if (c[w][z] > n) { n = c[w][z]; b = z; } }); out[w] = b; }); return out;
+}
+/* rows -> grouped list: {k:'z'|'c'|'r', z, ci, dv, ws, lab, v} ; items: {ws, dv, v:[...]} */
+function rptGroup(items, by, wz, len) {
+  var ZO = rptZo(), zi = function (z) { var i = ZO.indexOf(z); return i < 0 ? 99 : i; }, M = {}, zero = function () { var a = []; for (var i = 0; i < len; i++) a.push(0); return a; };
+  items.forEach(function (it) {
+    var m = rptM(it.dv), z = by === 'Workshop' ? (wz[it.ws] || m.z) : m.z, key = by === 'Zone' ? z : by === 'Circle' ? z + '|' + m.ci : by === 'Division' ? z + '|' + m.ci + '|' + m.dv : z + '|' + it.ws;
+    var o = M[key] || (M[key] = { z: z, ci: m.ci, dv: m.dv, ws: it.ws, v: zero() }); o.v = rptSum(o.v, it.v);
+  });
+  var L = Object.keys(M).map(function (k) { return M[k]; }).sort(function (a, b) { return zi(a.z) - zi(b.z) || String(a.ci + '|' + a.dv + '|' + a.ws).localeCompare(b.ci + '|' + b.dv + '|' + b.ws); });
+  if (by === 'Zone') return L.map(function (o) { return { k: 'r', z: o.z, lab: o.z, v: o.v }; });
+  var out = [];
+  ZO.forEach(function (z) {
+    var s = L.filter(function (o) { return o.z === z; }); if (!s.length) return;
+    out.push({ k: 'z', z: z, lab: z, v: s.reduce(function (a, o) { return rptSum(a, o.v); }, zero()) });
+    if (by === 'Division') {
+      var cis = []; s.forEach(function (o) { if (cis.indexOf(o.ci) < 0) cis.push(o.ci); });
+      cis.forEach(function (ci) { var c = s.filter(function (o) { return o.ci === ci; }); c.forEach(function (o) { out.push({ k: 'r', z: z, ci: ci, dv: o.dv, lab: o.dv, v: o.v }); }); out.push({ k: 'c', z: z, ci: ci, lab: ci + ' TOTAL', v: c.reduce(function (a, o) { return rptSum(a, o.v); }, zero()) }); });
+    } else s.forEach(function (o) { out.push({ k: 'r', z: z, ci: o.ci, dv: o.dv, ws: o.ws, lab: by === 'Circle' ? o.ci : o.ws, v: o.v }); });
+  });
+  return out;
+}
+function rptCols(by) { return by === 'Division' ? ['ZONE', 'CIRCLE', 'DIVISION'] : by === 'Circle' ? ['ZONE', 'CIRCLE'] : by === 'Workshop' ? ['ZONE / WORKSHOP'] : ['ZONE']; }
+function rptLab(o, by) {
+  var n = rptCols(by).length;
+  if (o.k === 'z') return '<td class="l" colspan="' + n + '">' + esc(o.lab) + (by === 'Zone' ? '' : ' ZONE') + '</td>';
+  if (o.k === 'c') return '<td class="l"></td><td class="l" colspan="2">' + esc(o.lab) + '</td>';
+  if (by === 'Division') return '<td class="l">' + esc(o.z) + '</td><td class="l">' + esc(o.ci) + '</td><td class="l"><b>' + esc(o.dv) + '</b></td>';
+  if (by === 'Circle') return '<td class="l">' + esc(o.z) + '</td><td class="l"><b>' + esc(o.ci) + '</b></td>';
+  if (by === 'Workshop') return '<td class="l w">' + esc(o.lab) + '</td>';
+  return '<td class="l"><b>' + esc(o.lab) + '</b></td>';
+}
+function rptTop(L, by) { return L.filter(function (o) { return by === 'Zone' ? o.k === 'r' : o.k === 'z'; }); }   // rows that add up to the total
+function rptLk(n, kind, o) { return n ? '<a class="rlk" data-rl="' + esc(JSON.stringify({ kind: kind, k: o.k, z: o.z, ci: o.ci || '', dv: o.dv || '', ws: o.ws || '', by: RPT.st.by, cap: o.cap == null ? null : o.cap })) + '">' + rptN(n) + '</a>' : '0'; }
+function rptTotLab(n) { return '<td class="l" colspan="' + n + '">' + (ME && ME.role === 'se' ? 'PUVVNL TOTAL' : 'TOTAL') + '</td>'; }
+/* ---- the panel ---- */
+function rptOpen(k) {
+  RPT.k = k; var d = RPT_DEF[k], st = RPT.st, now = new Date();
+  var f = d.f === 'month' ? '01.' + p2(now.getMonth() + 1) + '.' + now.getFullYear() : '01.04.' + BP_FY0;
+  if (RPT.lastK !== k || !validD(($('nwf') || {}).value || '')) { RPT.f = f; RPT.t = fmt(now); }
+  RPT.lastK = k;
+  var sel = function (id, lab, list, v) { return '<div><label>' + lab + '</label><select id="' + id + '">' + list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></div>'; };
+  var dt = function (id, lab, v) { return '<div><label>' + lab + '</label><div class="dt"><input type="text" class="dtx" id="' + id + '" inputmode="numeric" placeholder="DD.MM.YYYY" value="' + v + '"><span class="calw">&#128197;<input type="date" data-c="' + id + '"></span></div></div>'; };
+  var by = [['Zone', 'Zone'], ['Circle', 'Circle'], ['Division', 'Division'], ['Workshop', 'Workshop']];
+  var extra = k === 'ig' ? sel('nwv', 'View', [['zw', 'Zone / Workshop'], ['day', 'Day-wise']], st.view) : k === 'ld' ? sel('nwc', 'Category', [['All', 'All'], ['General', 'General'], ['PTW', 'PTW']], st.cat) : k === 'r15' ? sel('nwd', 'Days', [['15', '15'], ['7', '7'], ['30', '30']], String(st.days)) : k === 'ptw' ? sel('nwc2', 'Category', [['PTW', 'PTW']], 'PTW') : '';
+  $('rpnw').innerHTML = '<div class="card"><div class="bar sbar rpbk"><button class="btn sec sm" type="button" data-rpback>&#8249; Reports</button><b>' + esc(d.t) + '</b>' + dt('nwf', 'From', RPT.f) + dt('nwt', 'To', RPT.t) + sel('nwb', 'Show by', by, st.by) + extra +
+    '<button class="btn" id="nwgo" type="button">Show</button><button class="btn sec" id="nwxl" type="button">&#11015; Excel</button><button class="btn sec" id="nwpr" type="button">Print</button><button class="btn sec" id="nwpdf" type="button">PDF</button></div></div><div id="nwmsg"></div><div id="nwout"></div>';
+  rptShow();
+}
+function rptShow() {
+  var f = $('nwf').value.trim(), t = $('nwt').value.trim(), k = RPT.k;
+  if (!validD(f) || !validD(t)) return msg('nwmsg', 'Enter both dates in DD.MM.YYYY format.', 'err');
+  if (parseD(f) > parseD(t)) return msg('nwmsg', 'The "From" date cannot be later than the "To" date.', 'err');
+  RPT.f = f; RPT.t = t; var seq = RPT.seq = (RPT.seq || 0) + 1;
+  msg('nwmsg', '<span class="sp" style="border-color:#3b5bdb55;border-top-color:#3b5bdb"></span>Loading...', 'info'); $('nwout').innerHTML = '';
+  var since = rptSince(), jobs = [rptLoad(f, t)];
+  if (k === 'ig' && RPT.st.view === 'zw') jobs.push(rptLoad(parseD(since) <= parseD(t) ? since : t, t));
+  Promise.all(jobs).then(function (A) {
+    if (seq !== RPT.seq) return; var D = A[0];
+    var warn = []; if (D.errs.length) warn.push('Not loaded: ' + D.errs.map(esc).join(' | ') + (D.errs.some(rptNeedSql) ? ' - that server needs SQL STEP 147 once.' : ''));
+    if (D.nx) warn.push(rptN(D.nx) + ' PR(s) of this period have no SAP values yet (gate pass, guarantee, category, reason, load): paste the SAP report in the Data Sheet' + (rptCanUp() ? ', or use <b>Old SAP Data Upload</b> in Reports' : '') + '.');
+    msg('nwmsg', warn.join('<br>'), warn.length ? 'info' : '');
+    $('nwout').innerHTML = k === 'ig' ? rptIG(D, A[1], since) : k === 'ptw' ? rptPTW(D) : k === 'ld' ? rptLD(D) : rptR15(D);
+  }).catch(function (e) { if (seq === RPT.seq) msg('nwmsg', rptNeedSql(e) ? 'Run SQL STEP 147 once in Supabase (the new reports are not switched on in your database yet).' : esc(e.message || e), 'err'); });
+}
+/* ---- 1. Indent vs Gate Pass vs Equipment No. ---- */
+function rptIG(D, S, since) {
+  var by = RPT.st.by;
+  if (RPT.st.view === 'day') {
+    var M = {}; D.id.forEach(function (r) { M[r[0]] = rptSum(M[r[0]] || [0, 0, 0, 0], r.slice(2)); });
+    var T = [0, 0, 0, 0], h = '<table class="mkt rptt"><thead><tr><th>DATE</th><th>INDENT</th><th>GATE PASS</th><th>EQUIPMENT NO.</th><th>UGP</th><th>INDENT VS GATE PASS</th><th>INDENT VS EQUIP. NO.</th><th>UGP %</th></tr></thead><tbody>';
+    Object.keys(M).sort().forEach(function (d) { var v = M[d]; T = rptSum(T, v); h += '<tr><td>' + esc(d.split('-').reverse().join('.')) + '</td><td>' + rptN(v[0]) + '</td><td>' + rptN(v[1]) + '</td><td>' + rptN(v[2]) + '</td><td>' + rptN(v[3]) + '</td><td>' + rptP(v[1], v[0]) + '</td><td>' + rptP(v[2], v[0]) + '</td><td>' + rptP(v[3], v[0]) + '</td></tr>'; });
+    h += '<tr class="t"><td>TOTAL</td><td>' + rptN(T[0]) + '</td><td>' + rptN(T[1]) + '</td><td>' + rptN(T[2]) + '</td><td>' + rptN(T[3]) + '</td><td>' + rptP(T[1], T[0]) + '</td><td>' + rptP(T[2], T[0]) + '</td><td>' + rptP(T[3], T[0]) + '</td></tr></tbody></table>';
+    return rptCard('Indent vs Gate Pass vs Equipment No. - day-wise, ' + RPT.f + ' to ' + RPT.t, h, 'UGP = PR received with Guarantee Period status YES. Equipment No. is counted from 01.09.2026. Only EWC workshops.');
+  }
+  var all = D.ig.concat(S.ig), wz = rptWz(all, 0, 1, 2), it = {};
+  D.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: [0, 0, 0, 0, 0, 0, 0, 0] }); o.v = rptSum(o.v, r.slice(2).concat([0, 0, 0, 0])); });
+  S.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: [0, 0, 0, 0, 0, 0, 0, 0] }); o.v = rptSum(o.v, [0, 0, 0, 0].concat(r.slice(2))); });
+  var items = Object.keys(it).map(function (k) { return it[k]; }), zv = by === 'Zone';
+  var L = rptGroup(items, zv ? 'Workshop' : by, wz, 8), cols = zv ? ['ZONE / WORKSHOP'] : rptCols(by), T = [0, 0, 0, 0, 0, 0, 0, 0];
+  var h = '<table class="mkt rptt"><thead><tr>' + cols.map(function (c) { return '<th rowspan="2">' + c + '</th>'; }).join('') + '<th colspan="7">' + esc(RPT.f) + ' TO ' + esc(RPT.t) + '</th><th colspan="5">SINCE ' + esc(since) + '</th></tr><tr><th>INDENT</th><th>GATE PASS</th><th>EQUIP. NO.</th><th>UGP</th><th>INDENT VS GATE PASS</th><th>INDENT VS EQUIP. NO.</th><th>UGP %</th><th>INDENT</th><th>GATE PASS</th><th>EQUIP. NO.</th><th>UGP</th><th>UGP %</th></tr></thead><tbody>';
+  L.forEach(function (o) {
+    var v = o.v; if (o.k === 'z') T = rptSum(T, v);
+    h += '<tr class="' + rptCls(o.k) + '">' + (zv ? rptLab(o, 'Workshop') : rptLab(o, by)) + '<td>' + rptN(v[0]) + '</td><td>' + rptN(v[1]) + '</td><td>' + rptN(v[2]) + '</td><td>' + rptLk(v[3], 'ug', o) + '</td><td>' + rptP(v[1], v[0]) + '</td><td>' + rptP(v[2], v[0]) + '</td><td>' + rptP(v[3], v[0]) +
+      '</td><td>' + rptN(v[4]) + '</td><td>' + rptN(v[5]) + '</td><td>' + rptN(v[6]) + '</td><td>' + rptLk(v[7], 'ugs', o) + '</td><td>' + rptP(v[7], v[4]) + '</td></tr>';
+  });
+  h += '<tr class="t">' + rptTotLab(cols.length) + '<td>' + rptN(T[0]) + '</td><td>' + rptN(T[1]) + '</td><td>' + rptN(T[2]) + '</td><td>' + rptN(T[3]) + '</td><td>' + rptP(T[1], T[0]) + '</td><td>' + rptP(T[2], T[0]) + '</td><td>' + rptP(T[3], T[0]) + '</td><td>' + rptN(T[4]) + '</td><td>' + rptN(T[5]) + '</td><td>' + rptN(T[6]) + '</td><td>' + rptN(T[7]) + '</td><td>' + rptP(T[7], T[4]) + '</td></tr></tbody></table>';
+  return rptCard('Indent vs Gate Pass vs Equipment No. (' + by + '-wise)', h, 'UGP = PR received with Guarantee Period status YES. Equipment No. is counted from 01.09.2026. Only EWC workshops. A blue number opens the list of those PRs.');
+}
+function rptCls(k) { return k === 'z' ? 'rz' : k === 'c' ? 'rc' : ''; }
+function rptCard(t, h, note) { return '<div class="card"><h3 style="margin:0 0 8px">' + esc(t) + '</h3><div class="wrap">' + h + '</div>' + (note ? '<div class="rptnote">' + note + '</div>' : '') + '</div>'; }
+/* ---- 2. PTW ---- */
+var RPT_RS = [['Short Circuit', 'SHORT CIRCUIT'], ['1Phase Missing', '1-PHASE MISSING'], ['LT Rod Heated', 'LT ROD HEATED'], ['Oil Leakage', 'OIL LEAKAGE'], ['Over Load', 'OVERLOAD'], ['Load Unbalance', 'LOAD UNBALANCE'], ['Others', 'OTHERS']];
+function rptRi(s) { s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); for (var i = 0; i < 6; i++) if (RPT_RS[i][0].toUpperCase().replace(/[^A-Z0-9]/g, '') === s) return i; return 6; }
+function rptPTW(D) {
+  var by = RPT.st.by, wz = rptWz(D.ld, 0, 1, 4), it = {}, cap = {}, a6 = {};
+  D.pt.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: [0, 0, 0, 0, 0, 0, 0] }), v = [0, 0, 0, 0, 0, 0, 0]; v[rptRi(r[2])] = +r[5]; o.v = rptSum(o.v, v);
+    if (r[4] != null && [10, 25, 63, 100].indexOf(+r[3]) >= 0) { var cv = cap[r[3]] || (cap[r[3]] = [0, 0, 0, 0, 0, 0]); cv[+r[4]] += +r[5]; }
+    var ao = a6[k] || (a6[k] = { ws: r[0], dv: r[1], v: [0, 0] }); ao.v[1] += +r[5]; if (r[4] != null && +r[4] >= 3) ao.v[0] += +r[5]; });
+  var L = rptGroup(Object.keys(it).map(function (k) { return it[k]; }), by, wz, 7), cols = rptCols(by), cs = [0, 0, 0, 0, 0, 0, 0];
+  rptTop(L, by).forEach(function (o) { cs = rptSum(cs, o.v); }); var S = cs.reduce(function (a, b) { return a + b; }, 0);
+  var h = '<table class="mkt rptt"><thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + RPT_RS.map(function (x) { return '<th>' + x[1] + '</th>'; }).join('') + '<th>TOTAL</th><th>SHARE</th></tr></thead><tbody>';
+  L.forEach(function (o) { var s = o.v.reduce(function (a, b) { return a + b; }, 0); h += '<tr class="' + rptCls(o.k) + '">' + rptLab(o, by) + o.v.map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '<td><b>' + rptN(s) + '</b></td><td>' + rptP(s, S) + '</td></tr>'; });
+  h += '<tr class="t">' + rptTotLab(cols.length) + cs.map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '<td>' + rptN(S) + '</td><td>100%</td></tr><tr><td class="l" colspan="' + cols.length + '"><b>SHARE</b></td>' + cs.map(function (q) { return '<td>' + rptP(q, S) + '</td>'; }).join('') + '<td>100%</td><td></td></tr></tbody></table>';
+  var PR = { 10: '10 to 25', 25: '25 to 63', 63: '63 to 100', 100: '100 to 250' }, ct = [0, 0, 0, 0, 0, 0];
+  var lt = '<table class="mkt rptt"><thead><tr><th>CAPACITY (KVA)</th><th>0-20%</th><th>21-40%</th><th>41-60%</th><th>61-80%</th><th>81-100%</th><th>&gt;100%</th><th>ABOVE 60%</th><th>PROPOSED</th></tr></thead><tbody>';
+  [10, 25, 63, 100].forEach(function (c) { var v = cap[c] || [0, 0, 0, 0, 0, 0]; ct = rptSum(ct, v); lt += '<tr><td><b>' + c + '</b></td>' + v.map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '<td class="y">' + rptLk(v[3] + v[4] + v[5], 'a60p', { k: 't', cap: c }) + '</td><td>' + PR[c] + '</td></tr>'; });
+  lt += '<tr class="t"><td>ALL PTW</td>' + ct.map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '<td>' + rptN(ct[3] + ct[4] + ct[5]) + '</td><td></td></tr></tbody></table>';
+  var AL = rptGroup(Object.keys(a6).map(function (k) { return a6[k]; }), by, wz, 2), A = [0, 0];
+  var at = '<table class="mkt rptt"><thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '<th>ABOVE 60%</th><th>% OF UNITS</th></tr></thead><tbody>';
+  rptTop(AL, by).forEach(function (o) { A = rptSum(A, o.v); });
+  AL.forEach(function (o) { at += '<tr class="' + rptCls(o.k) + '">' + rptLab(o, by) + '<td class="y">' + rptLk(o.v[0], 'a60p', o) + '</td><td>' + rptP(o.v[0], o.v[1]) + '</td></tr>'; });
+  at += '<tr class="t">' + rptTotLab(cols.length) + '<td>' + rptN(A[0]) + '</td><td>' + rptP(A[0], A[1]) + '</td></tr></tbody></table>';
+  var two = by === 'Zone';
+  return rptCard('PTW DTs damaged - reason wise, ' + RPT.f + ' to ' + RPT.t + ' (' + by + '-wise)', h, 'Only EWC workshops. Category = PTW in SAP (Category of Transformer).') +
+    '<div class="' + (two ? 'rpt2' : '') + '">' + rptCard('PTW DTs - loading at the time of damage', lt, 'Load % = current load / rated current. 3-phase: kVA x 1000 / (1.732 x 433). 10 / 16 kVA single-phase: kVA x 1000 / 250.') + rptCard('Above 60% load (' + by + '-wise)', at) + '</div>';
+}
+/* ---- 3. Loading ---- */
+function rptLD(D) {
+  var by = RPT.st.by, cat = RPT.st.cat, wz = rptWz(D.ld, 0, 1, 4), it = {};
+  D.ld.forEach(function (r) { if (cat !== 'All' && r[2] !== (cat === 'PTW' ? 'P' : 'G')) return; var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: [0, 0, 0, 0, 0, 0, 0] }), v = [0, 0, 0, 0, 0, 0, +r[4]]; if (r[3] != null) v[+r[3]] = +r[4]; o.v = rptSum(o.v, v); });
+  var L = rptGroup(Object.keys(it).map(function (k) { return it[k]; }), by, wz, 7), cols = rptCols(by), T = [0, 0, 0, 0, 0, 0, 0];
+  rptTop(L, by).forEach(function (o) { T = rptSum(T, o.v); });
+  var h = '<table class="mkt rptt"><thead><tr>' + cols.map(function (c) { return '<th rowspan="2">' + c + '</th>'; }).join('') + '<th colspan="6">NUMBER OF DTs BY LOADING INTERVAL</th><th rowspan="2">TOTAL DTs DAMAGED</th><th rowspan="2">ABOVE 60%</th></tr><tr>' + ['0-20%', '21-40%', '41-60%', '61-80%', '81-100%', '&gt;100%'].map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  L.forEach(function (o) { var v = o.v; h += '<tr class="' + rptCls(o.k) + '">' + rptLab(o, by) + v.slice(0, 6).map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '<td>' + rptN(v[6]) + '</td><td class="y">' + rptLk(v[3] + v[4] + v[5], cat === 'PTW' ? 'a60p' : 'a60', o) + '</td></tr>'; });
+  h += '<tr class="t">' + rptTotLab(cols.length) + T.slice(0, 6).map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '<td>' + rptN(T[6]) + '</td><td>' + rptN(T[3] + T[4] + T[5]) + '</td></tr></tbody></table>';
+  return rptCard('Damaged DTs loading data from ' + RPT.f + ' to ' + RPT.t + ' - ' + (cat === 'All' ? 'all DTs' : cat === 'PTW' ? 'PTW DTs' : 'general DTs (without PTW)') + ' (' + by + '-wise)', h, 'Only EWC workshops. DTs whose load is not written in SAP are in TOTAL only. Load % = current load / rated current (3-phase: kVA x 1000 / (1.732 x 433); 10 / 16 kVA single-phase: kVA x 1000 / 250).');
+}
+/* ---- 4. Damaged again within 15 days on the same plinth ---- */
+var RPT_GEN = { TOLA: 1, PURA: 1, KHAS: 1, KHURD: 1, KALAN: 1, ROAD: 1, NEAR: 1, VILLAGE: 1, GRAM: 1, DI: 1, NO: 1, KE: 1, KA: 1, KI: 1, PAS: 1, BASTI: 1, MOHALLA: 1, COLONY: 1, NAGAR: 1 };
+function rptVt(p) { var s = String(p || '').replace(/\(\s*\d+\s*\)/g, '').toUpperCase(), all = s.match(/[A-Z]{2,}/g) || [], w = all.filter(function (x) { return !RPT_GEN[x]; }); return w.length ? w : all; }
+function rptSim(a, b) { if (!a.length || !b.length) return 0; var n = 0, B = {}; b.forEach(function (x) { B[x] = 1; }); var A = {}; a.forEach(function (x) { if (B[x] && !A[x]) { n++; A[x] = 1; } }); return n / Math.max(new Set(a).size, new Set(b).size); }
+function rptPairs(D) {
+  var days = +RPT.st.days || 15, f = rptIso(RPT.f), t = rptIso(RPT.t), G = {}, out = [];
+  D.rp.forEach(function (r) { var m = /\((\d{5,})\)/.exec(String(r[4] || '')), bk = m ? m[1].replace(/^0+/, '') : ''; if (!bk) return; var k = r[2] + '|' + String(r[3] || '').toUpperCase().replace(/[^A-Z0-9]/g, '') + '|' + bk; (G[k] || (G[k] = [])).push(r); });
+  Object.keys(G).forEach(function (k) {
+    var l = G[k].sort(function (a, b) { return a[6] < b[6] ? -1 : a[6] > b[6] ? 1 : 0; });
+    l.forEach(function (y, i) {
+      if (y[9] < f || y[9] > t) return;
+      for (var j = i - 1; j >= 0; j--) {
+        var x = l[j], dd = Math.round((Date.parse(y[6]) - Date.parse(x[6])) / 864e5); if (dd > days) break;
+        if (dd >= 1 && +x[5] === +y[5] && rptSim(rptVt(x[4]), rptVt(y[4])) >= 0.85 && (!x[7] || !y[7] || String(x[7]).toUpperCase() === String(y[7]).toUpperCase())) { out.push({ x: x, y: y, d: dd }); break; }
+      }
+    });
+  });
+  return out;
+}
+function rptR15(D) {
+  var by = RPT.st.by, P = rptPairs(D), wz = rptWz(D.ld, 0, 1, 4), it = {}, dn = {};
+  RPT.pairs = P;
+  P.forEach(function (p) { var y = p.y, k = y[1] + '|' + y[2], o = it[k] || (it[k] = { ws: y[1], dv: y[2], v: [0, 0] }); o.v[y[8] ? 1 : 0]++; });
+  D.ld.forEach(function (r) { var k = r[0] + '|' + r[1], o = dn[k] || (dn[k] = { ws: r[0], dv: r[1], v: [0, 0] }); o.v[r[2] === 'P' ? 1 : 0] += +r[4]; });
+  var L = rptGroup(Object.keys(it).map(function (k) { return it[k]; }), by, wz, 2), DL = rptGroup(Object.keys(dn).map(function (k) { return dn[k]; }), by, wz, 2), dm = {}, cols = rptCols(by), T = [0, 0], TD = [0, 0];
+  DL.forEach(function (o) { dm[o.k + '|' + o.z + '|' + o.lab] = o.v; }); rptTop(DL, by).forEach(function (o) { TD = rptSum(TD, o.v); }); rptTop(L, by).forEach(function (o) { T = rptSum(T, o.v); });
+  var h = '<table class="mkt rptt"><thead><tr>' + cols.map(function (c) { return '<th>' + c + '</th>'; }).join('') + '<th>GENERAL DT REPEATS</th><th>% OF GENERAL DAMAGED</th><th>PTW REPEATS</th><th>% OF PTW DAMAGED</th><th>TOTAL</th></tr></thead><tbody>';
+  L.forEach(function (o) { var v = o.v, d = dm[o.k + '|' + o.z + '|' + o.lab] || [0, 0]; h += '<tr class="' + rptCls(o.k) + '">' + rptLab(o, by) + '<td>' + rptLk(v[0], 'rg', o) + '</td><td>' + rptP(v[0], d[0]) + '</td><td>' + rptLk(v[1], 'rp', o) + '</td><td>' + rptP(v[1], d[1]) + '</td><td class="y">' + rptN(v[0] + v[1]) + '</td></tr>'; });
+  h += '<tr class="t">' + rptTotLab(cols.length) + '<td>' + rptN(T[0]) + '</td><td>' + rptP(T[0], TD[0]) + '</td><td>' + rptN(T[1]) + '</td><td>' + rptP(T[1], TD[1]) + '</td><td>' + rptN(T[0] + T[1]) + '</td></tr></tbody></table>';
+  return rptCard('DTs damaged again within ' + RPT.st.days + ' days on same plinth from ' + RPT.f + ' to ' + RPT.t + ' (' + by + '-wise)', h, 'Same plinth = same distribution division, same substation, same number in brackets in PLACE OF DAMAGE, same village name and same capacity (the functional location must also be the same when SAP gives it for both PRs). Damaged again 1 to ' + RPT.st.days + ' days after the previous one (Date of Damage). Only EWC workshops. A blue number opens the list of both PRs.');
+}
+/* ---- lists behind a blue number ---- */
+function rptIn(o, ws, dv, wz) {           // does a PR of workshop ws / division dv belong to row o of the table?
+  if (o.k === 't') return true; var m = rptM(dv), z = (o.by === 'Workshop' || (RPT.k === 'ig' && o.by === 'Zone')) ? (wz[ws] || m.z) : m.z;
+  if (z !== o.z) return false; if (o.k === 'z') return true; if (o.k === 'c') return m.ci === o.ci;
+  if (RPT.k === 'ig' && o.by === 'Zone') return ws === o.ws;
+  return o.by === 'Zone' ? true : o.by === 'Circle' ? m.ci === o.ci : o.by === 'Division' ? m.dv === o.dv : ws === o.ws;
+}
+function rptListOpen(o) {
+  var kind = o.kind, wz = rptWz((RPT.c[RPT.f + '|' + RPT.t] || { ld: [] }).ld, 0, 1, 4), title, head, rowsP;
+  if (kind === 'rg' || kind === 'rp') {
+    var L = (RPT.pairs || []).filter(function (p) { return !!p.y[8] === (kind === 'rp') && rptIn(o, p.y[1], p.y[2], wz); });
+    title = (kind === 'rp' ? 'PTW' : 'General') + ' DTs damaged again - ' + (o.k === 'c' ? o.ci : o.by === 'Zone' || o.k === 'z' ? o.z : o.by === 'Circle' ? o.ci : o.by === 'Division' ? o.dv : o.ws) + ' (' + L.length + ')';
+    head = ['#', 'WORKSHOP', 'DIVISION', 'SUBSTATION', 'PLACE OF DAMAGE', 'KVA', 'FIRST PR', 'DAMAGE DATE', 'AGAIN PR', 'DAMAGE DATE', 'DAYS'];
+    rowsP = Promise.resolve(L.map(function (p, i) { return [i + 1, p.y[1], p.y[2], p.y[3], p.y[4], p.y[5], p.x[0], mrDmy(p.x[6]), p.y[0], mrDmy(p.y[6]), p.d]; }));
+  } else {
+    var f = kind === 'ugs' ? (parseD(rptSince()) <= parseD(RPT.t) ? rptSince() : RPT.t) : RPT.f, isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), arg = { p_from: rptIso(f), p_to: rptIso(RPT.t), p_kind: kind === 'ugs' ? 'ug' : kind }, jobs = [], all = [];
+    if (o.k !== 't') {             // only the workshops / divisions of the clicked row are asked (less data)
+      var C0 = RPT.c[f + '|' + RPT.t] || RPT.c[RPT.f + '|' + RPT.t] || { ig: [], ld: [] }, src = kind.indexOf('ug') === 0 ? C0.ig : C0.ld, wsl = {}, dvl = {};
+      src.forEach(function (r) { if (rptIn(o, r[0], r[1], wz)) { wsl[r[0]] = 1; dvl[r[1]] = 1; } });
+      arg.p_ws = Object.keys(wsl); arg.p_dv = Object.keys(dvl); if (!arg.p_ws.length) arg.p_ws = ['-'];
+    }
+    if (o.cap != null) arg.p_cap = +o.cap;
+    if (!isSe) jobs.push(rpc('rpt_list', arg).then(function (a) { all = all.concat(a || []); }));
+    else Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id]; if (x && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) jobs.push(seCall(id, 'rpt_list', arg).then(function (a) { all = all.concat(a || []); }, function () { })); });
+    title = (kind.indexOf('ug') === 0 ? 'UGP (Guarantee Period YES)' : kind === 'a60p' ? 'PTW DTs above 60% load' : 'DTs above 60% load') + ' - ' + f + ' to ' + RPT.t;
+    head = ['#', 'PR NO', 'PR DATE', 'WORKSHOP', 'DIVISION', 'SUBSTATION', 'PLACE OF DAMAGE', 'KVA', 'CURRENT LOAD', 'REASON', 'CATEGORY'];
+    rowsP = Promise.all(jobs).then(function () {
+      var cat = RPT.st.cat; return all.filter(function (r) { return rptIn(o, r[2], r[3], wz) && (o.cap == null || +r[6] === +o.cap) && (RPT.k !== 'ld' || kind !== 'a60' || cat === 'All' || (cat === 'PTW') === (String(r[9]).toUpperCase() === 'PTW')); })
+        .map(function (r, i) { return [i + 1, r[0], mrDmy(r[1]), r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]]; });
+    });
+  }
+  var ov = $('rptlo'); if (!ov) { ov = document.createElement('div'); ov.id = 'rptlo'; ov.className = 'ov'; document.body.appendChild(ov); }
+  ov.innerHTML = '<div class="md"><div class="bar" style="justify-content:space-between"><b id="rptlt"></b><span><button class="btn sec sm" type="button" id="rptlx2">&#11015; Excel</button> <button class="btn sec sm" type="button" id="rptlx">Close</button></span></div><div id="rptlb" class="wrap" style="max-height:72vh;overflow:auto">Loading...</div></div>';
+  ov.classList.remove('hide'); $('rptlt').textContent = title;
+  $('rptlx').onclick = function () { ov.classList.add('hide'); };
+  rowsP.then(function (rows) {
+    RPT.list = { t: title, head: head, rows: rows };
+    $('rptlb').innerHTML = (rows.length >= 5000 && kind.charAt(0) !== 'r' ? '<div class="msg info">Only the first 5000 PRs are shown: choose Show by Division or Workshop and click a smaller number.</div>' : '') + (rows.length ? '<table class="mkt rptt"><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (i >= 1 && i <= 6 && typeof c === 'string' && c.length > 12 ? ' class="l"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<div class="msg info">No PR found.</div>');
+  }).catch(function (e) { $('rptlb').innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; });
+  $('rptlx2').onclick = function () { var l = RPT.list; if (!l || !l.rows.length) return; xlsxDownload(fileSafe(l.t.slice(0, 60)) + '.xlsx', [{ name: 'LIST', rows: [l.head.map(function (x) { return { v: x, s: 1 }; })].concat(l.rows), hdr: 1, freeze: true }]); };
+}
+/* ---- Excel / Print / PDF of the table(s) shown ---- */
+function rptSheet(tbl, title) {
+  var grid = [], merges = [], R = [].slice.call(tbl.rows), nc = 0;
+  R.forEach(function (tr, ri) {
+    grid[ri] = grid[ri] || []; var ci = 0;
+    [].forEach.call(tr.cells, function (td) {
+      while (grid[ri][ci] !== undefined) ci++;
+      var cs = td.colSpan || 1, rs = td.rowSpan || 1, head = td.tagName === 'TH', cls = tr.className, txt = td.textContent.trim(), num = /^-?[\d,]+$/.test(txt) && txt !== '' ? +txt.replace(/,/g, '') : txt;
+      var s = head ? 1 : cls === 'rz' ? 12 : cls === 'rc' ? 6 : cls === 't' ? 7 : (typeof num === 'number' ? 4 : 11);
+      for (var a = 0; a < rs; a++) for (var b = 0; b < cs; b++) { grid[ri + a] = grid[ri + a] || []; grid[ri + a][ci + b] = a === 0 && b === 0 ? { v: num, s: s } : { v: '', s: s }; }
+      if (cs > 1 || rs > 1) merges.push([ri + 1, ci, ri + rs, ci + cs - 1]);
+      ci += cs; if (ci > nc) nc = ci;
+    });
+  });
+  var rows = [[{ v: title, s: 8 }]]; for (var i = 1; i < nc; i++) rows[0].push({ v: '', s: 8 });
+  merges.unshift([0, 0, 0, nc - 1]);
+  return { rows: rows.concat(grid), merges: merges };
+}
+function rptExcel() {
+  var cards = [].slice.call($('nwout').querySelectorAll('.card')); if (!cards.length) return msg('nwmsg', 'Show the report first (nothing to download).', 'err');
+  var sheets = cards.map(function (c, i) { var t = c.querySelector('h3').textContent, tb = c.querySelector('table'), x = rptSheet(tb, t); return { name: ['REPORT', 'LOADING', 'ABOVE 60%'][i] || 'SHEET' + (i + 1), rows: x.rows, merges: x.merges, freeze: false }; });
+  xlsxDownload(fileSafe(RPT_DEF[RPT.k].t) + '_' + fileSafe(RPT.f) + '_to_' + fileSafe(RPT.t) + '.xlsx', sheets);
+}
+function rptPrint(pdf) {
+  if (!$('nwout').querySelector('table')) return msg('nwmsg', 'Show the report first (nothing to print).', 'err');
+  if (pdf) msg('nwmsg', 'In the print window choose <b>Save as PDF</b> as the printer.', 'info');
+  var st = document.createElement('style'); st.id = 'rptps'; st.textContent = '@page{size:A4 landscape;margin:8mm}#pz table{font-size:10px}#pz tr.rz td{background:#fff2cc!important}#pz tr.rc td{background:#eaf3ff!important}#pz tr.t td{background:#eef2ff!important;font-weight:700}#pz h3{font-size:12px;margin:8px 0 4px}#pz .rpt2{display:block}';
+  var old = $('rptps'); if (old) old.remove(); document.head.appendChild(st);
+  printHtml(RPT_DEF[RPT.k].t + ' - ' + RPT.f + ' to ' + RPT.t, $('nwout').innerHTML);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t.closest || !$('rpnw') || !$('rpnw').contains(t)) return;
+  if (t.closest('#nwgo')) return rptShow();
+  if (t.closest('#nwxl')) return rptExcel();
+  if (t.closest('#nwpr')) return rptPrint(false);
+  if (t.closest('#nwpdf')) return rptPrint(true);
+  var a = t.closest('[data-rl]'); if (a) { try { rptListOpen(JSON.parse(a.dataset.rl)); } catch (x) { } }
+});
+document.addEventListener('change', function (e) {
+  var t = e.target; if (!t || !$('rpnw') || !$('rpnw').contains(t)) return;
+  if (t.id === 'nwb') { RPT.st.by = t.value; rptShow(); } else if (t.id === 'nwv') { RPT.st.view = t.value; rptShow(); } else if (t.id === 'nwc') { RPT.st.cat = t.value; rptShow(); } else if (t.id === 'nwd') { RPT.st.days = +t.value; rptShow(); }
+  else if (t.matches && t.matches('.calw input[data-c="nwf"],.calw input[data-c="nwt"]')) setTimeout(rptShow, 50);
+});
+
+/* =====================  OLD SAP DATA UPLOAD (one time)  =====================
+   The SAP report files (.xlsx / .csv) are read on this device. PRs already in the app get only the 10 SAP values (pr_x). PRs NOT in the app are
+   added (EWC workshops of the app); those dated before 01.12.2026 get, only in EMPTY cells: issue / replacement / return date = PR date,
+   firm and driver = "OLD PR", remark "OLD PR - SAP upload" - so no old case shows as pending. Nothing already entered is changed.
+   Big files are read row by row (only the needed columns are kept). */
+var UPL = { rows: null, busy: false };
+function uplOpen() {
+  $('rpupw').innerHTML = '<div class="card"><div class="bar sbar rpbk"><button class="btn sec sm" type="button" data-rpback>&#8249; Reports</button><b>Old SAP Data Upload</b>' +
+    '<div><label>SAP report files (.xlsx / .csv)</label><input type="file" id="upf" accept=".xlsx,.csv" multiple></div><button class="btn" id="upgo" type="button">Read files</button><button class="btn hide" id="upsv" type="button">Save</button></div>' +
+    '<div class="muted" style="font-size:12.5px;line-height:1.5;margin-top:6px">One time only. Choose the SAP indent reports (for example up to November and December). Nothing is saved until you check the numbers and press <b>Save</b>.<br>' +
+    'PRs already in the app: only the SAP values are added (gate pass, guarantee, category, reason, load, date of damage, functional location, equipment no.). PRs not in the app are added; if their PR date is before <b>01.12.2026</b>, the empty issue / replacement / return dates get the PR date and firm / driver get <b>OLD PR</b>, so they are not pending. Nothing already entered is changed. Safe to run again.</div></div>' +
+    '<div id="upmsg"></div><div id="upout"></div>';
+}
+function uplTxt(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
+/* read one .xlsx row by row: onRow(cells[]) for every row of the first sheet that has the PR heading (or the first sheet) */
+function uplXlsx(file, onRow, prog, found) {      // found(): true = the sheet just read had the heading (the next sheets are not read)
+  return file.arrayBuffer().then(function (buf) {
+    var Z = xzDir(buf), get = function (p) { return xzText(buf, Z[p]); };
+    return Promise.all([get('xl/workbook.xml'), get('xl/_rels/workbook.xml.rels'), get('xl/sharedStrings.xml')]).then(function (a) {
+      var rel = {}, m, re = /<Relationship\b[^>]*>/g;
+      while ((m = re.exec(a[1]))) { var id = /Id="([^"]+)"/.exec(m[0]), tg = /Target="([^"]+)"/.exec(m[0]); if (id && tg) rel[id[1]] = tg[1].charAt(0) === '/' ? tg[1].slice(1) : 'xl/' + tg[1].replace(/^\.\//, ''); }
+      var sheets = [], sm, sre = /<sheet\b[^>]*>/g; while ((sm = sre.exec(a[0]))) { var rid = /r:id="([^"]+)"/.exec(sm[0]); if (rid && rel[rid[1]]) sheets.push(rel[rid[1]]); }
+      if (!sheets.length) sheets = Object.keys(Z).filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); });
+      var ss = [], si, sire = /<si>([\s\S]*?)<\/si>/g, dec = function (s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, function (x, n) { return String.fromCharCode(+n); }).replace(/&#x([0-9a-f]+);/gi, function (x, n) { return String.fromCharCode(parseInt(n, 16)); }).replace(/&amp;/g, '&'); };
+      while ((si = sire.exec(a[2]))) { var tx = '', tm, tre = /<t\b[^>]*>([\s\S]*?)<\/t>/g, body = si[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''); while ((tm = tre.exec(body))) tx += tm[1]; ss.push(dec(tx)); }
+      var colN = function (r) { var n = 0; for (var i = 0; i < r.length; i++) n = n * 26 + r.charCodeAt(i) - 64; return n - 1; };
+      var parseRow = function (x) { var out = [], c, cre = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; while ((c = cre.exec(x))) { var at = c[1], r = /\br="([A-Z]+)\d+"/.exec(at), t = /\bt="([^"]+)"/.exec(at), inner = c[2] || '', v = /<v>([\s\S]*?)<\/v>/.exec(inner), val = v ? v[1] : ''; if (t && t[1] === 's') val = ss[+val] || ''; else if (t && t[1] === 'inlineStr') { var it2 = /<t\b[^>]*>([\s\S]*?)<\/t>/.exec(inner); val = it2 ? dec(it2[1]) : ''; } else val = dec(val); var ci = r ? colN(r[1]) : out.length; while (out.length < ci) out.push(''); out[ci] = val; } return out; };
+      if (!sheets.length || !Z[sheets[0]]) throw new Error('No sheet found in ' + file.name);
+      var one = function (path) {
+        var ent = Z[path]; if (!ent) return Promise.resolve(0);
+        var v = new DataView(buf), lo = ent.lo, st = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), raw = new Uint8Array(buf, st, ent.cs);
+        var stream = ent.m === 8 ? new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')) : new Blob([raw]).stream();
+        var rd = stream.pipeThrough(new TextDecoderStream()).getReader(), rest = '', n = 0;
+        return (function pump() {
+          return rd.read().then(function (r) {
+            if (r.value) { rest += r.value; var k = rest.lastIndexOf('</row>'); if (k >= 0) { var part = rest.slice(0, k + 6); rest = rest.slice(k + 6); var rm, rre = /<row\b[^>]*>([\s\S]*?)<\/row>/g; while ((rm = rre.exec(part))) { onRow(parseRow(rm[1]), n); n++; } if (prog) prog(n); } }
+            if (r.done) return n; if (n > 8 && found && !found()) { try { rd.cancel(); } catch (e) { } return n; } return pump();     // no heading in the first rows: not this sheet
+          });
+        })();
+      };
+      return sheets.reduce(function (pr, path) { return pr.then(function (d) { if (d) return d; return one(path).then(function () { return found && found() ? 1 : 0; }); }); }, Promise.resolve(0));
+    });
+  });
+}
+function uplRead() {
+  var files = [].slice.call(($('upf') || {}).files || []); if (!files.length) return msg('upmsg', 'Choose the SAP report file(s) first.', 'err');
+  if (typeof DecompressionStream === 'undefined' || typeof TextDecoderStream === 'undefined') return msg('upmsg', 'This browser cannot read big .xlsx files. Use the latest Chrome on a computer.', 'err');
+  var P = {}, bad = 0, head = null, headN = 0, bx = $('upgo'); busy(bx, true, 'Reading...'); $('upout').innerHTML = ''; $('upsv').classList.add('hide');
+  var serial = function (x) { var d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+x) * 864e5); return p2(d.getUTCDate()) + '.' + p2(d.getUTCMonth() + 1) + '.' + d.getUTCFullYear(); };
+  var dfix = function (s) { s = uplTxt(s); return /^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000 ? serial(s) : s; };
+  var take = function (cells) {
+    if (!head) { if (headN++ < 8) { var mh = mapHead([cells]); if (mh && !mh.missing.length) head = mh; } return; }
+    var src = cells; if (!src.some(function (x) { return uplTxt(x) !== ''; })) return;
+    var rr = head.idx.map(function (j, i) { var vv = j >= 0 ? uplTxt(src[j]) : ''; if (DATE_IDX.indexOf(i) >= 0) vv = normDate(dfix(vv)); return vv; });
+    rr[9] = normDate(dfix(src[head.idx[9]])); rr[8] = String(rr[8]).replace(/\.0+$/, '');
+    if (!rr[8] || !validD(rr[9])) { bad++; return; }
+    var x = head.x || {}, g = function (j) { return j >= 0 && j !== undefined ? uplTxt(src[j]) : ''; };
+    P[rr[8]] = { r: rr, x: { p: rr[8], w: rr[0], t: prxTime(g(x.t)) || '', g: g(x.g).toUpperCase(), f: g(x.f), e: g(x.e), gp: g(x.gp), gu: g(x.gu).toUpperCase(), c: g(x.c).toUpperCase(), r: g(x.r), l: g(x.l), dd: prxIso(dfix(g(x.dd))) } };
+  };
+  files.reduce(function (pr, f) {
+    return pr.then(function () {
+      head = null; headN = 0; msg('upmsg', 'Reading ' + esc(f.name) + '...', 'info');
+      if (/\.csv$/i.test(f.name)) return f.text().then(function (t) { xfCsvRows(t).forEach(take); });
+      return uplXlsx(f, function (c, i) { if (i === 0 && !head) headN = 0; take(c); }, function (n) { if (n % 5000 < 50) msg('upmsg', 'Reading ' + esc(f.name) + ': ' + rptN(n) + ' rows...', 'info'); }, function () { return !!head; }).then(function () { if (!head) throw new Error(f.name + ': the heading row (Workshop Plant Name, Indent No., Indent Created Date ...) was not found.'); });
+    });
+  }, Promise.resolve()).then(function () {
+    var L = Object.keys(P).map(function (k) { return P[k]; }); if (!L.length) throw new Error('No PR rows found in the file(s).');
+    msg('upmsg', 'Checking which of the ' + rptN(L.length) + ' PRs are already in the app...', 'info');
+    return uplCheck(L).then(function (res) { UPL.rows = res; uplPreview(res, bad); });
+  }).catch(function (e) { msg('upmsg', esc(e.message || e), 'err'); }).then(function () { busy(bx, false); });
+}
+/* -> [{id (server: 'own' or SE id), name, ws, have:[], add:[], old: n, skip: reason}] */
+function uplCheck(L) {
+  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), G = {}, skip = {};
+  L.forEach(function (o) {
+    var ws = o.r[0], id = 'own';
+    if (typeof rpt_ewc_js === 'function' && !rpt_ewc_js(ws)) { skip['not EWC: ' + ws] = (skip['not EWC: ' + ws] || 0) + 1; return; }
+    if (isSe) { var mw = seWsMatch(ws); id = mw === null ? null : SE.map[mw]; if (id == null || !SE.byId[id] || !SE.byId[id].perms || !SE.byId[id].perms.paste || !SE.byId[id].perms.data) { skip['workshop not found / not shared: ' + ws] = (skip['workshop not found / not shared: ' + ws] || 0) + 1; return; } if (mw) o.r[0] = mw; }
+    (G[id] || (G[id] = [])).push(o);
+  });
+  return Promise.all(Object.keys(G).map(function (id) {
+    var L2 = G[id], prs = L2.map(function (o) { return o.r[8]; }), parts = [], have = {};
+    for (var i = 0; i < prs.length; i += 15000) parts.push(prs.slice(i, i + 15000));
+    return parts.reduce(function (pr, p) { return pr.then(function () { return (id === 'own' ? rpc('pr_have', { p_prs: p }) : seCall(id, 'pr_have', { p_prs: p })).then(function (a) { (a || []).forEach(function (x) { have[x] = 1; }); }); }); }, Promise.resolve())
+      .then(function () { return { id: id, name: id === 'own' ? (ME.div || 'This division') : (SE.byId[id].label || SE.byId[id].name || SE.byId[id].code), rows: L2, have: have }; });
+  })).then(function (srv) { return { srv: srv, skip: skip }; });
+}
+function rpt_ewc_js(ws) { return !/^\s*(ESC\b|E\.?\s*S\.?\s*C\b|E\.\s*E\.|E\.?\s*T\.?\s*D\b|E\.?\s*W\.?\s*D\b)/i.test(String(ws || '')); }
+var UPL_CUT = '2026-12-01';
+function uplPreview(res, bad) {
+  var h = '<div class="card"><h3 style="margin:0 0 8px">Check before saving</h3><div class="wrap"><table class="mkt rptt"><thead><tr><th class="l">DIVISION SERVER</th><th class="l">WORKSHOP</th><th>PRs IN FILE</th><th>ALREADY IN APP (SAP values added)</th><th>MISSING (will be added)</th><th>OF THEM BEFORE 01.12.2026 (filled, not pending)</th></tr></thead><tbody>', T = [0, 0, 0, 0];
+  res.srv.forEach(function (s) {
+    var W = {}; s.rows.forEach(function (o) { var w = W[o.r[0]] || (W[o.r[0]] = [0, 0, 0, 0]); w[0]++; if (s.have[o.r[8]]) w[1]++; else { w[2]++; if (rptIso(o.r[9]) < UPL_CUT) w[3]++; } });
+    var tot = [0, 0, 0, 0]; Object.keys(W).forEach(function (w) { tot = rptSum(tot, W[w]); });
+    h += '<tr class="rz"><td class="l" colspan="2">' + esc(s.name) + '</td>' + tot.map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '</tr>';
+    Object.keys(W).sort().forEach(function (w) { h += '<tr><td></td><td class="l">' + esc(w) + '</td>' + W[w].map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '</tr>'; });
+    T = rptSum(T, tot);
+  });
+  h += '<tr class="t"><td class="l" colspan="2">TOTAL</td>' + T.map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '</tr></tbody></table></div>';
+  var sk = Object.keys(res.skip); if (sk.length || bad) h += '<div class="rptnote"><b>Skipped:</b> ' + (bad ? bad + ' row(s) without PR no / PR date; ' : '') + sk.map(function (k) { return esc(k) + ' (' + res.skip[k] + ')'; }).join('; ') + '</div>';
+  h += '<div class="rptnote">Press <b>Save</b> to save. Missing PRs are added first, then the SAP values of all PRs. It can take a few minutes; keep this page open.</div></div>';
+  $('upout').innerHTML = h; $('upsv').classList.toggle('hide', !T[0]); msg('upmsg', '');
+}
+function uplSave() {
+  var R = UPL.rows; if (!R || UPL.busy) return; UPL.busy = true; var b = $('upsv'); busy(b, true, 'Saving...');
+  var done = { add: 0, skip: 0, x: 0, notes: [] }, XR = [];
+  R.srv.reduce(function (pr, s) {
+    return pr.then(function () {
+      var miss = s.rows.filter(function (o) { return !s.have[o.r[8]]; }).map(function (o) {
+        var r = o.r.slice();
+        if (rptIso(r[9]) < UPL_CUT) { if (!r[12]) r[12] = 'OLD PR'; if (!r[13]) r[13] = r[9]; if (!r[14]) r[14] = 'OLD PR'; if (!r[16]) r[16] = r[9]; if (!r[18]) r[18] = r[9]; r[19] = 'OLD PR - SAP upload' + (r[19] ? ' | ' + r[19] : ''); }
+        return { r: r };
+      });
+      s.rows.forEach(function (o) { XR.push(o.x); });
+      var parts = []; for (var i = 0; i < miss.length; i += 1000) parts.push(miss.slice(i, i + 1000));
+      return parts.reduce(function (p2_, part, pi) {
+        return p2_.then(function () {
+          msg('upmsg', 'Adding missing PRs - ' + esc(s.name) + ': part ' + (pi + 1) + ' of ' + parts.length + '...', 'info');
+          var call = s.id === 'own' ? rpc('save_rows', { p_items: part }) : SE.cl[s.id].rpc('se_save_rows', { p_code: SE.byId[s.id].code, p_items: part }).then(function (q) { if (q.error) throw new Error(friendly(q.error)); return q.data; });
+          return call.then(function (r) { done.add += +(r && r.added) || 0; done.skip += +(r && r.skipped) || 0; ((r && r.notes) || []).slice(0, 3).forEach(function (n) { if (done.notes.length < 6) done.notes.push(typeof n === 'string' ? n : JSON.stringify(n)); }); });
+        });
+      }, Promise.resolve()).catch(function (e) { done.notes.push(s.name + ': ' + (e.message || e)); });
+    });
+  }, Promise.resolve()).then(function () {
+    msg('upmsg', 'Saving the SAP values of ' + rptN(XR.length) + ' PRs...', 'info');
+    return prxSave(XR).then(function (r) { done.x = r.n; if (r.note) done.notes.push(r.note); });
+  }).then(function () {
+    cclear(); RPT.c = {}; PRX.st = 0; PRX.since = null;
+    msg('upmsg', '<b>Done.</b> ' + rptN(done.add) + ' missing PR(s) added' + (done.skip ? ', ' + rptN(done.skip) + ' skipped' : '') + '; SAP values saved for ' + rptN(done.x) + ' PR(s).' + (done.notes.length ? '<br>' + done.notes.map(esc).join('<br>') : ''), done.notes.length ? 'info' : 'ok');
+    $('upsv').classList.add('hide'); UPL.rows = null;
+  }).catch(function (e) { msg('upmsg', esc(e.message || e), 'err'); }).then(function () { UPL.busy = false; busy(b, false); });
+}
+document.addEventListener('click', function (e) {
+  var t = e.target; if (!t.closest || !$('rpupw') || !$('rpupw').contains(t)) return;
+  if (t.closest('#upgo')) return uplRead();
+  if (t.closest('#upsv')) return uplSave();
+});
+</script>
+
 <script id="auto-update">
 /* AUTO UPDATE: no one has to close and reopen the app after a new version is put on GitHub.  Every 10 minutes (and when the app is shown again)
    it reads sw.js (about 1 KB) and compares its version name with this page's.  A newer version is loaded by itself, but only at a SAFE moment:
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr238', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr239', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
@@ -12450,9 +12903,9 @@ function prxLoad() {
   if (PRX.st === 1 && PRX.p) return PRX.p;
   PRX.st = 1; var key = prxKey();
   PRX.p = bpIdb('get', key).then(function (c) {
-    if (c && c.v === 1 && c.m && !PRX.since) { PRX.m = c.m; PRX.since = c.since || {}; }
+    if (c && c.v === 2 && c.m && !PRX.since) { PRX.m = c.m; PRX.since = c.since || {}; }
     var since = PRX.since || {}, jobs = [], ok = 0;
-    var add = function (src, a) { ok++; var mx = since[src] || 0; (Array.isArray(a) ? a : []).forEach(function (x) { if (!x || !x[0]) return; PRX.m[String(x[0]).trim()] = [x[1] || '', x[2] || '', x[3] || '', x[4] || '']; if (+x[5] > mx) mx = +x[5]; }); since[src] = mx; };
+    var add = function (src, a) { ok++; var mx = since[src] || 0; (Array.isArray(a) ? a : []).forEach(function (x) { if (!x || !x[0]) return; PRX.m[String(x[0]).trim()] = [x[1] || '', x[2] || '', x[3] || '', x[4] || '', x[6] || '', x[7] || '', x[8] || '', x[9] || '', x[10] || '', x[11] || '']; if (+x[5] > mx) mx = +x[5]; }); since[src] = mx; };
     var arg = function (src) { return { p_since: since[src] ? new Date(since[src] - 36e5).toISOString() : null }; };
     var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined');
     if (!isSe) jobs.push(rpc('prx_list', arg('own')).then(function (a) { add('own', a); }, function () { }));
@@ -12460,7 +12913,7 @@ function prxLoad() {
     return Promise.all(jobs).then(function () {
       PRX.since = since; PRX.idx = null; PRX.at = Date.now();
       if (!ok && jobs.length) { PRX.st = 3; PRX.errAt = Date.now(); return; }       // STEP 143 not run yet: tried again after 10 minutes
-      PRX.st = 2; bpIdb('put', key, { v: 1, m: PRX.m, since: since });
+      PRX.st = 2; bpIdb('put', key, { v: 2, m: PRX.m, since: since });
     });
   }).catch(function () { PRX.st = 3; PRX.errAt = Date.now(); });
   return PRX.p;
@@ -12470,7 +12923,7 @@ function prxSave(XR) {                       // -> Promise {n, note}
   XR.forEach(function (x) {
     var id = 'own';
     if (isSe) { var mw = seWsMatch(x.w); id = mw === null ? null : SE.map[mw]; if (id == null || !SE.byId[id] || !SE.byId[id].perms || !SE.byId[id].perms.paste) return; }
-    (groups[id] || (groups[id] = [])).push({ p: x.p, t: x.t, g: x.g, f: x.f, e: x.e });
+    (groups[id] || (groups[id] = [])).push({ p: x.p, t: x.t, g: x.g, f: x.f, e: x.e, gp: x.gp || '', gu: x.gu || '', c: x.c || '', r: x.r || '', l: x.l || '', dd: x.dd || '' });
   });
   return Promise.all(Object.keys(groups).map(function (id) {
     var L = groups[id], parts = []; for (var i = 0; i < L.length; i += 2000) parts.push(L.slice(i, i + 2000));
