@@ -3284,7 +3284,7 @@ function enter(user, again) {
       showApp(); initDates(); DROWS = []; $('dt').innerHTML = ''; fillWs(); DRV = []; drvLoad(true);
       var ok = allowedTabs(); document.querySelectorAll('nav:not(#mrnav) button').forEach(function (b) { b.classList.toggle('hide', ok.indexOf(b.dataset.t) < 0); });
       var dv = ok.indexOf('drv') >= 0, dd = ok.indexOf('data') >= 0; $('tdrv').classList.toggle('hide', !dv || dd); $('ddrv').classList.toggle('hide', !(dv && dd)); $('drvbk').classList.toggle('hide', !(dv && dd));   // Drivers live in the Data Sheet (an icon on top); its own tab only for a user who has no Data Sheet
-      var first = ok[0] || 'sum'; showTab(first); setTimeout(function () { if (typeof jeSweep === 'function') jeSweep(); }, 120000);
+      var first = ok[0] || 'sum'; showTab(first); try { var ut = sessionStorage.getItem('tt_upd_tab'); if (ut) { sessionStorage.removeItem('tt_upd_tab'); setTimeout(function () { var ub = document.querySelector('nav button[data-t="' + ut + '"]'); if (ub && ub.offsetParent !== null && ut !== first) ub.click(); }, 300); } } catch (e) { } setTimeout(function () { if (typeof jeSweep === 'function') jeSweep(); }, 120000);
       if (ME.must) openPw(true);
       if (typeof mrAfterLogin === 'function') mrAfterLogin();
       if (first === 'sum') loadSummary(); else if (first === 'adm') admLoad(); else if (first === 'drv') drvLoad(); else if (first === 'emg') emgLoad(); else loadData();
@@ -10586,6 +10586,41 @@ function homeFit() {
 }
 window.addEventListener('resize', homeFit); window.addEventListener('load', function () { setTimeout(homeFit, 50); });
 new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+</script>
+<script id="auto-update">
+/* AUTO UPDATE: no one has to close and reopen the app after a new version is put on GitHub.  Every 10 minutes (and when the app is shown again)
+   it reads sw.js (about 1 KB) and compares its version name with this page's.  A newer version is loaded by itself, but only at a SAFE moment:
+   no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
+   counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
+(function () {
+  var MINE = 'tt-mr238', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
+  function check() {
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+    fetch('sw.js?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = /CACHE\s*=\s*["']([^"']+)["']/.exec(t || ''); if (!m || m[1] === MINE) return;
+      NEW = m[1]; try { if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function (g) { if (g) g.update(); }).catch(function () { }); } catch (e) { }
+      safe();
+    }).catch(function () { });
+  }
+  function busyNow() {
+    try { if (typeof dirtyN === 'function' && dirtyN() > 0) return 1; } catch (e) { }
+    if (document.querySelector('.ov:not(.hide)')) return 1;
+    var a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && document.hasFocus()) return 1;
+    if (typeof ME === 'undefined' || !ME) return 0;          // on the login page: safe
+    return Date.now() - idle < 18e4 ? 1 : 0;
+  }
+  function safe() {
+    if (!NEW) return;
+    try { var t = JSON.parse(sessionStorage.getItem(TRY) || 'null'); if (t && t.v === NEW && Date.now() - t.at < 18e5) return; } catch (e) { }
+    if (busyNow()) return;
+    try { sessionStorage.setItem(TRY, JSON.stringify({ v: NEW, at: Date.now() })); if (typeof CURTAB !== 'undefined' && CURTAB) sessionStorage.setItem('tt_upd_tab', CURTAB); } catch (e) { }
+    location.reload();
+  }
+  setTimeout(check, 6e4); setInterval(check, 6e5); setInterval(safe, 6e4);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (NEW) safe(); else check(); } });
+  window.ttUpd = { check: check, safe: safe, st: function () { return { mine: MINE, nw: NEW, idle: Date.now() - idle }; }, _idle: function (v) { idle = v; } };
+})();
 </script>
 <script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 /* =====================  SE WORKSHOP  =====================
