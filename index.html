@@ -3003,7 +3003,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr237</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr238</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -3336,7 +3336,7 @@ $('lbtn').onclick = function () {
 /* Logout / a blocked or expired login signs out ONLY this device (scope local): the same ID stays logged in on the other phones / computers.
    Only a password change logs out every device. */
 function doLogout(expired) {
-  if (TT_RETRY) { clearTimeout(TT_RETRY); TT_RETRY = null; } cclear(); SB.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () { showLogin(expired ? 'Your session has expired. Please log in again.' : ''); });
+  if (TT_RETRY) { clearTimeout(TT_RETRY); TT_RETRY = null; } cclear(); try { if (typeof DTR !== 'undefined') { DTR.tried = {}; DTR.map = {}; DTR.ov = {}; if (typeof dtrClearSaved === 'function') dtrClearSaved(); } } catch (e) { } SB.auth.signOut({ scope: 'local' }).catch(function () {}).then(function () { showLogin(expired ? 'Your session has expired. Please log in again.' : ''); });
 }
 $('bout').onclick = function () { doLogout(false); };
 
@@ -3433,7 +3433,7 @@ $('brf').onclick = function () {
   try { cclear(); } catch (e) { }
   SKEY = ''; SUM = null; CMP = null; PROTC = {};
   try { CMPC = {}; } catch (e) { } try { DTPX = null; } catch (e) { } try { SIRX.t = 0; } catch (e) { }
-  try { if (typeof DTR !== 'undefined' && DTR) { DTR.tried = {}; DTR.map = {}; DTR.at = 0; DTR.full = null; } } catch (e) { }
+  try { if (typeof DTR !== 'undefined' && DTR) { Object.keys(DTR.tried).forEach(function (k) { if (!(DTR.map[k] && dtrIsCl(DTR.map[k]))) { delete DTR.tried[k]; delete DTR.map[k]; delete DTR.ov[k]; } }); DTR.at = 0; DTR.full = null; if (typeof dtrSave === 'function') dtrSave(); } } catch (e) { }
   var t = CURTAB, nb = document.querySelector('nav button[data-t="' + t + '"]');
   if (t === 'sum') return loadSummary(true);
   try { BPH.st = 0; BP.cache = {}; BPD.st = 0; BPN.st = 0; PRX.st = 0; BPA.st = 0; } catch (e) { }
@@ -4020,6 +4020,7 @@ function drawData() {
   });
   $('dt').innerHTML = h + '</tbody>';
   var ix0 = $('dt').querySelector('tbody td.ix'), cs0 = ix0 && getComputedStyle(ix0); $('dt').style.setProperty('--stkl', (cs0 && cs0.position === 'sticky' && cs0.left !== 'auto' ? ix0.offsetWidth : 0) + 'px');      // PLACE OF DAMAGE stays on the left (after the # column when that one stays too)
+  DSHOWN = shown; if (typeof dtrAuto === 'function') dtrAuto();
   $('dmore').classList.toggle('hide', vis.length <= DSHOW); $('dmore').textContent = 'Show more (' + DSHOW + ' of ' + vis.length + ' shown)';
   $('dcnt').textContent = vis.filter(function (ri) { return !isBlankNew(DROWS[ri]); }).length + ' records' + (DTOTAL > DROWS.length ? ' (newest ' + DROWS.length + ' of ' + DTOTAL + ' loaded)' : '');
   $('dsave').classList.toggle('hide', !canWrite()); $('dpaste').classList.toggle('hide', !canPaste());
@@ -4253,6 +4254,18 @@ var DTPX = null;
 function dtrPrExtra() {
   if (typeof dtrConf !== 'function' || !dtrConf()) return Promise.resolve({});
   if (DTPX && Date.now() - DTPX.at < 3e5) return Promise.resolve(DTPX.m);
+  /* less download: ask only the time the SAP PR data was last uploaded (a few bytes); the full data again only when it changed (kept on this device) */
+  var ik = 'dtpx_' + dtrConf().u;
+  return dtrFetch('dt_kv?select=t&k=eq.dt_pr').then(function (a) {
+    var t = a && a[0] ? String(a[0].t) : '';
+    if (DTPX && DTPX.t === t) { DTPX.at = Date.now(); return DTPX.m; }
+    return bpIdb('get', ik).then(function (o) {
+      if (o && o.t === t && o.m) { DTPX = { at: Date.now(), t: t, m: o.m }; return o.m; }
+      return dtrPrFull(t, ik);
+    });
+  }).catch(function () { return {}; });
+}
+function dtrPrFull(t, ik) {
   return dtrFetch('dt_kv?select=v&k=eq.dt_pr').then(function (a) {
     var rows = (a && a[0] && a[0].v && a[0].v.rows) || [], M = {};
     rows.forEach(function (r) {
@@ -4261,8 +4274,8 @@ function dtrPrExtra() {
       if (d && !isNaN(d) && (d.getHours() || d.getMinutes() || d.getSeconds())) t = p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
       M[p] = [t, r.o ? 'OPEN' : 'CLOSE', String(r.fl || '')];
     });
-    DTPX = { at: Date.now(), m: M }; return M;
-  }).catch(function () { return {}; });
+    DTPX = { at: Date.now(), t: t, m: M }; if (t) bpIdb('put', ik, { t: t, m: M }); return M;
+  });
 }
 $('dpr').onclick = function () {
   var v = DROWS.filter(function (r) { return r.k; }); if (!v.length) return msg('dmsg', 'Nothing to print.', 'info');
@@ -11842,7 +11855,7 @@ html body #dt tr.sel td.rn::after{content:none!important}
    without it the last 45 days of reports are read directly.  Works the same for an Admin, a JE and the SE Workshop (rows of all divisions). */
 var DTCAT = ['PR NOT RECEIVED', 'PR RECEIVED BUT DT YET TO BE ISSUED', 'DT ISSUED BUT YET TO BE INSTALLED', 'DT INSTALLED BUT COMPLAINT NOT CLOSED', 'DT NOT DAMAGE / REPAIRED AT SITE', 'REPEATED CASE'];
 var DTNOTDMG = /\b(NOT|NO|NAHI|NAHIN)\W*(BEEN\W*)?(DAMAG|BURN)|\bUN\W*DAMAG|(REPAIR|THEEK|SUDHAR)\w*\W*(AT|ON|IN|PAR|PE)?\W*(THE\W*)?SITE|\bSITE\W*(PAR|PE|ON|AT)?\W*(REPAIR|THEEK|SUDHAR)|ON\W*SITE\W*(REPAIR|FIX)/i;
-var DTR = { map: {}, tried: {}, ov: {}, at: 0, err: '', mode: '', full: null };
+var DTR = { map: {}, tried: {}, ov: {}, inf: {}, at: 0, err: '', mode: '', full: null, ld: null };
 function dtrConf() { var u = String(window.DT_SB_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, ''), k = String(window.DT_SB_KEY || '').trim(); return /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u) && k.length > 20 && !/secret|service_role/i.test(k) ? { u: u, k: k } : null; }
 function dtrOn() { return !!dtrConf(); }
 function dtrKey(s) {           // the same key as the DT app (cands()[0]): PU taken off, O->0, I/L->1, 11 digits
@@ -11879,10 +11892,59 @@ function dtrFull() {
 }
 function dtrPrep(only) {           // only = a list of keys (Wrong complaint summary); none = the rows of the Data Sheet
   if (!dtrOn()) return Promise.resolve();
-  var need = {}, list = [], add = function (k) { if (k && !need[k]) { need[k] = 1; if (!DTR.tried[k] || Date.now() - DTR.at > 3e5) list.push(k); } };
-  if (only) only.forEach(add); else DROWS.forEach(function (r) { if (r.k) add(dtrKey(r.c[7])); });
+  return dtrLd().then(function () { var v = dtrVer(); return only ? dtrPrep2(only) : v.then(function () { return dtrPrep2(only); }); });      // a paste (only) does not wait for the check
+}
+/* Fewer reads of the DT report server (its free egress): (1) each complaint is kept until the DT report app UPLOADS something new (a 1912 report
+   day or a workshop status): TF-Tracker asks only the time of the last upload (a few bytes, at most once a minute) and asks the complaints again only
+   when that time changed. CLOSED complaints are kept 24 hours. If that time cannot be read, the old way: others again after 30 minutes; (2) kept on this device (IndexedDB) so a reload / reopening does not ask again; (3) the Data Sheet asks only for the rows
+   that are shown (1500 a page, "Show more" asks for the next page); (4) a key that is already being asked is not asked twice. */
+var DTR_TTL_CL = 864e5, DTR_TTL = 18e5;
+function dtrFresh(k) { var t = DTR.tried[k]; if (!t) return false; if (DTR.map[k] && dtrIsCl(DTR.map[k])) return Date.now() - t < DTR_TTL_CL; return DTR.ver ? t > (DTR.stale || 0) : Date.now() - t < DTR_TTL; }
+function dtrVer() {              // the time of the last upload of a 1912 report day / workshop status in the DT report app
+  if (DTR.vp) return DTR.vp;
+  if (DTR.vchk && Date.now() - DTR.vchk < 6e4) return Promise.resolve();
+  DTR.vchk = Date.now();
+  return (DTR.vp = dtrFetch('dt_kv?select=t&or=(k.like.dt_r_*,k.eq.dt_dp_x)&order=t.desc&limit=1').then(function (a) {
+    var t = a && a[0] && a[0].t != null ? String(a[0].t) : '';
+    if (!t) { DTR.ver = ''; return; }
+    if (DTR.ver !== t) { if (DTR.ver || DTR.sver !== t) DTR.stale = Date.now(); DTR.ver = t; DTR.sver = t; dtrSave(); }
+  }).catch(function () { DTR.ver = ''; }).then(function () { DTR.vp = null; }));
+}
+function dtrIdbKey() { var C = dtrConf(); return C ? 'dtr_' + C.u : ''; }
+function dtrLd() {
+  if (DTR.ld) return DTR.ld;
+  var ik = dtrIdbKey(); if (!ik || typeof bpIdb !== 'function') return (DTR.ld = Promise.resolve());
+  return (DTR.ld = bpIdb('get', ik).then(function (o) {
+    if (!o || o.v !== 1 || !o.tried) return;
+    DTR.sver = o.ver || ''; if (o.stale) DTR.stale = Math.max(DTR.stale || 0, o.stale);
+    Object.keys(o.tried).forEach(function (k) { if (DTR.tried[k]) return; var t = o.tried[k], c = o.map[k]; if (Date.now() - t < (c && dtrIsCl(c) ? DTR_TTL_CL : o.ver ? DTR_TTL_CL : DTR_TTL)) { DTR.tried[k] = t; if (c) DTR.map[k] = c; if (o.ov && o.ov[k] != null) DTR.ov[k] = o.ov[k]; } });
+    DTR.at = Date.now();
+  }).catch(function () { }));
+}
+function dtrSave() {
+  clearTimeout(dtrSave.t); dtrSave.t = setTimeout(function () {
+    var ik = dtrIdbKey(); if (!ik || typeof bpIdb !== 'function') return;
+    var tr = {}, mp = {}, ov = {}; Object.keys(DTR.tried).forEach(function (k) { if (!dtrFresh(k)) return; tr[k] = DTR.tried[k]; if (DTR.map[k]) mp[k] = DTR.map[k]; if (DTR.ov[k] != null) ov[k] = DTR.ov[k]; });
+    bpIdb('put', ik, { v: 1, tried: tr, map: mp, ov: ov, ver: DTR.sver || '', stale: DTR.stale || 0 });
+  }, 3000);
+}
+function dtrClearSaved() { var ik = dtrIdbKey(); DTR.ld = null; DTR.ver = DTR.sver = ''; DTR.stale = 0; DTR.vchk = 0; if (ik && typeof bpIdb === 'function') bpIdb('put', ik, null); }
+var DSHOWN = null;
+function dtrAuto() {             // after the Data Sheet is drawn: ask for the shown rows that are not known yet, then draw again
+  if (!dtrOn() || DTR.err || dtrAuto.b || document.hidden || !DSHOWN) return;
+  var miss = function () { return DSHOWN.some(function (ri) { var r = DROWS[ri], k = r && r.k ? dtrKey(r.c[7]) : ''; return k && !dtrFresh(k) && !DTR.inf[k]; }); };
+  if (!miss() && DTR.vchk && Date.now() - DTR.vchk < 6e4) return;
+  var at0 = DTR.at; dtrAuto.b = 1; setTimeout(function () {
+    dtrLd().then(dtrVer).then(function () { if (!miss()) { dtrAuto.b = 0; if (DTR.at !== at0) drawData(); return; } return dtrPrep().then(function () { dtrAuto.b = 0; if (!DTR.err) drawData(); }); }).catch(function () { dtrAuto.b = 0; });
+  }, 300);
+}
+function dtrPrep2(only) {
+  var need = {}, list = [], add = function (k) { if (k && !need[k]) { need[k] = 1; if (!dtrFresh(k) && !DTR.inf[k]) list.push(k); } };
+  if (only) only.forEach(add); else (DSHOWN || DROWS.map(function (r, i) { return i; })).forEach(function (ri) { var r = DROWS[ri]; if (r && r.k) add(dtrKey(r.c[7])); });
   if (!list.length) return Promise.resolve();
-  var done = function (keys, map, ov) { keys.forEach(function (k) { DTR.tried[k] = 1; if (map[k]) DTR.map[k] = map[k]; else delete DTR.map[k]; }); if (ov) DTR.ov = ov; DTR.at = Date.now(); DTR.err = ''; };
+  list.forEach(function (k) { DTR.inf[k] = 1; });
+  var free = function () { list.forEach(function (k) { delete DTR.inf[k]; }); };
+  var done = function (keys, map, ov) { var now = Date.now(); keys.forEach(function (k) { DTR.tried[k] = now; delete DTR.ov[k]; if (map[k]) DTR.map[k] = map[k]; else delete DTR.map[k]; }); if (ov) Object.keys(ov).forEach(function (k) { if (need[k] || keys.indexOf(k) >= 0) DTR.ov[k] = ov[k]; }); DTR.at = now; DTR.err = ''; dtrSave(); };
   var viaFn = function () {
     var parts = []; for (var i = 0; i < list.length; i += 800) parts.push(list.slice(i, i + 800));
     return Promise.all(parts.map(function (p) { return dtrFetch('rpc/dt_lookup', { p_keys: p }); })).then(function (a) {
@@ -11892,7 +11954,7 @@ function dtrPrep(only) {           // only = a list of keys (Wrong complaint sum
   };
   var viaFull = function () { return dtrFull().then(function (F) { DTR.mode = 'full'; done(list, F.map, F.ov); }); };
   return (DTR.mode === 'full' ? viaFull() : viaFn().catch(function (e) { if (e.status === 404 || /dt_lookup|Could not find|schema cache|PGRST202/i.test(e.message + ' ' + (e.code || ''))) return viaFull(); throw e; }))
-    .catch(function (e) { DTR.err = e.message || 'failed'; if (only) return; try { dstat('Complaint status not loaded (DT report: ' + DTR.err + ')', 'bad'); } catch (x) { } });
+    .then(free, function (e) { free(); DTR.err = e.message || 'failed'; if (only) return; try { dstat('Complaint status not loaded (DT report: ' + DTR.err + ')', 'bad'); } catch (x) { } });
 }
 function dtrCls(t) { return t === 'COMPLAINT CLOSED' ? 'ok' : t === DTCAT[3] ? 'am' : t === DTCAT[2] ? 'bl' : t === DTCAT[1] || t === DTCAT[0] ? 'rd' : 'gr'; }
 function dtrStatus(r) {              // -> {t, cl, ovr} or null (not looked up yet)
