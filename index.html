@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr241</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr242</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -10598,7 +10598,10 @@ new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.
 </script>
 <style id="rpt-css">
 /* the 4 new reports (STEP 147): same cards / tables as the other reports */
-.rptt td.l{text-align:left!important}.rptt td.l:first-child{white-space:nowrap}
+.rptt td.l{text-align:left!important}
+.rptt thead th{white-space:normal!important;line-height:1.15!important;padding:6px 4px!important;font-size:11px!important;vertical-align:middle}
+.rptt th.pc{width:62px;min-width:56px;max-width:70px}.rptt th.n{width:58px;min-width:50px}
+.rptt td{padding:4px 5px!important;white-space:nowrap}.rptt td.l:first-child{white-space:nowrap}
 .rptt tr.rz td{background:#fff2cc!important;font-weight:700!important;color:#111!important}
 .rptt tr.rc td{background:#eaf3ff!important;font-weight:700!important;color:#1e3a8a!important}
 .rptt tr.t td{background:#eef2ff!important;font-weight:800!important}
@@ -10727,7 +10730,7 @@ function rptIG(D, S, since) {
   var by = RPT.st.by;
   if (RPT.st.view === 'day') {
     var M = {}; D.id.forEach(function (r) { M[r[0]] = rptSum(M[r[0]] || [0, 0, 0, 0], r.slice(2)); });
-    var T = [0, 0, 0, 0], h = '<table class="mkt rptt"><thead><tr><th>DATE</th><th>INDENT</th><th>GATE PASS</th><th>EQUIPMENT NO.</th><th>UGP</th><th>INDENT VS GATE PASS</th><th>INDENT VS EQUIP. NO.</th><th>UGP %</th></tr></thead><tbody>';
+    var T = [0, 0, 0, 0], h = '<table class="mkt rptt"><thead><tr><th>DATE</th><th class="n">INDENT</th><th class="n">GATE PASS</th><th class="n">EQUIP. NO.</th><th class="n">UGP</th><th class="pc">INDENT VS GATE PASS %</th><th class="pc">INDENT VS EQUIP. NO. %</th><th class="pc">UGP %</th></tr></thead><tbody>';
     Object.keys(M).sort().forEach(function (d) { var v = M[d]; T = rptSum(T, v); h += '<tr><td>' + esc(d.split('-').reverse().join('.')) + '</td><td>' + rptN(v[0]) + '</td><td>' + rptN(v[1]) + '</td><td>' + rptN(v[2]) + '</td><td>' + rptN(v[3]) + '</td><td>' + rptP(v[1], v[0]) + '</td><td>' + rptP(v[2], v[0]) + '</td><td>' + rptP(v[3], v[0]) + '</td></tr>'; });
     h += '<tr class="t"><td>TOTAL</td><td>' + rptN(T[0]) + '</td><td>' + rptN(T[1]) + '</td><td>' + rptN(T[2]) + '</td><td>' + rptN(T[3]) + '</td><td>' + rptP(T[1], T[0]) + '</td><td>' + rptP(T[2], T[0]) + '</td><td>' + rptP(T[3], T[0]) + '</td></tr></tbody></table>';
     return rptCard('Indent vs Gate Pass vs Equipment No. - day-wise, ' + RPT.f + ' to ' + RPT.t, h, 'UGP = PR received with Guarantee Period status YES. Equipment No. is counted from 01.09.2026. Only EWC workshops.');
@@ -10737,13 +10740,13 @@ function rptIG(D, S, since) {
   S.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: [0, 0, 0, 0, 0, 0, 0, 0] }); o.v = rptSum(o.v, [0, 0, 0, 0].concat(r.slice(2))); });
   var items = Object.keys(it).map(function (k) { return it[k]; }), zv = by === 'Zone';
   var L = rptGroup(items, zv ? 'Workshop' : by, wz, 8), cols = zv ? ['ZONE / WORKSHOP'] : rptCols(by), T = [0, 0, 0, 0, 0, 0, 0, 0];
-  var h = '<table class="mkt rptt"><thead><tr>' + cols.map(function (c) { return '<th rowspan="2">' + c + '</th>'; }).join('') + '<th colspan="7">' + esc(RPT.f) + ' TO ' + esc(RPT.t) + '</th><th colspan="5">SINCE ' + esc(since) + '</th></tr><tr><th>INDENT</th><th>GATE PASS</th><th>EQUIP. NO.</th><th>UGP</th><th>INDENT VS GATE PASS</th><th>INDENT VS EQUIP. NO.</th><th>UGP %</th><th>INDENT</th><th>GATE PASS</th><th>EQUIP. NO.</th><th>UGP</th><th>UGP %</th></tr></thead><tbody>';
+  var h = '<table class="mkt rptt"><thead><tr>' + cols.map(function (c) { return '<th rowspan="2">' + c + '</th>'; }).join('') + '<th colspan="7">' + esc(RPT.f) + ' TO ' + esc(RPT.t) + '</th><th colspan="7">SINCE ' + esc(since) + '</th></tr><tr>' + [0, 1].map(function () { return '<th class="n">INDENT</th><th class="n">GATE PASS</th><th class="n">EQUIP. NO.</th><th class="n">UGP</th><th class="pc">INDENT VS GATE PASS %</th><th class="pc">INDENT VS EQUIP. NO. %</th><th class="pc">UGP %</th>'; }).join('') + '</tr></thead><tbody>';
   L.forEach(function (o) {
     var v = o.v; if (o.k === 'z') T = rptSum(T, v);
     h += '<tr class="' + rptCls(o.k) + '">' + (zv ? rptLab(o, 'Workshop') : rptLab(o, by)) + '<td>' + rptN(v[0]) + '</td><td>' + rptN(v[1]) + '</td><td>' + rptN(v[2]) + '</td><td>' + rptLk(v[3], 'ug', o) + '</td><td>' + rptP(v[1], v[0]) + '</td><td>' + rptP(v[2], v[0]) + '</td><td>' + rptP(v[3], v[0]) +
-      '</td><td>' + rptN(v[4]) + '</td><td>' + rptN(v[5]) + '</td><td>' + rptN(v[6]) + '</td><td>' + rptLk(v[7], 'ugs', o) + '</td><td>' + rptP(v[7], v[4]) + '</td></tr>';
+      '</td><td>' + rptN(v[4]) + '</td><td>' + rptN(v[5]) + '</td><td>' + rptN(v[6]) + '</td><td>' + rptLk(v[7], 'ugs', o) + '</td><td>' + rptP(v[5], v[4]) + '</td><td>' + rptP(v[6], v[4]) + '</td><td>' + rptP(v[7], v[4]) + '</td></tr>';
   });
-  h += '<tr class="t">' + rptTotLab(cols.length) + '<td>' + rptN(T[0]) + '</td><td>' + rptN(T[1]) + '</td><td>' + rptN(T[2]) + '</td><td>' + rptN(T[3]) + '</td><td>' + rptP(T[1], T[0]) + '</td><td>' + rptP(T[2], T[0]) + '</td><td>' + rptP(T[3], T[0]) + '</td><td>' + rptN(T[4]) + '</td><td>' + rptN(T[5]) + '</td><td>' + rptN(T[6]) + '</td><td>' + rptN(T[7]) + '</td><td>' + rptP(T[7], T[4]) + '</td></tr></tbody></table>';
+  h += '<tr class="t">' + rptTotLab(cols.length) + '<td>' + rptN(T[0]) + '</td><td>' + rptN(T[1]) + '</td><td>' + rptN(T[2]) + '</td><td>' + rptN(T[3]) + '</td><td>' + rptP(T[1], T[0]) + '</td><td>' + rptP(T[2], T[0]) + '</td><td>' + rptP(T[3], T[0]) + '</td><td>' + rptN(T[4]) + '</td><td>' + rptN(T[5]) + '</td><td>' + rptN(T[6]) + '</td><td>' + rptN(T[7]) + '</td><td>' + rptP(T[5], T[4]) + '</td><td>' + rptP(T[6], T[4]) + '</td><td>' + rptP(T[7], T[4]) + '</td></tr></tbody></table>';
   return rptCard('Indent vs Gate Pass vs Equipment No. (' + by + '-wise)', h, 'UGP = PR received with Guarantee Period status YES. Equipment No. is counted from 01.09.2026. Only EWC workshops. A blue number opens the list of those PRs.');
 }
 function rptCls(k) { return k === 'z' ? 'rz' : k === 'c' ? 'rc' : ''; }
@@ -11097,7 +11100,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr241', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr242', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
