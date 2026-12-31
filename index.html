@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr239</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr241</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -10912,7 +10912,8 @@ function uplOpen() {
     '<div><label>SAP report files (.xlsx / .csv)</label><input type="file" id="upf" accept=".xlsx,.csv" multiple></div><button class="btn" id="upgo" type="button">Read files</button><button class="btn hide" id="upsv" type="button">Save</button></div>' +
     '<div class="muted" style="font-size:12.5px;line-height:1.5;margin-top:6px">One time only. Choose the SAP indent reports (for example up to November and December). Nothing is saved until you check the numbers and press <b>Save</b>.<br>' +
     'PRs already in the app: only the SAP values are added (gate pass, guarantee, category, reason, load, date of damage, functional location, equipment no.). PRs not in the app are added; if their PR date is before <b>01.12.2026</b>, the empty issue / replacement / return dates get the PR date and firm / driver get <b>OLD PR</b>, so they are not pending. Nothing already entered is changed. Safe to run again.</div></div>' +
-    '<div id="upmsg"></div><div id="upout"></div>';
+    '<div id="upq"></div><div id="upmsg"></div><div id="upout"></div>';
+  uplQShow(); setTimeout(function () { uplRetry(); }, 300);
 }
 function uplTxt(v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim(); }
 /* read one .xlsx row by row: onRow(cells[]) for every row of the first sheet that has the PR heading (or the first sheet) */
@@ -10984,9 +10985,11 @@ function uplCheck(L) {
   return Promise.all(Object.keys(G).map(function (id) {
     var L2 = G[id], prs = L2.map(function (o) { return o.r[8]; }), parts = [], have = {};
     for (var i = 0; i < prs.length; i += 15000) parts.push(prs.slice(i, i + 15000));
+    var nm = id === 'own' ? (ME.div || 'This division') : (SE.byId[id].label || SE.byId[id].name || SE.byId[id].code);
     return parts.reduce(function (pr, p) { return pr.then(function () { return (id === 'own' ? rpc('pr_have', { p_prs: p }) : seCall(id, 'pr_have', { p_prs: p })).then(function (a) { (a || []).forEach(function (x) { have[x] = 1; }); }); }); }, Promise.resolve())
-      .then(function () { return { id: id, name: id === 'own' ? (ME.div || 'This division') : (SE.byId[id].label || SE.byId[id].name || SE.byId[id].code), rows: L2, have: have }; });
-  })).then(function (srv) { return { srv: srv, skip: skip }; });
+      .then(function () { return { id: id, name: nm, rows: L2, have: have }; },
+        function (e) { return { id: id, name: nm, rows: L2, have: {}, err: rptNeedSql(e) ? 'this server needs the new SQL (ALL NEW - STEP 143 to 147) once - nothing is saved there until then' : String(e.message || e) }; });     // one server not ready: the others go on
+  })).then(function (srv) { return { srv: srv.filter(function (x) { return !x.err; }), bad: srv.filter(function (x) { return x.err; }), skip: skip }; });
 }
 function rpt_ewc_js(ws) { return !/^\s*(ESC\b|E\.?\s*S\.?\s*C\b|E\.\s*E\.|E\.?\s*T\.?\s*D\b|E\.?\s*W\.?\s*D\b)/i.test(String(ws || '')); }
 var UPL_CUT = '2026-12-01';
@@ -11000,14 +11003,15 @@ function uplPreview(res, bad) {
     T = rptSum(T, tot);
   });
   h += '<tr class="t"><td class="l" colspan="2">TOTAL</td>' + T.map(function (q) { return '<td>' + rptN(q) + '</td>'; }).join('') + '</tr></tbody></table></div>';
+  if (res.bad && res.bad.length) h += '<div class="msg err" style="margin-top:8px"><b>Not checked, will NOT be saved:</b><br>' + res.bad.map(function (x) { return esc(x.name) + ' (' + rptN(x.rows.length) + ' PRs): ' + esc(x.err); }).join('<br>') + '</div>';
   var sk = Object.keys(res.skip); if (sk.length || bad) h += '<div class="rptnote"><b>Skipped:</b> ' + (bad ? bad + ' row(s) without PR no / PR date; ' : '') + sk.map(function (k) { return esc(k) + ' (' + res.skip[k] + ')'; }).join('; ') + '</div>';
-  h += '<div class="rptnote">Press <b>Save</b> to save. Missing PRs are added first, then the SAP values of all PRs. It can take a few minutes; keep this page open.</div></div>';
-  $('upout').innerHTML = h; $('upsv').classList.toggle('hide', !T[0]); msg('upmsg', '');
+  h += '<div class="rptnote">Press <b>Save</b> to save. Missing PRs are added first, then the SAP values of all PRs. It can take a few minutes; keep this page open.' + (res.bad && res.bad.length ? ' The division servers in the red box are kept on this device and saved by themselves after they run the SQL.' : '') + '</div></div>';
+  $('upout').innerHTML = h; $('upsv').classList.toggle('hide', !T[0] && !(res.bad && res.bad.length)); msg('upmsg', '');
 }
-function uplSave() {
-  var R = UPL.rows; if (!R || UPL.busy) return; UPL.busy = true; var b = $('upsv'); busy(b, true, 'Saving...');
+/* save the PRs of some servers: missing PRs added (old ones filled), then the SAP values -> Promise {add, skip, x, notes} */
+function uplSaveSrv(list, say) {
   var done = { add: 0, skip: 0, x: 0, notes: [] }, XR = [];
-  R.srv.reduce(function (pr, s) {
+  return list.reduce(function (pr, s) {
     return pr.then(function () {
       var miss = s.rows.filter(function (o) { return !s.have[o.r[8]]; }).map(function (o) {
         var r = o.r.slice();
@@ -11018,25 +11022,72 @@ function uplSave() {
       var parts = []; for (var i = 0; i < miss.length; i += 1000) parts.push(miss.slice(i, i + 1000));
       return parts.reduce(function (p2_, part, pi) {
         return p2_.then(function () {
-          msg('upmsg', 'Adding missing PRs - ' + esc(s.name) + ': part ' + (pi + 1) + ' of ' + parts.length + '...', 'info');
+          if (say) say('Adding missing PRs - ' + esc(s.name) + ': part ' + (pi + 1) + ' of ' + parts.length + '...');
           var call = s.id === 'own' ? rpc('save_rows', { p_items: part }) : SE.cl[s.id].rpc('se_save_rows', { p_code: SE.byId[s.id].code, p_items: part }).then(function (q) { if (q.error) throw new Error(friendly(q.error)); return q.data; });
           return call.then(function (r) { done.add += +(r && r.added) || 0; done.skip += +(r && r.skipped) || 0; ((r && r.notes) || []).slice(0, 3).forEach(function (n) { if (done.notes.length < 6) done.notes.push(typeof n === 'string' ? n : JSON.stringify(n)); }); });
         });
       }, Promise.resolve()).catch(function (e) { done.notes.push(s.name + ': ' + (e.message || e)); });
     });
   }, Promise.resolve()).then(function () {
-    msg('upmsg', 'Saving the SAP values of ' + rptN(XR.length) + ' PRs...', 'info');
+    if (say) say('Saving the SAP values of ' + rptN(XR.length) + ' PRs...');
     return prxSave(XR).then(function (r) { done.x = r.n; if (r.note) done.notes.push(r.note); });
-  }).then(function () {
-    cclear(); RPT.c = {}; PRX.st = 0; PRX.since = null;
-    msg('upmsg', '<b>Done.</b> ' + rptN(done.add) + ' missing PR(s) added' + (done.skip ? ', ' + rptN(done.skip) + ' skipped' : '') + '; SAP values saved for ' + rptN(done.x) + ' PR(s).' + (done.notes.length ? '<br>' + done.notes.map(esc).join('<br>') : ''), done.notes.length ? 'info' : 'ok');
-    $('upsv').classList.add('hide'); UPL.rows = null;
+  }).then(function () { cclear(); RPT.c = {}; PRX.st = 0; PRX.since = null; return done; });
+}
+function uplSave() {
+  var R = UPL.rows; if (!R || UPL.busy) return; UPL.busy = true; var b = $('upsv'); busy(b, true, 'Saving...');
+  uplSaveSrv(R.srv, function (t) { msg('upmsg', t, 'info'); }).then(function (done) {
+    return uplQAdd(R.bad || []).then(function (nq) {
+      msg('upmsg', '<b>Done.</b> ' + rptN(done.add) + ' missing PR(s) added' + (done.skip ? ', ' + rptN(done.skip) + ' skipped' : '') + '; SAP values saved for ' + rptN(done.x) + ' PR(s).' + (done.notes.length ? '<br>' + done.notes.map(esc).join('<br>') : '') +
+        (nq ? '<br><b>Kept on this device for ' + nq + ' division server(s) that still need the SQL</b> - they are saved by themselves as soon as that server has run the SQL (open TF-Tracker on this device as SE).' : ''), done.notes.length ? 'info' : 'ok');
+      $('upsv').classList.add('hide'); UPL.rows = null; uplQShow();
+    });
   }).catch(function (e) { msg('upmsg', esc(e.message || e), 'err'); }).then(function () { UPL.busy = false; busy(b, false); });
 }
+/* ---- servers that were not ready (no SQL STEP 147 yet): their part waits on this device and is saved by itself later ---- */
+function uplQKey() { return 'uplq_' + (ME && (ME.id || ME.login) || ''); }
+function uplQAdd(bad) {
+  if (!bad.length) return Promise.resolve(0);
+  return bpIdb('get', uplQKey()).then(function (q) {
+    q = (q && q.v === 1 && q.s) ? q : { v: 1, s: {} };
+    bad.forEach(function (x) { var o = q.s[x.id] || (q.s[x.id] = { name: x.name, rows: {} }); x.rows.forEach(function (r) { o.rows[r.r[8]] = r; }); o.name = x.name; o.at = Date.now(); });
+    return bpIdb('put', uplQKey(), q).then(function () { return Object.keys(q.s).length; });
+  });
+}
+function uplQShow() {
+  var box = $('upq'); if (!box) return;
+  bpIdb('get', uplQKey()).then(function (q) {
+    var ids = q && q.s ? Object.keys(q.s) : [];
+    box.innerHTML = ids.length ? '<div class="msg info"><b>Waiting on this device</b> (saved by themselves when the server has run the SQL ALL NEW - STEP 143 to 147):<br>' + ids.map(function (id) { return esc(q.s[id].name) + ': ' + rptN(Object.keys(q.s[id].rows).length) + ' PRs'; }).join('<br>') + ' <button class="btn sec sm" type="button" id="upqgo">Try now</button></div>' : '';
+  });
+}
+function uplRetry(force) {
+  if (UPL.busy || UPL.retry || !ME || !rptCanUp()) return Promise.resolve();
+  if (!force && UPL.rtAt && Date.now() - UPL.rtAt < 6e5) return Promise.resolve();
+  UPL.rtAt = Date.now(); UPL.retry = true;
+  return bpIdb('get', uplQKey()).then(function (q) {
+    if (!q || !q.s || !Object.keys(q.s).length) return;
+    return Object.keys(q.s).reduce(function (pr, id) {
+      return pr.then(function () {
+        if (id !== 'own' && (typeof SE === 'undefined' || !SE.byId || !SE.byId[id] || !SE.cl[id])) return;
+        var e = q.s[id], rows = Object.keys(e.rows).map(function (k) { return e.rows[k]; }), prs = rows.map(function (o) { return o.r[8]; }), have = {}, parts = [];
+        for (var i = 0; i < prs.length; i += 15000) parts.push(prs.slice(i, i + 15000));
+        return parts.reduce(function (p, part) { return p.then(function () { return (id === 'own' ? rpc('pr_have', { p_prs: part }) : seCall(id, 'pr_have', { p_prs: part })).then(function (a) { (a || []).forEach(function (x) { have[x] = 1; }); }); }); }, Promise.resolve())
+          .then(function () {         // the server is ready now: save its part, then forget it
+            return uplSaveSrv([{ id: id, name: e.name, rows: rows, have: have }], null).then(function (d) {
+              delete q.s[id]; try { xbgSet('\u2714 Old SAP data of ' + e.name + ' saved: ' + rptN(d.add) + ' PR(s) added, SAP values of ' + rptN(d.x) + ' PR(s).', 'ok', 12000); } catch (x) { }
+            });
+          }, function () { });          // still not ready: try again later
+      });
+    }, Promise.resolve()).then(function () { return bpIdb('put', uplQKey(), q); });
+  }).catch(function () { }).then(function () { UPL.retry = false; uplQShow(); });
+}
+setTimeout(function () { uplRetry(); }, 90000);              // shortly after the app is opened (the SE servers are known by then)
+setInterval(function () { if (!document.hidden) uplRetry(); }, 9e5);
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t.closest || !$('rpupw') || !$('rpupw').contains(t)) return;
   if (t.closest('#upgo')) return uplRead();
   if (t.closest('#upsv')) return uplSave();
+  if (t.closest('#upqgo')) return uplRetry(true);
 });
 </script>
 
@@ -11046,7 +11097,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr239', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr241', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
