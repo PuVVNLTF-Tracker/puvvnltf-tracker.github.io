@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr246</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr247</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -10739,13 +10739,15 @@ function rptHas148(o) {          // have all division servers of row o run SQL S
   var no = RPT.no148 || {}, ew;
   if (o && o.ew) ew = Object.keys(o.ew);
   else if (RPT.st.area) ew = [RPT.st.area.indexOf('E|') === 0 ? RPT.st.area.slice(2) : rptEwd(RPT.st.area.slice(2))];
-  else return !Object.keys(no).length;
-  return ew.length > 0 && ew.every(function (e) { return !no[e]; });
+  else return Object.keys(RPT.wsE).some(function (w) { return !no[RPT.wsE[w]]; });
+  return ew.length > 0 && ew.some(function (e) { return !no[e]; });          // at least one server of the row can list (the list names the others)
 }
+function rptMiss148(o) { var no = RPT.no148 || {}, ew = o && o.ew ? Object.keys(o.ew) : Object.keys(no); if (!o || (!o.ew && o.k !== 't')) ew = Object.keys(no); return ew.filter(function (e) { return no[e]; }); }
 function rptLk(n, o, sp) {
   if (!n) return '0';
   if (RPT.v148 === false && !RPT_OLDK[sp.kind] && !rptHas148(o)) return rptN(n);          // that list needs SQL STEP 148 on the server(s) of this row
   var x = { k: o.k, z: o.z || '', ci: o.ci || '', dv: o.dv || '', ws: o.ws || '', by: RPT.st.by }; for (var q in sp) x[q] = sp[q];
+  if (RPT.v148 === false && !RPT_OLDK[sp.kind]) { var ms = rptMiss148(o); if (ms.length) x.miss = ms; }
   return '<a class="rlk" data-rl="' + esc(JSON.stringify(x)) + '">' + rptN(n) + '</a>';
 }
 function rptTotLab(n) { return '<td class="l" colspan="' + n + '">' + (RPT.st.area ? esc(RPT.st.area.slice(2)) + ' TOTAL' : ME && ME.role === 'se' ? 'PUVVNL TOTAL' : 'TOTAL') + '</td>'; }
@@ -11063,7 +11065,7 @@ function rptListOpen(o) {
   $('rptlx').onclick = function () { ov.classList.add('hide'); };
   rowsP.then(function (rows) {
     RPT.list = { t: title, head: head, rows: rows }; $('rptlt').textContent = title + ' (' + rows.length + ')';
-    $('rptlb').innerHTML = (rows.length >= 5000 && kind.charAt(0) !== 'r' ? '<div class="msg info">Only the first 5000 PRs are shown: choose a smaller period, or Show by Division / Workshop, and click a smaller number.</div>' : '') +
+    $('rptlb').innerHTML = (o.miss && o.miss.length ? '<div class="msg info">Not in this list yet: PRs of <b>' + o.miss.map(esc).join(', ') + '</b> (that server needs SQL STEP 148 once). So the list can be shorter than the number clicked.</div>' : '') + (rows.length >= 5000 && kind.charAt(0) !== 'r' ? '<div class="msg info">Only the first 5000 PRs are shown: choose a smaller period, or Show by Division / Workshop, and click a smaller number.</div>' : '') +
       (rows.length ? '<table class="mkt rptt"><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (typeof c === 'string' && c.length > 14 ? ' class="l"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<div class="msg info">No PR found.</div>');
   }).catch(function (e) { $('rptlb').innerHTML = '<div class="msg err">' + esc(e.message || e) + '</div>'; });
   $('rptlx2').onclick = function () { var l = RPT.list; if (!l || !l.rows.length) return; xlsxDownload(fileSafe(l.t.slice(0, 80)) + '.xlsx', [{ name: 'LIST', rows: [[{ v: l.t, s: 8 }].concat(l.head.slice(1).map(function () { return { v: '', s: 8 }; }))].concat([l.head.map(function (x) { return { v: x, s: 1 }; })]).concat(l.rows), merges: [[0, 0, 0, l.head.length - 1]], freeze: false }]); };
@@ -11319,7 +11321,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr246', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr247', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
