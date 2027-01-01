@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr244</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr245</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -10666,7 +10666,8 @@ function rptLoad(f, t) {
   var fromEq = rptIso(f) >= '2026-09-01';
   out.v148 = true;
   var add = function (j, ewd) {      // without SQL STEP 148: the equipment base is worked out here (a day from 01.09.2026 = all its PRs; a period from before 01.09.2026 = not known)
-    if (j) { (j.ig || []).forEach(function (r) { if (r.length < 7) { out.v148 = false; r.push(fromEq ? r[2] : 0); if (!fromEq) out.noEqb = true; } }); (j.id || []).forEach(function (r) { if (r.length < 7) { out.v148 = false; r.push(String(r[0]) >= '2026-09-01' ? r[2] : 0); } }); }
+    if (j) { var old = false; (j.ig || []).forEach(function (r) { if (r.length < 7) { old = true; r.push(fromEq ? r[2] : 0); if (!fromEq) out.noEqb = true; } }); (j.id || []).forEach(function (r) { if (r.length < 7) { old = true; r.push(String(r[0]) >= '2026-09-01' ? r[2] : 0); } });
+      if (old) { out.v148 = false; (out.no148 = out.no148 || []).push(ewd); } }
     ['ig', 'id', 'pt', 'ld', 'rp'].forEach(function (k) { out[k] = out[k].concat((j && j[k]) || []); }); out.nx += +(j && j.nx) || 0;
     ((j && j.ig) || []).concat((j && j.ld) || []).forEach(function (r) { if (!RPT.wsE[r[0]]) RPT.wsE[r[0]] = ewd; }); ((j && j.id) || []).forEach(function (r) { if (!RPT.wsE[r[1]]) RPT.wsE[r[1]] = ewd; }); };
   var arg = { p_from: rptIso(f), p_to: rptIso(t) };
@@ -10777,6 +10778,8 @@ function rptShow() {
     if (seq !== RPT.seq) return; var D = A[0]; RPT.v148 = A.every(function (x) { return !x || x.v148 !== false; });
     var a0 = RPT.st.area, ao = $('nwa'); if (ao) { ao.innerHTML = rptAreaOpts(); ao.value = a0; if (ao.value !== a0) { RPT.st.area = ''; } }
     var warn = []; if (D.errs.length) warn.push('Not loaded: ' + D.errs.map(esc).join(' | ') + (D.errs.some(rptNeedSql) ? ' - that server needs the new SQL once.' : ''));
+    var n148 = []; A.forEach(function (x) { ((x && x.no148) || []).forEach(function (e) { if (n148.indexOf(e) < 0) n148.push(e); }); });
+    if (n148.length) warn.push('Numbers open their list only when every server has SQL STEP 148. Still without it: <b>' + n148.map(esc).join(', ') + '</b> (UGP / above 60% / repeat lists work now).');
     if (D.nx) warn.push(rptN(D.nx) + ' PR(s) of this period have no SAP values yet (gate pass, guarantee, category, reason, load): paste the SAP report in the Data Sheet' + (rptCanUp() ? ', or use <b>Old SAP Data Upload</b> in Reports' : '') + '.');
     msg('nwmsg', warn.join('<br>'), warn.length ? 'info' : '');
     $('nwout').innerHTML = ana ? rptAna(k, D, A[1]) : k === 'ig' ? rptIG(D, A[1], since) : k === 'ptw' ? rptPTW(D) : k === 'ld' ? rptLD(D) : rptR15(D);
@@ -11096,7 +11099,7 @@ function rptPrint(pdf) {
 }
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t.closest || !$('rpnw') || !$('rpnw').contains(t)) return;
-  if (t.closest('#nwgo')) return rptShow();
+  if (t.closest('#nwgo')) { RPT.c = {}; return rptShow(); }          // Show = fresh data from the servers
   if (t.closest('#nwxl')) return rptExcel();
   if (t.closest('#nwpr')) return rptPrint(false);
   if (t.closest('#nwpdf')) return rptPrint(true);
@@ -11307,7 +11310,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr244', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr245', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
