@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr247</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr248</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -10598,11 +10598,11 @@ new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.
 </script>
 <style id="rpt-css">
 /* the new reports (STEP 147 / 148): same cards / tables as the other reports */
-.rptt{font-variant-numeric:tabular-nums}
+.rptt{font-variant-numeric:tabular-nums;width:auto!important;max-width:100%}
 .rptt thead th{white-space:normal!important;line-height:1.15!important;padding:5px 3px!important;font-size:10.5px!important;vertical-align:middle;position:sticky;z-index:2}
-.rptt th.pc{width:54px;min-width:48px;max-width:62px}.rptt th.n{width:54px;min-width:46px;max-width:64px}.rptt th.lc{min-width:70px;max-width:130px}.rptt th.dt{width:88px;min-width:84px}
-.rptt td{padding:3px 4px!important;white-space:nowrap}
-.rptt td.l{text-align:left!important;white-space:normal!important;min-width:70px;max-width:150px;line-height:1.2}
+.rptt th.pc{min-width:60px;max-width:78px}.rptt th.n{min-width:62px;max-width:86px}.rptt th.lc{min-width:90px;max-width:170px}.rptt th.dt{width:88px;min-width:84px}
+.rptt td{padding:4px 8px!important;white-space:nowrap;text-align:center}
+.rptt td.l{text-align:left!important;white-space:normal!important;min-width:90px;max-width:170px;line-height:1.2}
 .rptt tr.rz td{background:#fff2cc!important;font-weight:700!important;color:#111!important}
 .rptt tr.rc td{background:#eaf3ff!important;font-weight:700!important;color:#1e3a8a!important}
 .rptt tr.t td{background:#eef2ff!important;font-weight:800!important}
@@ -10633,7 +10633,7 @@ new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.
    Data: rpt_json of each server (SE: every division through its share). Show by Zone, Circle, Division (with circle + zone, circle total after its
    divisions), Workshop Division (EWD, with its workshops) or Workshop (each EWC under its own zone). Area: whole PUVVNL, one EWD or one workshop.
    Zone / circle / division come from the PUVVNL master (BPMD) by the division of the PR. Every number opens its list of PRs.
-   Each report also has an "Analysis Paper": the same period of the last financial year against this one, with graphs, lagging items marked.
+   Each report also has a "One Pager": the same period of last year against this one, for the rows of Show by / Area, key points, graphs, lagging items in red.
    + "Old SAP Data Upload": the SAP values of the PRs since 01.04.2026, and the missing PRs (filled so that old ones are not pending). */
 var RPT = { c: {}, st: { by: 'Zone', view: 'zw', cat: 'All', days: 15, area: '', tab: 'rep' }, k: '', wsE: {} };
 var RPT_DEF = {
@@ -10772,7 +10772,7 @@ function rptOpen(k) {
   $('rpnw').innerHTML = '<div class="card"><div class="bar sbar rpbk"><button class="btn sec sm" type="button" data-rpback>&#8249; Reports</button><b>' + esc(d.t) + '</b>' + dt('nwf', 'From', RPT.f) + dt('nwt', 'To', RPT.t) +
     sel('nwb', 'Show by', RPT_BY, st.by) + '<div><label>Area</label><select id="nwa" style="max-width:190px">' + rptAreaOpts() + '</select></div>' + extra +
     '<button class="btn" id="nwgo" type="button">Show</button><button class="btn sec" id="nwxl" type="button">&#11015; Excel</button><button class="btn sec" id="nwpr" type="button">Print</button><button class="btn sec" id="nwpdf" type="button">PDF</button></div></div>' +
-    '<div class="rpttabs"><button type="button" data-rtab="rep" class="' + (st.tab === 'rep' ? 'on' : '') + '">Report</button><button type="button" data-rtab="ana" class="' + (st.tab === 'ana' ? 'on' : '') + '">Analysis Paper (against last year)</button></div><div id="nwmsg"></div><div id="nwout"></div>';
+    '<div class="rpttabs"><button type="button" data-rtab="rep" class="' + (st.tab === 'rep' ? 'on' : '') + '">Report</button><button type="button" data-rtab="ana" class="' + (st.tab === 'ana' ? 'on' : '') + '">One Pager (against last year)</button></div><div id="nwmsg"></div><div id="nwout"></div>';
   rptShow();
 }
 function rptShow() {
@@ -10913,114 +10913,121 @@ function rptR15(D) {
   h += '<tr class="t">' + rptTotLab(cols) + '<td>' + rptLk(T[0], { k: 't' }, { kind: 'rg' }) + '</td><td>' + rptP(T[0], TD[0]) + '</td><td>' + rptLk(T[1], { k: 't' }, { kind: 'rp' }) + '</td><td>' + rptP(T[1], TD[1]) + '</td><td>' + rptLk(T[0] + T[1], { k: 't' }, { kind: 'ra' }) + '</td></tr></tbody></table>';
   return rptCard('DTs damaged again within ' + RPT.st.days + ' days on same plinth from ' + RPT.f + ' to ' + RPT.t + ' (' + rptByName(by) + '-wise)' + (RPT.st.area ? ' - ' + RPT.st.area.slice(2) : ''), h, 'Same plinth = same distribution division, same substation, same number in brackets in PLACE OF DAMAGE, same village name and same capacity (the functional location must also be the same when SAP gives it for both PRs). Damaged again 1 to ' + RPT.st.days + ' days after the previous one (Date of Damage). Only EWC workshops. A blue number opens the list of both PRs.');
 }
-/* ===================== ANALYSIS PAPER: this period against the same period of last year ===================== */
+/* ===================== ONE PAGER: this period against the same period of last year, for the rows chosen in "Show by" and "Area" ===================== */
 function rptPct(a, b) { return b ? (a - b) / b * 100 : null; }
-function rptChg(a, b, goodDown) { var c = rptPct(a, b); if (c == null) return '<span class="muted">-</span>'; var up = c > 0, bad = goodDown ? up : !up; return '<b style="color:' + (Math.abs(c) < 0.05 ? '#6b7280' : bad ? '#b91c1c' : '#15803d') + '">' + (up ? '+' : '') + c.toFixed(1) + '%</b>'; }
+function rptChg(a, b, goodDown) { var c = rptPct(a, b); if (c == null) return '-'; var up = c > 0, bad = goodDown ? up : !up; return '<b style="color:' + (Math.abs(c) < 0.05 ? '#6b7280' : bad ? '#b91c1c' : '#15803d') + '">' + (up ? '+' : '') + c.toFixed(1) + '%</b>'; }
 function rptKpi(lab, a, b, fmtf, goodDown, sub) { var c = rptPct(a, b); return '<div class="apk"><small>' + lab + '</small><b>' + fmtf(a) + '</b>' + (c == null ? '' : '<i class="' + ((goodDown ? c > 0 : c < 0) ? 'up' : 'dn') + '">' + (c > 0 ? '&#9650; +' : '&#9660; ') + c.toFixed(1) + '%</i>') + '<span>Last year: ' + fmtf(b) + (sub ? ' · ' + sub : '') + '</span></div>'; }
 function rptPctF(v) { return v == null ? '-' : v.toFixed(1) + '%'; }
-function rptChart(title, rows, opt) {   // rows [{lab, a, b}] ; opt {pct, target, targetAbove (bad above)}
+function rptChart(title, rows, opt) {   // rows [{lab, a, b}] ; opt {pct, target, targetAbove (bad above)} - at most 15 rows (the biggest)
+  if (rows.length > 15) rows = rows.slice().sort(function (x, y) { return (+y.a || 0) - (+x.a || 0); }).slice(0, 15);
   var mx = 0; rows.forEach(function (r) { mx = Math.max(mx, +r.a || 0, +r.b || 0, opt.target || 0); }); if (!mx) mx = 1;
   var f = opt.pct ? rptPctF : rptN, h = '<div class="apc"><div class="lg"><b>' + esc(title) + '</b><i style="background:#3b5bdb"></i>This period<i style="background:#c7cbd6"></i>Last year' + (opt.target != null ? '<i style="background:none;border-left:2px dashed #dc2626;border-radius:0"></i>Limit ' + f(opt.target) : '') + '</div>';
   rows.forEach(function (r) {
     var bad = opt.target != null && r.a != null && (opt.targetAbove ? r.a > opt.target : r.a < opt.target);
     h += '<div class="row"><span>' + esc(r.lab) + '</span><div class="bars">' + (opt.target != null ? '<span class="tg" style="left:' + (opt.target / mx * 100) + '%"></span>' : '') +
-      '<span class="bar' + (bad ? ' bad' : '') + '" style="width:' + ((+r.a || 0) / mx * 100) + '%"></span><span class="bar ly" style="width:' + ((+r.b || 0) / mx * 100) + '%"></span></div><span class="v">' + f(r.a) + '<br><span class="muted">' + f(r.b) + '</span></span></div>';
+      '<span class="bar' + (bad ? ' bad' : '') + '" style="width:' + ((+r.a || 0) / mx * 100) + '%"></span><span class="bar ly" style="width:' + ((+r.b || 0) / mx * 100) + '%"></span></div><span class="v">' + f(r.a) + ' <span class="muted">/ ' + f(r.b) + '</span></span></div>';
   });
   return h + '</div>';
 }
-function rptZoneRows(itemsA, itemsB, len) {     // same rows (Zone, or the Show by chosen) for both years
-  var by = RPT.st.by === 'Zone' || RPT.st.by === 'EWD' ? RPT.st.by : 'Zone', wz = RPT.wz || {};
-  var A = rptGroup(itemsA, by, wz, len), B = rptGroup(itemsB, by, wz, len), bm = {};
-  B.forEach(function (o) { bm[o.k + '|' + o.lab] = o.v; });
-  return rptTop(A, by).map(function (o) { return { lab: o.lab, a: o.v, b: bm[o.k + '|' + o.lab] || rptZero(len) }; })
-    .concat(rptTop(B, by).filter(function (o) { return !rptTop(A, by).some(function (x) { return x.lab === o.lab; }); }).map(function (o) { return { lab: o.lab, a: rptZero(len), b: o.v }; }));
+/* the rows of the One Pager = the rows of "Show by": zones, circles, divisions, EWDs or workshops (Area applies). -> [{lab, z, a, b}] */
+function rptUnits(A, B, len) {
+  var by = RPT.st.by, wz = RPT.wz || {}, pick = function (L) { return L.filter(function (o) { return by === 'EWD' ? o.k === 'z' : o.k === 'r'; }); };
+  var key = function (o) { return o.z + '|' + o.lab; }, bm = {}; pick(rptGroup(B, by, wz, len)).forEach(function (o) { bm[key(o)] = o; });
+  var out = pick(rptGroup(A, by, wz, len)).map(function (o) { var b = bm[key(o)]; delete bm[key(o)]; return { lab: o.lab, z: o.z, a: o.v, b: b ? b.v : rptZero(len) }; });
+  Object.keys(bm).forEach(function (k) { var o = bm[k]; out.push({ lab: o.lab, z: o.z, a: rptZero(len), b: o.v }); });
+  return out;
 }
+function rptUnitName() { var by = RPT.st.by; return by === 'Zone' ? 'ZONE' : by === 'Circle' ? 'CIRCLE' : by === 'Division' ? 'DIVISION' : by === 'EWD' ? 'WORKSHOP DIVISION' : 'WORKSHOP'; }
+function rptUnitCells(u) { var by = RPT.st.by; return '<td class="l"><b>' + esc(u.lab) + '</b></td>' + (by === 'Zone' || by === 'EWD' ? '' : '<td class="l">' + esc(u.z) + '</td>'); }
+function rptUnitHead() { var by = RPT.st.by; return '<th class="lc">' + rptUnitName() + '</th>' + (by === 'Zone' || by === 'EWD' ? '' : '<th class="lc">ZONE</th>'); }
+function rptOpTable(cols, rows, tot) { return '<table class="mkt rptt"><thead><tr>' + rptUnitHead() + cols.map(function (c) { return '<th class="n">' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + (tot || '') + '</tbody></table>'; }
+function rptOpTot(cells) { var by = RPT.st.by; return '<tr class="t"><td class="l" colspan="' + (by === 'Zone' || by === 'EWD' ? 1 : 2) + '">TOTAL</td>' + cells + '</tr>'; }
+function rptFind(list) { return '<div class="apf"><b>Key points</b><ul>' + list.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; }
+function rptTopN(units, val, n, fmtf, min) { return units.map(function (u) { return { u: u, v: val(u) }; }).filter(function (x) { return x.v != null && x.v > (min || 0); }).sort(function (a, b) { return b.v - a.v; }).slice(0, n).map(function (x) { return '<b class="r">' + esc(x.u.lab) + '</b> ' + fmtf(x.v); }).join(', '); }
 function rptAna(k, D, L) {
   RPT.wz = rptWz(D.ld.concat(L.ld), 0, 1, 4);
-  var lyF = rptYearBack(RPT.f), lyT = rptYearBack(RPT.t), head = '<div class="card"><h3 style="margin:0 0 4px">ANALYSIS PAPER - ' + esc(RPT_DEF[k].t) + '</h3><div class="muted" style="font-size:12.5px">This period <b>' + esc(RPT.f) + ' to ' + esc(RPT.t) + '</b> against the same period of last year <b>' + esc(lyF) + ' to ' + esc(lyT) + '</b>' + (RPT.st.area ? ' · ' + esc(RPT.st.area.slice(2)) : ' · ' + (ME && ME.role === 'se' ? 'whole PUVVNL' : 'all my workshops')) + '. Only EWC workshops. Red = lagging.</div></div>';
-  var totLy = L.ld.reduce(function (a, r) { return a + (rptAreaOk(r[0]) ? +r[4] : 0); }, 0), sapLy = totLy ? 1 - Math.min(1, L.nx / totLy) : 0, noSap = totLy && sapLy < 0.5;
-  var warn = noSap ? '<div class="msg info">Last year\'s PRs are in the app, but their SAP values (gate pass, guarantee, category, reason, load) are mostly not uploaded, so only the PR numbers can be compared. To compare everything, upload the SAP report of last year in <b>Old SAP Data Upload</b>.</div>' : '';
-  if (!L.ld.length) warn = '<div class="msg info">No PR of last year\'s period (' + esc(lyF) + ' to ' + esc(lyT) + ') is in the app, so there is nothing to compare with.</div>';
-  var body = k === 'ig' ? rptAnaIG(D, L, noSap) : k === 'ptw' ? rptAnaPTW(D, L, noSap) : k === 'ld' ? rptAnaLD(D, L, noSap) : rptAnaR15(D, L, noSap);
-  return head + warn + body;
+  var lyF = rptYearBack(RPT.f), lyT = rptYearBack(RPT.t);
+  var head = '<div class="card"><h3 style="margin:0 0 4px">ONE PAGER - ' + esc(RPT_DEF[k].t) + '</h3><div class="muted" style="font-size:12.5px">This period <b>' + esc(RPT.f) + ' to ' + esc(RPT.t) + '</b> against last year <b>' + esc(lyF) + ' to ' + esc(lyT) + '</b> · ' + (RPT.st.area ? esc(RPT.st.area.slice(2)) : (ME && ME.role === 'se' ? 'whole PUVVNL' : 'all my workshops')) + ' · ' + rptByName(RPT.st.by) + '-wise' + (k === 'ld' && RPT.st.cat !== 'All' ? ' · ' + RPT.st.cat + ' DTs' : '') + ' · only EWC workshops · <span style="background:#fde2e2;color:#b91c1c;padding:0 4px;border-radius:3px">red</span> = lagging</div></div>';
+  var totLy = L.ld.reduce(function (a, r) { return a + (rptAreaOk(r[0]) ? +r[4] : 0); }, 0), noSap = totLy > 0 && L.nx / totLy > 0.5;
+  var warn = !L.ld.length ? '<div class="msg info">No PR of last year\'s period (' + esc(lyF) + ' to ' + esc(lyT) + ') is in the app, so "last year" shows 0.</div>' :
+    noSap ? '<div class="msg info">Last year\'s PRs are in the app but their SAP values (gate pass, guarantee, category, reason, load) are mostly not uploaded - those columns show "-" for last year. Upload last year\'s SAP report in <b>Old SAP Data Upload</b> to compare them.</div>' : '';
+  return head + warn + (k === 'ig' ? rptOpIG(D, L, noSap) : k === 'ptw' ? rptOpPTW(D, L, noSap) : k === 'ld' ? rptOpLD(D, L, noSap) : rptOpR15(D, L));
 }
-function rptFind(list) { return '<div class="apf"><b>Key findings</b><ul>' + list.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; }
-function rptAnaTable(cols, rows) { return '<table class="mkt rptt"><thead><tr>' + cols.map(function (c, i) { return '<th class="' + (i ? 'n' : 'lc') + '">' + c + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>'; }
 function rptIgItems(D) { var it = {}; D.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: rptZero(5) }); o.v = rptSum(o.v, r.slice(2, 7)); }); return Object.keys(it).map(function (k) { return it[k]; }); }
-function rptAnaIG(D, L, noSap) {
-  var A = rptIgItems(D), B = rptIgItems(L), Z = rptZoneRows(A, B, 5), TA = rptZero(5), TB = rptZero(5);
-  Z.forEach(function (z) { TA = rptSum(TA, z.a); TB = rptSum(TB, z.b); });
-  var gpA = rptPv(TA[1], TA[0]), gpB = noSap ? null : rptPv(TB[1], TB[0]), ugA = rptPv(TA[3], TA[0]), ugB = noSap ? null : rptPv(TB[3], TB[0]), eqA = D.noEqb ? null : rptPv(TA[2], TA[4]);
-  var h = '<div class="apg">' + rptKpi('Indents (PRs)', TA[0], TB[0], rptN, true) + rptKpi('Gate pass %', gpA, gpB, rptPctF, false, 'limit 90%') + rptKpi('Gate pass pending', TA[0] - TA[1], noSap ? null : TB[0] - TB[1], rptN, true) + rptKpi('Equipment no. %', eqA, null, rptPctF, false, 'from 01.09.2026') + rptKpi('UGP %', ugA, ugB, rptPctF, true, 'limit 4%') + '</div>';
-  var f = [], lagGp = Z.filter(function (z) { var v = rptPv(z.a[1], z.a[0]); return v != null && v < 90; }), lagUg = Z.filter(function (z) { var v = rptPv(z.a[3], z.a[0]); return v != null && v > 4; }), upN = Z.filter(function (z) { var c = rptPct(z.a[0], z.b[0]); return c != null && c > 10; });
-  f.push('Indents ' + (TB[0] ? (TA[0] >= TB[0] ? 'increased' : 'decreased') + ' by <b>' + Math.abs(rptPct(TA[0], TB[0])).toFixed(1) + '%</b> (' + rptN(TA[0]) + ' against ' + rptN(TB[0]) + ' last year).' : ': ' + rptN(TA[0]) + ' (no PR last year in this period).'));
-  f.push(lagGp.length ? 'Gate pass below 90%: ' + lagGp.map(function (z) { return '<b class="r">' + esc(z.lab) + ' ' + rptP(z.a[1], z.a[0]) + '</b>'; }).join(', ') + '.' : 'Gate pass is 90% or more everywhere.');
-  f.push(lagUg.length ? 'UGP above 4%: ' + lagUg.map(function (z) { return '<b class="r">' + esc(z.lab) + ' ' + rptP(z.a[3], z.a[0]) + '</b>'; }).join(', ') + '.' : 'UGP is 4% or less everywhere.');
-  if (upN.length) f.push('Indents up more than 10%: ' + upN.map(function (z) { return '<b class="r">' + esc(z.lab) + ' +' + rptPct(z.a[0], z.b[0]).toFixed(1) + '%</b>'; }).join(', ') + '.');
-  var W = rptGroup(A, 'Workshop', RPT.wz || {}, 5).filter(function (o) { return o.k === 'r'; }).sort(function (a, b) { return (b.v[0] - b.v[1]) - (a.v[0] - a.v[1]); }).slice(0, 5).filter(function (o) { return o.v[0] - o.v[1] > 0; });
-  if (W.length) f.push('Most gate pass pending: ' + W.map(function (o) { return esc(o.lab) + ' <b>' + rptN(o.v[0] - o.v[1]) + '</b>'; }).join(', ') + '.');
+function rptOpIG(D, L, noSap) {
+  var U = rptUnits(rptIgItems(D), rptIgItems(L), 5), TA = rptZero(5), TB = rptZero(5), nE = !!D.noEqb;
+  U.forEach(function (u) { TA = rptSum(TA, u.a); TB = rptSum(TB, u.b); });
+  var gp = function (v) { return rptPv(v[1], v[0]); }, ug = function (v) { return rptPv(v[3], v[0]); }, eq = function (v) { return nE ? null : rptPv(v[2], v[4]); };
+  var h = '<div class="apg">' + rptKpi('Indents (PRs)', TA[0], TB[0], rptN, true) + rptKpi('Gate pass %', gp(TA), noSap ? null : gp(TB), rptPctF, false, 'limit 90%') + rptKpi('Gate pass pending', TA[0] - TA[1], noSap ? null : TB[0] - TB[1], rptN, true) + rptKpi('Equipment no. %', eq(TA), null, rptPctF, false, 'PRs from 01.09.2026') + rptKpi('UGP %', ug(TA), noSap ? null : ug(TB), rptPctF, true, 'limit 4%') + '</div>';
+  var f = [];
+  f.push('Indents: <b>' + rptN(TA[0]) + '</b> against ' + rptN(TB[0]) + ' last year' + (TB[0] ? ' (' + rptChg(TA[0], TB[0], true) + ')' : '') + '.');
+  var t1 = rptTopN(U, function (u) { var v = gp(u.a); return v == null ? null : 100 - v; }, 5, function (x) { return (100 - x).toFixed(1) + '%'; }, 10); f.push(t1 ? 'Gate pass below 90%: ' + t1 + '.' : 'Gate pass is 90% or more in every ' + rptUnitName().toLowerCase() + '.');
+  var t2 = rptTopN(U, function (u) { return u.a[0] - u.a[1]; }, 5, rptN); if (t2) f.push('Most gate pass pending: ' + t2 + '.');
+  var t3 = rptTopN(U, function (u) { return ug(u.a); }, 5, rptPctF, 4); f.push(t3 ? 'UGP above 4%: ' + t3 + '.' : 'UGP is 4% or less everywhere.');
+  if (!nE) { var t4 = rptTopN(U, function (u) { return u.a[4] - u.a[2]; }, 5, rptN); if (t4) f.push('Most equipment no. pending: ' + t4 + '.'); }
   h += rptFind(f);
-  var rows = Z.map(function (z) { var g = rptPv(z.a[1], z.a[0]), u = rptPv(z.a[3], z.a[0]), e = D.noEqb ? null : rptPv(z.a[2], z.a[4]); return '<tr><td class="l"><b>' + esc(z.lab) + '</b></td><td>' + rptN(z.a[0]) + '</td><td>' + rptN(z.b[0]) + '</td><td>' + rptChg(z.a[0], z.b[0], true) + '</td><td' + rptBad(g, 90) + '>' + rptPctF(g) + '</td><td>' + (noSap ? '-' : rptP(z.b[1], z.b[0])) + '</td><td' + rptBad(e, 90) + '>' + rptPctF(e) + '</td><td' + rptBad(u, 4, true) + '>' + rptPctF(u) + '</td><td>' + (noSap ? '-' : rptP(z.b[3], z.b[0])) + '</td></tr>'; });
-  rows.push('<tr class="t"><td class="l">TOTAL</td><td>' + rptN(TA[0]) + '</td><td>' + rptN(TB[0]) + '</td><td>' + rptChg(TA[0], TB[0], true) + '</td><td>' + rptPctF(gpA) + '</td><td>' + rptPctF(gpB) + '</td><td>' + rptPctF(eqA) + '</td><td>' + rptPctF(ugA) + '</td><td>' + rptPctF(ugB) + '</td></tr>');
-  h += rptCard('Comparison (' + rptByName(RPT.st.by === 'EWD' ? 'EWD' : 'Zone') + '-wise)', rptAnaTable(['', 'INDENT', 'INDENT LAST YEAR', 'CHANGE', 'GATE PASS %', 'GATE PASS % LAST YEAR', 'EQUIP. NO. %', 'UGP %', 'UGP % LAST YEAR'], rows));
-  h += '<div class="rpt2">' + rptCard('Graphs', rptChart('Indents', Z.map(function (z) { return { lab: z.lab, a: z.a[0], b: z.b[0] }; }), {}) + rptChart('Gate pass %', Z.map(function (z) { return { lab: z.lab, a: rptPv(z.a[1], z.a[0]), b: noSap ? null : rptPv(z.b[1], z.b[0]) }; }), { pct: 1, target: 90 })) +
-    rptCard('Graphs', rptChart('UGP %', Z.map(function (z) { return { lab: z.lab, a: rptPv(z.a[3], z.a[0]), b: noSap ? null : rptPv(z.b[3], z.b[0]) }; }), { pct: 1, target: 4, targetAbove: 1 }) + rptChart('Gate pass pending', Z.map(function (z) { return { lab: z.lab, a: z.a[0] - z.a[1], b: noSap ? null : z.b[0] - z.b[1] }; }), {})) + '</div>';
+  var rows = U.map(function (u) { var g = gp(u.a), e = eq(u.a), q = ug(u.a); return '<tr>' + rptUnitCells(u) + '<td>' + rptN(u.a[0]) + '</td><td>' + rptN(u.b[0]) + '</td><td>' + rptChg(u.a[0], u.b[0], true) + '</td><td' + rptBad(g, 90) + '>' + rptPctF(g) + '</td><td>' + (noSap ? '-' : rptPctF(gp(u.b))) + '</td><td>' + rptN(u.a[0] - u.a[1]) + '</td><td' + rptBad(e, 90) + '>' + rptPctF(e) + '</td><td>' + (nE ? '-' : rptN(Math.max(0, u.a[4] - u.a[2]))) + '</td><td' + rptBad(q, 4, true) + '>' + rptPctF(q) + '</td><td>' + (noSap ? '-' : rptPctF(ug(u.b))) + '</td></tr>'; });
+  var tot = rptOpTot('<td>' + rptN(TA[0]) + '</td><td>' + rptN(TB[0]) + '</td><td>' + rptChg(TA[0], TB[0], true) + '</td><td>' + rptPctF(gp(TA)) + '</td><td>' + (noSap ? '-' : rptPctF(gp(TB))) + '</td><td>' + rptN(TA[0] - TA[1]) + '</td><td>' + rptPctF(eq(TA)) + '</td><td>' + (nE ? '-' : rptN(Math.max(0, TA[4] - TA[2]))) + '</td><td>' + rptPctF(ug(TA)) + '</td><td>' + (noSap ? '-' : rptPctF(ug(TB))) + '</td>');
+  h += rptCard('This period against last year', rptOpTable(['INDENT', 'INDENT LAST YEAR', 'CHANGE', 'GATE PASS %', 'GATE PASS % LAST YEAR', 'GATE PASS PENDING', 'EQUIP. NO. %', 'EQUIP. NO. PENDING', 'UGP %', 'UGP % LAST YEAR'], rows, tot));
+  h += '<div class="rpt2">' + rptCard('Gate pass %', rptChart('Gate pass %', U.map(function (u) { return { lab: u.lab, a: gp(u.a), b: noSap ? null : gp(u.b) }; }), { pct: 1, target: 90 })) + rptCard('UGP %', rptChart('UGP %', U.map(function (u) { return { lab: u.lab, a: ug(u.a), b: noSap ? null : ug(u.b) }; }), { pct: 1, target: 4, targetAbove: 1 })) + '</div>';
   return h;
 }
-function rptAnaPTW(D, L, noSap) {
-  var PA = rptPtwParts(D), PB = rptPtwParts(L), itA = Object.keys(PA.it).map(function (k) { return PA.it[k]; }), itB = Object.keys(PB.it).map(function (k) { return PB.it[k]; });
-  var Z = rptZoneRows(itA, itB, 7), RA = rptZero(7), RB = rptZero(7); Z.forEach(function (z) { RA = rptSum(RA, z.a); RB = rptSum(RB, z.b); });
-  var sA = RA.reduce(function (a, b) { return a + b; }, 0), sB = noSap ? null : RB.reduce(function (a, b) { return a + b; }, 0);
-  var aA = Object.keys(PA.a6).reduce(function (a, k) { return rptSum(a, PA.a6[k].v); }, [0, 0]), aB = Object.keys(PB.a6).reduce(function (a, k) { return rptSum(a, PB.a6[k].v); }, [0, 0]);
-  var h = '<div class="apg">' + rptKpi('PTW DTs damaged', sA, sB, rptN, true) + rptKpi('Above 60% load', aA[0], noSap ? null : aB[0], rptN, true, 'upgrade needed') + rptKpi('Above 60% share', rptPv(aA[0], aA[1]), noSap ? null : rptPv(aB[0], aB[1]), rptPctF, true) + rptKpi('Short circuit', RA[0], noSap ? null : RB[0], rptN, true) + rptKpi('1-phase missing', RA[1], noSap ? null : RB[1], rptN, true) + '</div>';
-  var f = [], top = Z.slice().sort(function (a, b) { return b.a.reduce(function (x, y) { return x + y; }, 0) - a.a.reduce(function (x, y) { return x + y; }, 0); })[0];
-  f.push('PTW DTs damaged: <b>' + rptN(sA) + '</b>' + (sB != null ? ' against ' + rptN(sB) + ' last year (' + (sA >= sB ? '<b class="r">+' : '<b>') + (sB ? rptPct(sA, sB).toFixed(1) : '0') + '%</b>).' : '.'));
-  if (top && sA) f.push('Most PTW damage: <b class="r">' + esc(top.lab) + '</b> - ' + rptN(top.a.reduce(function (x, y) { return x + y; }, 0)) + ' (' + rptP(top.a.reduce(function (x, y) { return x + y; }, 0), sA) + ' of all).');
-  var ri = RA.slice(0, 6).indexOf(Math.max.apply(null, RA.slice(0, 6))); if (sA) f.push('Main known reason: <b>' + RPT_RS[ri][1] + '</b> (' + rptP(RA[ri], sA) + '); not classified (OTHERS): ' + rptP(RA[6], sA) + '.');
-  f.push('<b class="r">' + rptN(aA[0]) + '</b> damaged PTW DTs were above 60% load - capacity upgrade proposed for them (see the PTW report, Above 60%).');
-  var up = Z.filter(function (z) { var a = z.a.reduce(function (x, y) { return x + y; }, 0), b = z.b.reduce(function (x, y) { return x + y; }, 0); return !noSap && b && a > b * 1.1; });
-  if (up.length) f.push('PTW damage up more than 10%: ' + up.map(function (z) { var a = z.a.reduce(function (x, y) { return x + y; }, 0), b = z.b.reduce(function (x, y) { return x + y; }, 0); return '<b class="r">' + esc(z.lab) + ' +' + rptPct(a, b).toFixed(1) + '%</b>'; }).join(', ') + '.');
+function rptOpPTW(D, L, noSap) {
+  var PA = rptPtwParts(D), PB = rptPtwParts(L), it = function (P) { return Object.keys(P.it).map(function (k) { return P.it[k]; }); }, a6 = function (P) { return Object.keys(P.a6).map(function (k) { return P.a6[k]; }); };
+  var U = rptUnits(it(PA), it(PB), 7), A6 = rptUnits(a6(PA), a6(PB), 2), am = {}; A6.forEach(function (u) { am[u.z + '|' + u.lab] = u; });
+  var s = function (v) { return v.reduce(function (x, y) { return x + y; }, 0); }, RA = rptZero(7), RB = rptZero(7), XA = [0, 0], XB = [0, 0];
+  U.forEach(function (u) { RA = rptSum(RA, u.a); RB = rptSum(RB, u.b); }); A6.forEach(function (u) { XA = rptSum(XA, u.a); XB = rptSum(XB, u.b); });
+  var sA = s(RA), sB = noSap ? null : s(RB);
+  var h = '<div class="apg">' + rptKpi('PTW DTs damaged', sA, sB, rptN, true) + rptKpi('Above 60% load', XA[0], noSap ? null : XB[0], rptN, true, 'upgrade') + rptKpi('Above 60% share', rptPv(XA[0], XA[1]), noSap ? null : rptPv(XB[0], XB[1]), rptPctF, true) + rptKpi('Short circuit', RA[0], noSap ? null : RB[0], rptN, true) + rptKpi('1-phase missing', RA[1], noSap ? null : RB[1], rptN, true) + '</div>';
+  var f = [];
+  f.push('PTW DTs damaged: <b>' + rptN(sA) + '</b>' + (sB != null ? ' against ' + rptN(sB) + ' last year (' + rptChg(sA, sB, true) + ')' : '') + '.');
+  var t1 = rptTopN(U, function (u) { return s(u.a); }, 5, rptN); if (t1) f.push('Most PTW damage: ' + t1 + '.');
+  if (!noSap) { var t2 = rptTopN(U, function (u) { var b = s(u.b); return b ? rptPct(s(u.a), b) : null; }, 5, function (x) { return '+' + x.toFixed(1) + '%'; }, 10); if (t2) f.push('Up more than 10% over last year: ' + t2 + '.'); }
+  var ri = RA.slice(0, 6).indexOf(Math.max.apply(null, RA.slice(0, 6))); if (sA) f.push('Main known reason: <b>' + RPT_RS[ri][1] + '</b> (' + rptP(RA[ri], sA) + '). Reason not classified in SAP (OTHERS): ' + rptP(RA[6], sA) + '.');
+  f.push('<b class="r">' + rptN(XA[0]) + '</b> damaged PTW DTs were above 60% load - capacity upgrade proposed.');
   h += rptFind(f);
-  var rows = Z.map(function (z) { var a = z.a.reduce(function (x, y) { return x + y; }, 0), b = z.b.reduce(function (x, y) { return x + y; }, 0); return '<tr><td class="l"><b>' + esc(z.lab) + '</b></td><td>' + rptN(a) + '</td><td>' + (noSap ? '-' : rptN(b)) + '</td><td>' + (noSap ? '-' : rptChg(a, b, true)) + '</td><td>' + rptN(z.a[0]) + '</td><td>' + rptN(z.a[1]) + '</td><td>' + rptN(z.a[6]) + '</td></tr>'; });
-  h += rptCard('Comparison', rptAnaTable(['', 'PTW DAMAGED', 'LAST YEAR', 'CHANGE', 'SHORT CIRCUIT', '1-PHASE MISSING', 'OTHERS'], rows));
-  h += '<div class="rpt2">' + rptCard('Graphs', rptChart('PTW DTs damaged', Z.map(function (z) { return { lab: z.lab, a: z.a.reduce(function (x, y) { return x + y; }, 0), b: noSap ? null : z.b.reduce(function (x, y) { return x + y; }, 0) }; }), {})) +
-    rptCard('Graphs', rptChart('Reason of damage', RPT_RS.map(function (r, i) { return { lab: r[1], a: RA[i], b: noSap ? null : RB[i] }; }), {})) + '</div>';
+  var mr = function (v) { var i = v.slice(0, 6).indexOf(Math.max.apply(null, v.slice(0, 6))); return v[i] ? RPT_RS[i][1] : '-'; };
+  var rows = U.map(function (u) { var x = am[u.z + '|' + u.lab] || { a: [0, 0], b: [0, 0] }; return '<tr>' + rptUnitCells(u) + '<td>' + rptN(s(u.a)) + '</td><td>' + (noSap ? '-' : rptN(s(u.b))) + '</td><td>' + (noSap ? '-' : rptChg(s(u.a), s(u.b), true)) + '</td><td>' + rptP(s(u.a), sA) + '</td><td>' + mr(u.a) + '</td><td class="y">' + rptN(x.a[0]) + '</td><td>' + rptP(x.a[0], x.a[1]) + '</td></tr>'; });
+  var tot = rptOpTot('<td>' + rptN(sA) + '</td><td>' + (noSap ? '-' : rptN(sB)) + '</td><td>' + (noSap ? '-' : rptChg(sA, sB, true)) + '</td><td>100%</td><td>' + mr(RA) + '</td><td>' + rptN(XA[0]) + '</td><td>' + rptP(XA[0], XA[1]) + '</td>');
+  h += rptCard('This period against last year', rptOpTable(['PTW DAMAGED', 'LAST YEAR', 'CHANGE', 'SHARE', 'MAIN REASON', 'ABOVE 60% LOAD', 'ABOVE 60% SHARE'], rows, tot));
+  h += '<div class="rpt2">' + rptCard('PTW DTs damaged', rptChart('PTW DTs damaged', U.map(function (u) { return { lab: u.lab, a: s(u.a), b: noSap ? null : s(u.b) }; }), {})) + rptCard('Reason of damage', rptChart('Reason of damage', RPT_RS.map(function (r, i) { return { lab: r[1], a: RA[i], b: noSap ? null : RB[i] }; }), {})) + '</div>';
   return h;
 }
-function rptAnaLD(D, L, noSap) {
-  var cat = RPT.st.cat, A = rptLdItems(D, cat), B = rptLdItems(L, cat), Z = rptZoneRows(A, B, 7), TA = rptZero(7), TB = rptZero(7);
-  Z.forEach(function (z) { TA = rptSum(TA, z.a); TB = rptSum(TB, z.b); });
-  var g = function (v) { return v[0] + v[1] + v[2] + v[3] + v[4] + v[5]; }, a6 = function (v) { return v[3] + v[4] + v[5]; };
-  var shA = rptPv(a6(TA), g(TA)), shB = noSap ? null : rptPv(a6(TB), g(TB));
-  var h = '<div class="apg">' + rptKpi('DTs damaged', TA[6], TB[6], rptN, true) + rptKpi('Above 60% load', a6(TA), noSap ? null : a6(TB), rptN, true) + rptKpi('Above 60% share', shA, shB, rptPctF, true) + rptKpi('Above 100% (overload)', TA[5], noSap ? null : TB[5], rptN, true) + rptKpi('Load not given', TA[6] - g(TA), noSap ? null : TB[6] - g(TB), rptN, true) + '</div>';
-  var f = [], hi = Z.filter(function (z) { var v = rptPv(a6(z.a), g(z.a)); return v != null && v > (shA || 0) + 3; });
-  f.push('DTs damaged: <b>' + rptN(TA[6]) + '</b> against ' + rptN(TB[6]) + ' last year (' + (TB[6] ? rptPct(TA[6], TB[6]).toFixed(1) + '%' : '-') + ').');
-  f.push('<b>' + rptPctF(shA) + '</b> of damaged DTs (with load written) were above 60% load' + (shB != null ? ', last year ' + rptPctF(shB) : '') + '.');
-  if (hi.length) f.push('Loading share clearly higher than average: ' + hi.map(function (z) { return '<b class="r">' + esc(z.lab) + ' ' + rptP(a6(z.a), g(z.a)) + '</b>'; }).join(', ') + ' - check capacity / load balancing there.');
+function rptOpLD(D, L, noSap) {
+  var cat = RPT.st.cat, U = rptUnits(rptLdItems(D, cat), rptLdItems(L, cat), 7), TA = rptZero(7), TB = rptZero(7);
+  U.forEach(function (u) { TA = rptSum(TA, u.a); TB = rptSum(TB, u.b); });
+  var g = function (v) { return v[0] + v[1] + v[2] + v[3] + v[4] + v[5]; }, a6 = function (v) { return v[3] + v[4] + v[5]; }, sh = function (v) { return rptPv(a6(v), g(v)); };
+  var h = '<div class="apg">' + rptKpi('DTs damaged', TA[6], TB[6], rptN, true) + rptKpi('Above 60% load', a6(TA), noSap ? null : a6(TB), rptN, true) + rptKpi('Above 60% share', sh(TA), noSap ? null : sh(TB), rptPctF, true) + rptKpi('Above 100% (overload)', TA[5], noSap ? null : TB[5], rptN, true) + rptKpi('Load not given', TA[6] - g(TA), noSap ? null : TB[6] - g(TB), rptN, true) + '</div>';
+  var avg = sh(TA) || 0, f = [];
+  f.push('DTs damaged: <b>' + rptN(TA[6]) + '</b> against ' + rptN(TB[6]) + ' last year' + (TB[6] ? ' (' + rptChg(TA[6], TB[6], true) + ')' : '') + '.');
+  f.push('<b>' + rptPctF(sh(TA)) + '</b> of damaged DTs (with load written) were above 60% load' + (noSap ? '' : ', last year ' + rptPctF(sh(TB))) + '.');
+  var t1 = rptTopN(U, function (u) { var v = sh(u.a); return v == null || g(u.a) < 20 ? null : v; }, 5, rptPctF, avg + 3); if (t1) f.push('Loading clearly above average (' + rptPctF(avg) + '): ' + t1 + ' - check capacity / load balancing.');
+  var t2 = rptTopN(U, function (u) { return u.a[5]; }, 5, rptN); if (t2) f.push('Most overloaded (above 100%): ' + t2 + '.');
   var ng = TA[6] ? (TA[6] - g(TA)) / TA[6] * 100 : 0; if (ng > 5) f.push('<b class="r">' + ng.toFixed(1) + '%</b> of PRs have no load written in SAP.');
   h += rptFind(f);
-  var rows = Z.map(function (z) { var sa = rptPv(a6(z.a), g(z.a)); return '<tr><td class="l"><b>' + esc(z.lab) + '</b></td><td>' + rptN(z.a[6]) + '</td><td>' + rptN(z.b[6]) + '</td><td>' + rptChg(z.a[6], z.b[6], true) + '</td><td>' + rptN(a6(z.a)) + '</td><td' + rptBad(sa, (shA || 0) + 3, true) + '>' + rptPctF(sa) + '</td><td>' + (noSap ? '-' : rptP(a6(z.b), g(z.b))) + '</td></tr>'; });
-  h += rptCard('Comparison', rptAnaTable(['', 'DTs DAMAGED', 'LAST YEAR', 'CHANGE', 'ABOVE 60%', 'ABOVE 60% SHARE', 'SHARE LAST YEAR'], rows));
+  var rows = U.map(function (u) { var v = sh(u.a); return '<tr>' + rptUnitCells(u) + '<td>' + rptN(u.a[6]) + '</td><td>' + rptN(u.b[6]) + '</td><td>' + rptChg(u.a[6], u.b[6], true) + '</td><td class="y">' + rptN(a6(u.a)) + '</td><td' + rptBad(v, avg + 3, true) + '>' + rptPctF(v) + '</td><td>' + (noSap ? '-' : rptPctF(sh(u.b))) + '</td><td>' + rptN(u.a[5]) + '</td><td>' + rptP(u.a[6] - g(u.a), u.a[6]) + '</td></tr>'; });
+  var tot = rptOpTot('<td>' + rptN(TA[6]) + '</td><td>' + rptN(TB[6]) + '</td><td>' + rptChg(TA[6], TB[6], true) + '</td><td>' + rptN(a6(TA)) + '</td><td>' + rptPctF(sh(TA)) + '</td><td>' + (noSap ? '-' : rptPctF(sh(TB))) + '</td><td>' + rptN(TA[5]) + '</td><td>' + rptP(TA[6] - g(TA), TA[6]) + '</td>');
+  h += rptCard('This period against last year', rptOpTable(['DTs DAMAGED', 'LAST YEAR', 'CHANGE', 'ABOVE 60% LOAD', 'ABOVE 60% SHARE', 'SHARE LAST YEAR', 'ABOVE 100%', 'LOAD NOT GIVEN'], rows, tot));
   var bl = ['0-20%', '21-40%', '41-60%', '61-80%', '81-100%', '>100%'];
-  h += '<div class="rpt2">' + rptCard('Graphs', rptChart('Above 60% share', Z.map(function (z) { return { lab: z.lab, a: rptPv(a6(z.a), g(z.a)), b: noSap ? null : rptPv(a6(z.b), g(z.b)) }; }), { pct: 1 })) +
-    rptCard('Graphs', rptChart('Loading interval (number of DTs)', bl.map(function (x, i) { return { lab: x, a: TA[i], b: noSap ? null : TB[i] }; }), {})) + '</div>';
+  h += '<div class="rpt2">' + rptCard('Above 60% share', rptChart('Above 60% share', U.map(function (u) { return { lab: u.lab, a: sh(u.a), b: noSap ? null : sh(u.b) }; }), { pct: 1 })) + rptCard('Loading interval', rptChart('Number of DTs', bl.map(function (x, i) { return { lab: x, a: TA[i], b: noSap ? null : TB[i] }; }), {})) + '</div>';
   return h;
 }
-function rptAnaR15(D, L, noSap) {
-  var XA = rptR15parts(D, RPT.f, RPT.t), XB = rptR15parts(L, rptYearBack(RPT.f), rptYearBack(RPT.t)), Z = rptZoneRows(XA.it, XB.it, 2), ZD = rptZoneRows(XA.dn, XB.dn, 2), dm = {};
-  ZD.forEach(function (z) { dm[z.lab] = z; });
-  var TA = [0, 0], TB = [0, 0], DA = [0, 0], DB = [0, 0]; Z.forEach(function (z) { TA = rptSum(TA, z.a); TB = rptSum(TB, z.b); }); ZD.forEach(function (z) { DA = rptSum(DA, z.a); DB = rptSum(DB, z.b); });
-  var h = '<div class="apg">' + rptKpi('Damaged again (all)', TA[0] + TA[1], TB[0] + TB[1], rptN, true, 'within ' + RPT.st.days + ' days') + rptKpi('General repeats', TA[0], TB[0], rptN, true) + rptKpi('PTW repeats', TA[1], TB[1], rptN, true) + rptKpi('% of damaged DTs', rptPv(TA[0] + TA[1], DA[0] + DA[1]), rptPv(TB[0] + TB[1], DB[0] + DB[1]), rptPctF, true) + '</div>';
-  var f = [], up = Z.filter(function (z) { return z.a[0] + z.a[1] > z.b[0] + z.b[1]; }).sort(function (a, b) { return (b.a[0] + b.a[1] - b.b[0] - b.b[1]) - (a.a[0] + a.a[1] - a.b[0] - a.b[1]); });
-  f.push('DTs damaged again on the same plinth within ' + RPT.st.days + ' days: <b>' + rptN(TA[0] + TA[1]) + '</b> against ' + rptN(TB[0] + TB[1]) + ' last year.');
-  if (up.length) f.push('More repeats than last year: ' + up.slice(0, 6).map(function (z) { return '<b class="r">' + esc(z.lab) + ' ' + rptN(z.a[0] + z.a[1]) + ' (' + rptN(z.b[0] + z.b[1]) + ')</b>'; }).join(', ') + '.');
-  var W = rptGroup(XA.it, 'Workshop', RPT.wz || {}, 2).filter(function (o) { return o.k === 'r'; }).sort(function (a, b) { return (b.v[0] + b.v[1]) - (a.v[0] + a.v[1]); }).slice(0, 5).filter(function (o) { return o.v[0] + o.v[1] > 0; });
-  if (W.length) f.push('Workshops with most repeats: ' + W.map(function (o) { return esc(o.lab) + ' <b>' + rptN(o.v[0] + o.v[1]) + '</b>'; }).join(', ') + ' - check the quality of repair and the cause at site.');
-  f.push('Last year\'s repeats can be found only where the bracket number is written in PLACE OF DAMAGE (SAP has it from about July 2026), so older periods may show fewer repeats.');
+function rptOpR15(D, L) {
+  var XA = rptR15parts(D, RPT.f, RPT.t), XB = rptR15parts(L, rptYearBack(RPT.f), rptYearBack(RPT.t)), U = rptUnits(XA.it, XB.it, 2), UD = rptUnits(XA.dn, XB.dn, 2), dm = {};
+  UD.forEach(function (u) { dm[u.z + '|' + u.lab] = u; });
+  var TA = [0, 0], TB = [0, 0], DA = [0, 0], DB = [0, 0]; U.forEach(function (u) { TA = rptSum(TA, u.a); TB = rptSum(TB, u.b); }); UD.forEach(function (u) { DA = rptSum(DA, u.a); DB = rptSum(DB, u.b); });
+  var t = function (v) { return v[0] + v[1]; };
+  var h = '<div class="apg">' + rptKpi('Damaged again (all)', t(TA), t(TB), rptN, true, 'within ' + RPT.st.days + ' days') + rptKpi('General repeats', TA[0], TB[0], rptN, true) + rptKpi('PTW repeats', TA[1], TB[1], rptN, true) + rptKpi('% of damaged DTs', rptPv(t(TA), t(DA)), rptPv(t(TB), t(DB)), rptPctF, true) + '</div>';
+  var f = [];
+  f.push('DTs damaged again on the same plinth within ' + RPT.st.days + ' days: <b>' + rptN(t(TA)) + '</b> against ' + rptN(t(TB)) + ' last year' + (t(TB) ? ' (' + rptChg(t(TA), t(TB), true) + ')' : '') + '.');
+  var t1 = rptTopN(U, function (u) { return t(u.a); }, 5, rptN); if (t1) f.push('Most repeats: ' + t1 + ' - check the quality of repair and the cause at site.');
+  var t2 = rptTopN(U, function (u) { return t(u.a) - t(u.b); }, 5, function (x) { return '+' + rptN(x); }); if (t2) f.push('More repeats than last year: ' + t2 + '.');
+  f.push('Repeats are found only where the bracket number is written in PLACE OF DAMAGE (in SAP from about July 2026), so older periods can show fewer.');
   h += rptFind(f);
-  var rows = Z.map(function (z) { var d = dm[z.lab] || { a: [0, 0], b: [0, 0] }; return '<tr><td class="l"><b>' + esc(z.lab) + '</b></td><td>' + rptN(z.a[0]) + '</td><td>' + rptN(z.b[0]) + '</td><td>' + rptN(z.a[1]) + '</td><td>' + rptN(z.b[1]) + '</td><td>' + rptN(z.a[0] + z.a[1]) + '</td><td>' + rptChg(z.a[0] + z.a[1], z.b[0] + z.b[1], true) + '</td><td>' + rptP(z.a[0] + z.a[1], d.a[0] + d.a[1]) + '</td></tr>'; });
-  h += rptCard('Comparison', rptAnaTable(['', 'GENERAL', 'GENERAL LAST YEAR', 'PTW', 'PTW LAST YEAR', 'TOTAL', 'CHANGE', '% OF DAMAGED'], rows));
-  h += rptCard('Graphs', rptChart('Damaged again (General + PTW)', Z.map(function (z) { return { lab: z.lab, a: z.a[0] + z.a[1], b: z.b[0] + z.b[1] }; }), {}));
+  var rows = U.map(function (u) { var d = dm[u.z + '|' + u.lab] || { a: [0, 0], b: [0, 0] }; return '<tr>' + rptUnitCells(u) + '<td class="y">' + rptN(t(u.a)) + '</td><td>' + rptN(t(u.b)) + '</td><td>' + rptChg(t(u.a), t(u.b), true) + '</td><td>' + rptN(u.a[0]) + '</td><td>' + rptN(u.a[1]) + '</td><td>' + rptP(t(u.a), t(d.a)) + '</td><td>' + rptP(t(u.b), t(d.b)) + '</td></tr>'; });
+  var tot = rptOpTot('<td>' + rptN(t(TA)) + '</td><td>' + rptN(t(TB)) + '</td><td>' + rptChg(t(TA), t(TB), true) + '</td><td>' + rptN(TA[0]) + '</td><td>' + rptN(TA[1]) + '</td><td>' + rptP(t(TA), t(DA)) + '</td><td>' + rptP(t(TB), t(DB)) + '</td>');
+  h += rptCard('This period against last year', rptOpTable(['DAMAGED AGAIN', 'LAST YEAR', 'CHANGE', 'GENERAL', 'PTW', '% OF DAMAGED', '% LAST YEAR'], rows, tot));
+  h += rptCard('Damaged again', rptChart('Damaged again (General + PTW)', U.map(function (u) { return { lab: u.lab, a: t(u.a), b: t(u.b) }; }), {}));
   return h;
 }
 /* ---- lists behind a blue number ---- */
@@ -11091,8 +11098,8 @@ function rptSheet(tbl, title) {
 }
 function rptExcel() {
   var cards = [].slice.call($('nwout').querySelectorAll('.card')).filter(function (c) { return c.querySelector('table'); }); if (!cards.length) return msg('nwmsg', 'Show the report first (nothing to download).', 'err');
-  var used = {}, sheets = cards.map(function (c, i) { var t = c.querySelector('h3').textContent, x = rptSheet(c.querySelector('table'), t), nm = (RPT.st.tab === 'ana' ? ['COMPARISON'] : ['REPORT', 'LOADING', 'ABOVE 60%'])[i] || 'SHEET' + (i + 1); if (used[nm]) nm += ' ' + (i + 1); used[nm] = 1; return { name: nm, rows: x.rows, merges: x.merges, freeze: false }; });
-  xlsxDownload(fileSafe((RPT.st.tab === 'ana' ? 'Analysis Paper ' : '') + RPT_DEF[RPT.k].t) + '_' + fileSafe(RPT.f) + '_to_' + fileSafe(RPT.t) + '.xlsx', sheets);
+  var used = {}, sheets = cards.map(function (c, i) { var t = c.querySelector('h3').textContent, x = rptSheet(c.querySelector('table'), t), nm = (RPT.st.tab === 'ana' ? ['ONE PAGER'] : ['REPORT', 'LOADING', 'ABOVE 60%'])[i] || 'SHEET' + (i + 1); if (used[nm]) nm += ' ' + (i + 1); used[nm] = 1; return { name: nm, rows: x.rows, merges: x.merges, freeze: false }; });
+  xlsxDownload(fileSafe((RPT.st.tab === 'ana' ? 'One Pager ' : '') + RPT_DEF[RPT.k].t) + '_' + fileSafe(RPT.f) + '_to_' + fileSafe(RPT.t) + '.xlsx', sheets);
 }
 function rptPrintCss() {
   var st = document.createElement('style'); st.id = 'rptps';
@@ -11106,7 +11113,7 @@ function rptPrintCss() {
 function rptPrint(pdf) {
   if (!$('nwout').querySelector('table')) return msg('nwmsg', 'Show the report first (nothing to print).', 'err');
   if (pdf) msg('nwmsg', 'In the print window choose <b>Save as PDF</b> as the printer.', 'info');
-  rptPrintCss(); printHtml((RPT.st.tab === 'ana' ? 'Analysis Paper - ' : '') + RPT_DEF[RPT.k].t + ' - ' + RPT.f + ' to ' + RPT.t + (RPT.st.area ? ' - ' + RPT.st.area.slice(2) : ''), $('nwout').innerHTML);
+  rptPrintCss(); printHtml((RPT.st.tab === 'ana' ? 'One Pager - ' : '') + RPT_DEF[RPT.k].t + ' - ' + RPT.f + ' to ' + RPT.t + (RPT.st.area ? ' - ' + RPT.st.area.slice(2) : ''), $('nwout').innerHTML);
 }
 document.addEventListener('click', function (e) {
   var t = e.target; if (!t.closest || !$('rpnw') || !$('rpnw').contains(t)) return;
@@ -11321,7 +11328,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr247', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr248', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
