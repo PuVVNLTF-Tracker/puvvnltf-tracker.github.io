@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr251</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr253</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -4322,7 +4322,7 @@ var PASTE_X = [['t', ['INDENTCREATEDTIME', 'INDENTCREATIONTIME', 'INDENTTIME', '
   ['r', ['REASONFORDAMAGE', 'REASONOFDAMAGE', 'DAMAGEREASON']], ['l', ['CURRENTLOADOFTF', 'CURRENTLOADOFTRANSFORMER', 'CURRENTLOAD']], ['dd', ['DATEOFDAMAGE', 'DAMAGEDATE']],
   /* STEP 149: the DT issued against the PR, repaired or new ("Repaired Mat. Desc.": ...REPAIRED / REP. = REPAIR, ...NEW / TD ... WOUND = NEW) -> UGP REPAIR / UGP NEW */
   ['m', ['REPAIREDMATDESC', 'REPAIREDMATERIALDESC', 'REPAIREDMATERIALDESCRIPTION', 'ISSUEDMATDESC', 'ISSUEDMATERIALDESC']]];
-function prxMt(v) { var d = String(v == null ? '' : v).toUpperCase().replace(/\s+/g, ' ').trim(); if (!d) return ''; if (/REP|REPAIR/.test(d)) return 'REPAIR'; if (/\bNEW\b|WOUND|TRANS?FORMER|^T?D\s*\d/.test(d) && !/DAM|O\s*&\s*U|OLD/.test(d)) return 'NEW'; return ''; }
+function prxMt(v) { var d = String(v == null ? '' : v).toUpperCase().replace(/\s+/g, ' ').trim(); if (!d) return ''; return /REP|REPAIR/.test(d) ? 'REPAIR' : 'NEW'; }     // REPAIRED / REP. = REPAIR; anything else (NEW, TD ... WOUND, T/D DAMAGED IN GP ...) = NEW; blank = not known
 function prxIso(v) { var d = normDate(String(v == null ? '' : v).trim()); return validD(d) ? d.split('.').reverse().join('-') : ''; }     // "30.11.2026" -> "2026-11-30" (Date Of Damage)
 function prxTime(v) {
   var s = String(v == null ? '' : v).trim(); if (!s) return '';
@@ -10826,7 +10826,7 @@ function rptIGc(v, o, sp, noEqb) {      // v = [indent, gate pass, equip, ugp, e
 }
 function rptUgNote(T) { var u = 0; T.forEach(function (v) { u += v[3] - v[5] - v[6]; }); if (!u) return ''; var no = Object.keys(RPT.no149 || {}); return ' <b>+N ?</b> = ' + rptN(u) + ' UGP PR(s) whose issued DT (repaired / new) is not known yet: ' + (no.length ? 'SQL STEP 149 once on ' + no.map(esc).join(', ') + ', then ' : '') + 'upload the SAP report again (Old SAP Data Upload or Data Sheet) - "Repaired Mat. Desc." gives it.'; }
 function rptIG(D, S, since) {
-  var by = RPT.st.by, note = 'Only EWC workshops. UGP = PR received with Guarantee Period status YES: UGP REPAIR = the DT issued was repaired, UGP NEW = a new DT (from "Repaired Mat. Desc." of SAP); UGP REPAIR % = UGP repair / indent. Equipment No. is counted for PRs from 01.09.2026. <span style="background:#fde2e2;color:#b91c1c;padding:0 4px;border-radius:3px">Red</span> = gate pass or equipment no. below 90 %, or UGP repair above 4 %. Every number opens its list of PRs.';
+  var by = RPT.st.by, note = 'Only EWC workshops. UGP = PR received with Guarantee Period status YES: UGP REPAIR = the DT issued was repaired, UGP NEW = a new DT (from "Repaired Mat. Desc." of SAP: REPAIRED / REP. = repair, all others incl. TD / T/D = new); UGP REPAIR % = UGP repair / indent. Equipment No. is counted for PRs from 01.09.2026. <span style="background:#fde2e2;color:#b91c1c;padding:0 4px;border-radius:3px">Red</span> = gate pass or equipment no. below 90 %, or UGP repair above 4 %. Every number opens its list of PRs.';
   if (RPT.st.view === 'day') {
     var M = {}; D.id.forEach(function (r) { if (rptAreaOk(r[1])) M[r[0]] = rptSum(M[r[0]] || rptZero(7), r.slice(2, 9)); });
     var T = rptZero(7), tk = { k: 't' }, h = '<table class="mkt rptt auto"><thead><tr><th class="dt">DATE</th>' + RPT_IGH + '</tr></thead><tbody>';
@@ -11403,7 +11403,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr251', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr253', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
@@ -13277,7 +13277,7 @@ function prxLoad() {
   return PRX.p;
 }
 function prxSave(XR) {                       // -> Promise {n, note}
-  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), groups = {}, note = '', n = 0, skipped = {};
+  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), groups = {}, note = '', n = 0, skipped = {}, mtWait = 0;
   XR.forEach(function (x) {
     var id = 'own';
     if (isSe) { var mw = seWsMatch(x.w); id = mw === null ? null : SE.map[mw]; if (id == null || !SE.byId[id] || !SE.byId[id].perms || !SE.byId[id].perms.paste) { var sk = id == null || !SE.byId[id] ? 'workshop "' + String(x.w || '').trim() + '" not found' : (SE.byId[id].label || SE.byId[id].name) + ' - pasting not switched on'; skipped[sk] = (skipped[sk] || 0) + 1; return; } }
@@ -13287,9 +13287,52 @@ function prxSave(XR) {                       // -> Promise {n, note}
     var L = groups[id], parts = []; for (var i = 0; i < L.length; i += 2000) parts.push(L.slice(i, i + 2000));
     return parts.reduce(function (pr, part) {
       return pr.then(function () { return id === 'own' ? rpc('prx_put', { p_rows: part }) : SE.cl[id].rpc('se_prx_put', { p_code: SE.byId[id].code, p_rows: part }).then(function (r) { if (r.error) throw new Error(friendly(r.error)); return r.data; }); }).then(function (k) { n += +k || 0; });
-    }, Promise.resolve()).catch(function (e) { var nm = id === 'own' ? '' : (SE.byId[id].label || SE.byId[id].name) + ': '; note += (note ? ' ' : '') + nm + (/prx_put|schema cache|Could not find/i.test(e.message || '') ? 'this server needs SQL STEP 143 once.' : String(e.message || e)); });
-  })).then(function () { var sk = Object.keys(skipped); if (sk.length) note += (note ? ' ' : '') + 'Not saved: ' + sk.map(function (k) { return k + ' (' + skipped[k] + ' PRs)'; }).join(', ') + '.'; return { n: n, note: note }; });
+    }, Promise.resolve()).then(function () {
+      var mr = L.filter(function (x) { return x.m; }); if (!mr.length) return;
+      return mtHas(id).then(function (ok) { if (!ok) return mtQAdd(id, mr).then(function (k) { mtWait += k; }); });
+    }).catch(function (e) { var nm = id === 'own' ? '' : (SE.byId[id].label || SE.byId[id].name) + ': '; note += (note ? ' ' : '') + nm + (/prx_put|schema cache|Could not find/i.test(e.message || '') ? 'this server needs SQL STEP 143 once.' : String(e.message || e)); });
+  })).then(function () { if (mtWait) note += (note ? ' ' : '') + 'Repaired / new DT of ' + rptN(mtWait) + ' PR(s) kept on this device: saved by itself when that division server has run SQL STEP 149.'; var sk = Object.keys(skipped); if (sk.length) note += (note ? ' ' : '') + 'Not saved: ' + sk.map(function (k) { return k + ' (' + skipped[k] + ' PRs)'; }).join(', ') + '.'; return { n: n, note: note }; });
 }
+/* ---- repaired / new DT (STEP 149) of servers without the SQL yet: kept on this device, sent by itself once the server has run it ---- */
+var MTS = {};          // server id -> {ok, at}
+function mtSrvName(id) { return id === 'own' ? (ME && ME.div || 'This division') : (SE.byId[id] && (SE.byId[id].label || SE.byId[id].name)) || id; }
+function mtHas(id) {   // has this server SQL STEP 149? (rows of rpt_json carry UGP repair / new)
+  var c = MTS[id]; if (c && (c.ok || Date.now() - c.at < 6e5)) return Promise.resolve(c.ok);
+  var d = new Date(), iso = function (x) { return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate()); }, a = { p_from: iso(new Date(d.getTime() - 45 * 864e5)), p_to: iso(d) };
+  var call = id === 'own' ? rpc('rpt_json', a) : seCall(id, 'rpt_json', a);
+  return Promise.resolve(call).then(function (j) { var ig = (j && j.ig) || [], ok = ig.length ? ig[0].length >= 9 : false; MTS[id] = { ok: ok, at: Date.now() }; return ok; }, function () { MTS[id] = { ok: false, at: Date.now() }; return false; });
+}
+function mtQKey() { return 'mtq_' + (ME && (ME.id || ME.login) || ''); }
+function mtQAdd(id, rows) {
+  return bpIdb('get', mtQKey()).then(function (q) {
+    q = (q && q.v === 1 && q.s) ? q : { v: 1, s: {} }; var o = q.s[id] || (q.s[id] = { name: mtSrvName(id), m: {} });
+    rows.forEach(function (x) { o.m[x.p] = x.m; }); o.at = Date.now();
+    return bpIdb('put', mtQKey(), q).then(function () { return rows.length; });
+  }).catch(function () { return 0; });
+}
+var MTQ = { busy: false, at: 0 };
+function mtRetry(force) {
+  if (MTQ.busy || !ME || (!force && Date.now() - MTQ.at < 6e5)) return Promise.resolve();
+  MTQ.busy = true; MTQ.at = Date.now();
+  return bpIdb('get', mtQKey()).then(function (q) {
+    if (!q || !q.s || !Object.keys(q.s).length) return;
+    return Object.keys(q.s).reduce(function (pr, id) {
+      return pr.then(function () {
+        if (id !== 'own' && (typeof SE === 'undefined' || !SE.byId || !SE.byId[id] || !SE.cl[id])) return;
+        delete MTS[id];
+        return mtHas(id).then(function (ok) {
+          if (!ok) return;
+          var e = q.s[id], L = Object.keys(e.m).map(function (p) { return { p: p, m: e.m[p] }; }), parts = [];
+          for (var i = 0; i < L.length; i += 2000) parts.push(L.slice(i, i + 2000));
+          return parts.reduce(function (p, part) { return p.then(function () { return id === 'own' ? rpc('prx_put', { p_rows: part }) : SE.cl[id].rpc('se_prx_put', { p_code: SE.byId[id].code, p_rows: part }).then(function (r) { if (r.error) throw new Error(friendly(r.error)); return r.data; }); }); }, Promise.resolve())
+            .then(function () { delete q.s[id]; RPT.c = {}; try { xbgSet('\u2714 ' + e.name + ' has run SQL STEP 149: repaired / new DT of ' + rptN(L.length) + ' PR(s) saved there (UGP REPAIR / UGP NEW).', 'ok', 12000); } catch (x) { } }, function () { });
+        });
+      });
+    }, Promise.resolve()).then(function () { return bpIdb('put', mtQKey(), q); });
+  }).catch(function () { }).then(function () { MTQ.busy = false; });
+}
+setTimeout(function () { mtRetry(true); }, 100000);          // shortly after the app is opened (the SE servers are known by then)
+setInterval(function () { if (!document.hidden) mtRetry(); }, 9e5);          // then every 15 minutes while the app is open
 function prxFl(s) { s = String(s || '').toUpperCase().replace(/\s+/g, ''); return s.length >= 5 && /\d/.test(s) ? s : ''; }
 function prxEq(s) { s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+/, ''); return s.length >= 4 ? s : ''; }
 function prxIdx() {
