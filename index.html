@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr250</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr251</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -4319,7 +4319,10 @@ var PASTE_X = [['t', ['INDENTCREATEDTIME', 'INDENTCREATIONTIME', 'INDENTTIME', '
   ['f', ['FUNCTIONALLOCATION', 'FUNCTLOCATION', 'FUNCTIONALLOC', 'FUNCLOCATION', 'FUNCLOC', 'LOCATION']], ['e', ['DAMAGEDEQUIPMENTNUMBER', 'DAMAGEDEQUIPMENTNO', 'DAMAGEDEQUIPNO', 'DAMAGEDEQPNO', 'DAMAGEDEQUIPMENT', 'EQUIPMENTNUMBER', 'EQUIPMENTNO']],
   /* STEP 147: 6 more (the new reports): Gate Pass No., Guarantee Period, Category of Transformer, Reason for Damage, Current Load Of TF, Date Of Damage */
   ['gp', ['GATEPASSNO', 'GATEPASSNUMBER']], ['gu', ['GUARANTEEPERIOD', 'GUARANTEE', 'GUARANTEESTATUS']], ['c', ['CATEGORYOFTRANSFORMER', 'TRANSFORMERCATEGORY', 'TFCATEGORY']],
-  ['r', ['REASONFORDAMAGE', 'REASONOFDAMAGE', 'DAMAGEREASON']], ['l', ['CURRENTLOADOFTF', 'CURRENTLOADOFTRANSFORMER', 'CURRENTLOAD']], ['dd', ['DATEOFDAMAGE', 'DAMAGEDATE']]];
+  ['r', ['REASONFORDAMAGE', 'REASONOFDAMAGE', 'DAMAGEREASON']], ['l', ['CURRENTLOADOFTF', 'CURRENTLOADOFTRANSFORMER', 'CURRENTLOAD']], ['dd', ['DATEOFDAMAGE', 'DAMAGEDATE']],
+  /* STEP 149: the DT issued against the PR, repaired or new ("Repaired Mat. Desc.": ...REPAIRED / REP. = REPAIR, ...NEW / TD ... WOUND = NEW) -> UGP REPAIR / UGP NEW */
+  ['m', ['REPAIREDMATDESC', 'REPAIREDMATERIALDESC', 'REPAIREDMATERIALDESCRIPTION', 'ISSUEDMATDESC', 'ISSUEDMATERIALDESC']]];
+function prxMt(v) { var d = String(v == null ? '' : v).toUpperCase().replace(/\s+/g, ' ').trim(); if (!d) return ''; if (/REP|REPAIR/.test(d)) return 'REPAIR'; if (/\bNEW\b|WOUND|TRANS?FORMER|^T?D\s*\d/.test(d) && !/DAM|O\s*&\s*U|OLD/.test(d)) return 'NEW'; return ''; }
 function prxIso(v) { var d = normDate(String(v == null ? '' : v).trim()); return validD(d) ? d.split('.').reverse().join('-') : ''; }     // "30.11.2026" -> "2026-11-30" (Date Of Damage)
 function prxTime(v) {
   var s = String(v == null ? '' : v).trim(); if (!s) return '';
@@ -4354,7 +4357,7 @@ function mapHead(rows) {      // null = no heading row in the first 5 rows
         var best = -1, bn = 0; (rows[h] || []).forEach(function (hh, i) { if (idx.indexOf(i) >= 0) return; var n = 0; for (var q = h + 1; q < Math.min(rows.length, h + 30); q++) if (/^[A-Z]{2}-\d{2,3}-\d{2,4}-[\dA-Z-]{4,}$/i.test(String(rows[q][i] || '').trim())) n++; if (n > bn) { bn = n; best = i; } });
         if (bn >= 1) x.f = best;
       }
-      x.names = { t: 'Indent time', g: 'Gate out status', f: 'Functional location', e: 'Damaged equipment number', gp: 'Gate pass no.', gu: 'Guarantee period', c: 'Category of transformer', r: 'Reason for damage', l: 'Current load', dd: 'Date of damage' }; x.head = rows[h];
+      x.names = { t: 'Indent time', g: 'Gate out status', f: 'Functional location', e: 'Damaged equipment number', gp: 'Gate pass no.', gu: 'Guarantee period', c: 'Category of transformer', r: 'Reason for damage', l: 'Current load', dd: 'Date of damage', m: 'Repaired / new DT' }; x.head = rows[h];
       return { start: h + 1, idx: idx, missing: missing, opt: opt, x: x };
     }
   }
@@ -4742,13 +4745,13 @@ $('xgo').onclick = function () {
     if (m.x && rr[8]) {
       var gx = function (j) { return j >= 0 && j !== undefined ? String(src[j] == null ? '' : src[j]).trim() : ''; };
       var xt = prxTime(gx(m.x.t)) || prxTime(gx(m.x.d)), xg = gx(m.x.g).toUpperCase(), xf = gx(m.x.f), xe = gx(m.x.e);
-      var x6 = { gp: gx(m.x.gp), gu: gx(m.x.gu).toUpperCase(), c: gx(m.x.c).toUpperCase(), r: gx(m.x.r), l: gx(m.x.l), dd: prxIso(gx(m.x.dd)) };
-      if (xt || xg || xf || xe || x6.gp || x6.gu || x6.c || x6.r || x6.l || x6.dd) XR.push({ p: rr[8], w: rr[0], t: xt, g: xg, f: xf, e: xe, gp: x6.gp, gu: x6.gu, c: x6.c, r: x6.r, l: x6.l, dd: x6.dd });
+      var x6 = { gp: gx(m.x.gp), gu: gx(m.x.gu).toUpperCase(), c: gx(m.x.c).toUpperCase(), r: gx(m.x.r), l: gx(m.x.l), dd: prxIso(gx(m.x.dd)), m: prxMt(gx(m.x.m)) };
+      if (xt || xg || xf || xe || x6.gp || x6.gu || x6.c || x6.r || x6.l || x6.dd || x6.m) XR.push({ p: rr[8], w: rr[0], t: xt, g: xg, f: xf, e: xe, gp: x6.gp, gu: x6.gu, c: x6.c, r: x6.r, l: x6.l, dd: x6.dd, m: x6.m });
     }
   }
   if (!items.length) return msg('xmsg', 'No rows found.', 'err');
   var xHave = [], xMiss = [], xTimeFromDate = false;
-  if (m.x) { ['t', 'g', 'f', 'e', 'gp', 'gu', 'c', 'r', 'l', 'dd'].forEach(function (k) { if (m.x[k] >= 0) xHave.push(m.x.names[k] + ' ("' + String(m.x.head[m.x[k]] || '').trim() + '")'); else if (k === 't' && XR.some(function (q) { return q.t; })) { xTimeFromDate = true; xHave.push('Indent time (from "Indent Created Date")'); } else xMiss.push(m.x.names[k]); }); }
+  if (m.x) { ['t', 'g', 'f', 'e', 'gp', 'gu', 'c', 'r', 'l', 'dd', 'm'].forEach(function (k) { if (m.x[k] >= 0) xHave.push(m.x.names[k] + ' ("' + String(m.x.head[m.x[k]] || '').trim() + '")'); else if (k === 't' && XR.some(function (q) { return q.t; })) { xTimeFromDate = true; xHave.push('Indent time (from "Indent Created Date")'); } else xMiss.push(m.x.names[k]); }); }
   var fixTxt = (m.opt.length ? '<br>Also taken from the file: ' + m.opt.map(esc).join(', ') + ' (an existing PR gets these cells filled / changed).' : '')
     + (m.x ? '<br>SAP extra columns found: ' + (xHave.length ? esc(xHave.join(', ')) : '<b>none</b>') + (xMiss.length ? ' &middot; <b>not in the heading row:</b> ' + esc(xMiss.join(', ')) : '') + '.' : '')
     + (fix.mob ? '<br>' + fix.mob + ' mobile number(s) were not 10 digits (e.g. ' + fix.mobEx.map(esc).join(', ') + '): left empty, the rest of the row is saved.' : '')
@@ -10610,7 +10613,7 @@ new MutationObserver(function () { setTimeout(homeFit, 30); }).observe(document.
 .rptt thead th{white-space:normal!important;line-height:1.15!important;padding:5px 3px!important;font-size:10.5px!important;vertical-align:middle;position:sticky;z-index:2}
 .rptt th.pc,.rptt th.n{min-width:58px}.rptt th.lc{width:150px}.rptt th.dt{width:100px}
 .rptt td{padding:4px 8px!important;white-space:nowrap;text-align:center}
-.rptt td.l{text-align:left!important;white-space:normal!important;line-height:1.2}
+.rptt .ugx{font-size:10.5px;color:#92400e;font-weight:600;line-height:1.1}.rptt td.l{text-align:left!important;white-space:normal!important;line-height:1.2}
 .rptt tr.rz td{background:#fff2cc!important;font-weight:700!important;color:#111!important}
 .rptt tr.rc td{background:#eaf3ff!important;font-weight:700!important;color:#1e3a8a!important}
 .rptt tr.t td{background:#eef2ff!important;font-weight:800!important}
@@ -10673,7 +10676,8 @@ function rptLoad(f, t) {
   out.v148 = true;
   var add = function (j, ewd) {      // without SQL STEP 148: the equipment base is worked out here (a day from 01.09.2026 = all its PRs; a period from before 01.09.2026 = not known)
     if (j) { var old = false; (j.ig || []).forEach(function (r) { if (r.length < 7) { old = true; r.push(fromEq ? r[2] : 0); if (!fromEq) out.noEqb = true; } }); (j.id || []).forEach(function (r) { if (r.length < 7) { old = true; r.push(String(r[0]) >= '2026-09-01' ? r[2] : 0); } });
-      if (old) { out.v148 = false; (out.no148 = out.no148 || []).push(ewd); } }
+      if (old) { out.v148 = false; (out.no148 = out.no148 || []).push(ewd); }
+      var o149 = false; (j.ig || []).concat(j.id || []).forEach(function (r) { if (r.length < 9) { o149 = true; r.push(0, 0); } }); if (o149) (out.no149 = out.no149 || []).push(ewd); }
     ['ig', 'id', 'pt', 'ld', 'rp'].forEach(function (k) { out[k] = out[k].concat((j && j[k]) || []); }); out.nx += +(j && j.nx) || 0;
     ((j && j.ig) || []).concat((j && j.ld) || []).forEach(function (r) { if (!RPT.wsE[r[0]]) RPT.wsE[r[0]] = ewd; }); ((j && j.id) || []).forEach(function (r) { if (!RPT.wsE[r[1]]) RPT.wsE[r[1]] = ewd; }); };
   var arg = { p_from: rptIso(f), p_to: rptIso(t) };
@@ -10750,8 +10754,11 @@ function rptHas148(o) {          // have all division servers of row o run SQL S
   return ew.length > 0 && ew.some(function (e) { return !no[e]; });          // at least one server of the row can list (the list names the others)
 }
 function rptMiss148(o) { var no = RPT.no148 || {}, ew = o && o.ew ? Object.keys(o.ew) : Object.keys(no); if (!o || (!o.ew && o.k !== 't')) ew = Object.keys(no); return ew.filter(function (e) { return no[e]; }); }
+function rptHas149(o) { var no = RPT.no149 || {}, ks = Object.keys(no); if (!ks.length) return true; var ew = o && o.ew ? Object.keys(o.ew) : RPT.st.area ? [RPT.st.area.indexOf('E|') === 0 ? RPT.st.area.slice(2) : rptEwd(RPT.st.area.slice(2))] : null; return ew ? ew.some(function (e) { return !no[e]; }) : Object.keys(RPT.wsE).some(function (w) { return !no[RPT.wsE[w]]; }); }
+var RPT_UGK = { ugr: 1, ugn: 1, ugx: 1 };
 function rptLk(n, o, sp) {
   if (!n) return '0';
+  if (RPT_UGK[sp.kind] && !rptHas149(o)) return rptN(n);
   if (RPT.v148 === false && !RPT_OLDK[sp.kind] && !rptHas148(o)) return rptN(n);          // that list needs SQL STEP 148 on the server(s) of this row
   var x = { k: o.k, z: o.z || '', ci: o.ci || '', dv: o.dv || '', ws: o.ws || '', by: RPT.st.by }; for (var q in sp) x[q] = sp[q];
   if (RPT.v148 === false && !RPT_OLDK[sp.kind]) { var ms = rptMiss148(o); if (ms.length) x.miss = ms; }
@@ -10794,6 +10801,7 @@ function rptShow() {
   Promise.all(jobs).then(function (A) {
     if (seq !== RPT.seq) return; var D = A[0]; RPT.v148 = A.every(function (x) { return !x || x.v148 !== false; });
     RPT.no148 = {}; A.forEach(function (x) { ((x && x.no148) || []).forEach(function (e) { RPT.no148[e] = 1; }); });
+    RPT.no149 = {}; A.forEach(function (x) { ((x && x.no149) || []).forEach(function (e) { RPT.no149[e] = 1; }); });
     var a0 = RPT.st.area, ao = $('nwa'); if (ao) { ao.innerHTML = rptAreaOpts(); ao.value = a0; if (ao.value !== a0) { RPT.st.area = ''; } }
     var warn = []; if (D.errs.length) warn.push('Not loaded: ' + D.errs.map(esc).join(' | ') + (D.errs.some(rptNeedSql) ? ' - that server needs the new SQL once.' : ''));
     var n148 = []; A.forEach(function (x) { ((x && x.no148) || []).forEach(function (e) { if (n148.indexOf(e) < 0) n148.push(e); }); });
@@ -10809,32 +10817,34 @@ function rptSticky() {      // header rows stay on top while the table scrolls (
   });
 }
 /* ---- 1. Indent vs Gate Pass vs Equipment No. ---- */
-var RPT_IGH = '<th class="n">INDENT</th><th class="n">GATE PASS</th><th class="n">GATE PASS PENDING</th><th class="n">EQUIP. NO.</th><th class="n">EQUIP. NO. PENDING</th><th class="n">UGP</th><th class="pc">INDENT VS GATE PASS %</th><th class="pc">INDENT VS EQUIP. NO. %</th><th class="pc">UGP %</th>';
-function rptIGc(v, o, sp, noEqb) {      // v = [indent, gate pass, equip, ugp, equip base]; noEqb: the equipment base of this period is not known (needs SQL STEP 148)
-  var x = function (k) { var s = { kind: k }; for (var q in sp) s[q] = sp[q]; return s; }, gp = rptPv(v[1], v[0]), eq = noEqb ? null : rptPv(v[2], v[4]), ug = rptPv(v[3], v[0]);
-  return '<td>' + rptLk(v[0], o, x('all')) + '</td><td>' + rptLk(v[1], o, x('gp')) + '</td><td>' + rptLk(v[0] - v[1], o, x('gpn')) + '</td><td>' + rptLk(v[2], o, x('eq')) + '</td><td>' + (noEqb ? '-' : rptLk(Math.max(0, v[4] - v[2]), o, x('eqn'))) + '</td><td>' + rptLk(v[3], o, x('ug')) + '</td>' +
-    '<td' + rptBad(gp, 90) + '>' + rptP(v[1], v[0]) + '</td><td' + rptBad(eq, 90) + '>' + (noEqb ? '-' : rptP(v[2], v[4])) + '</td><td' + rptBad(ug, 4, true) + '>' + rptP(v[3], v[0]) + '</td>';
+var RPT_IGH = '<th class="n">INDENT</th><th class="n">GATE PASS</th><th class="n">GATE PASS PENDING</th><th class="n">EQUIP. NO.</th><th class="n">EQUIP. NO. PENDING</th><th class="n">UGP REPAIR</th><th class="n">UGP NEW</th><th class="pc">INDENT VS GATE PASS %</th><th class="pc">INDENT VS EQUIP. NO. %</th><th class="pc">UGP REPAIR %</th>';
+function rptIGc(v, o, sp, noEqb) {      // v = [indent, gate pass, equip, ugp, equip base, ugp repair, ugp new]; noEqb: the equipment base of this period is not known
+  var x = function (k) { var s = { kind: k }; for (var q in sp) s[q] = sp[q]; return s; }, gp = rptPv(v[1], v[0]), eq = noEqb ? null : rptPv(v[2], v[4]), ug = rptPv(v[5], v[0]), unk = v[3] - v[5] - v[6];
+  return '<td>' + rptLk(v[0], o, x('all')) + '</td><td>' + rptLk(v[1], o, x('gp')) + '</td><td>' + rptLk(v[0] - v[1], o, x('gpn')) + '</td><td>' + rptLk(v[2], o, x('eq')) + '</td><td>' + (noEqb ? '-' : rptLk(Math.max(0, v[4] - v[2]), o, x('eqn'))) + '</td>' +
+    '<td>' + rptLk(v[5], o, x('ugr')) + (unk > 0 ? '<div class="ugx" title="UGP whose issued DT (repaired / new) is not known yet">+' + rptLk(unk, o, x(rptHas149(o) ? 'ugx' : 'ug')) + ' ?</div>' : '') + '</td><td>' + rptLk(v[6], o, x('ugn')) + '</td>' +
+    '<td' + rptBad(gp, 90) + '>' + rptP(v[1], v[0]) + '</td><td' + rptBad(eq, 90) + '>' + (noEqb ? '-' : rptP(v[2], v[4])) + '</td><td' + (v[5] + v[6] === 0 && unk > 0 ? '' : rptBad(ug, 4, true)) + '>' + (v[5] + v[6] === 0 && unk > 0 ? '-' : rptP(v[5], v[0])) + '</td>';
 }
+function rptUgNote(T) { var u = 0; T.forEach(function (v) { u += v[3] - v[5] - v[6]; }); if (!u) return ''; var no = Object.keys(RPT.no149 || {}); return ' <b>+N ?</b> = ' + rptN(u) + ' UGP PR(s) whose issued DT (repaired / new) is not known yet: ' + (no.length ? 'SQL STEP 149 once on ' + no.map(esc).join(', ') + ', then ' : '') + 'upload the SAP report again (Old SAP Data Upload or Data Sheet) - "Repaired Mat. Desc." gives it.'; }
 function rptIG(D, S, since) {
-  var by = RPT.st.by, note = 'Only EWC workshops. UGP = PR received with Guarantee Period status YES. Equipment No. is counted for PRs from 01.09.2026. <span style="background:#fde2e2;color:#b91c1c;padding:0 4px;border-radius:3px">Red</span> = gate pass or equipment no. below 90 %, or UGP above 4 %. Every number opens its list of PRs.';
+  var by = RPT.st.by, note = 'Only EWC workshops. UGP = PR received with Guarantee Period status YES: UGP REPAIR = the DT issued was repaired, UGP NEW = a new DT (from "Repaired Mat. Desc." of SAP); UGP REPAIR % = UGP repair / indent. Equipment No. is counted for PRs from 01.09.2026. <span style="background:#fde2e2;color:#b91c1c;padding:0 4px;border-radius:3px">Red</span> = gate pass or equipment no. below 90 %, or UGP repair above 4 %. Every number opens its list of PRs.';
   if (RPT.st.view === 'day') {
-    var M = {}; D.id.forEach(function (r) { if (rptAreaOk(r[1])) M[r[0]] = rptSum(M[r[0]] || [0, 0, 0, 0, 0], r.slice(2)); });
-    var T = [0, 0, 0, 0, 0], tk = { k: 't' }, h = '<table class="mkt rptt auto"><thead><tr><th class="dt">DATE</th>' + RPT_IGH + '</tr></thead><tbody>';
+    var M = {}; D.id.forEach(function (r) { if (rptAreaOk(r[1])) M[r[0]] = rptSum(M[r[0]] || rptZero(7), r.slice(2, 9)); });
+    var T = rptZero(7), tk = { k: 't' }, h = '<table class="mkt rptt auto"><thead><tr><th class="dt">DATE</th>' + RPT_IGH + '</tr></thead><tbody>';
     Object.keys(M).sort().forEach(function (d) { var v = M[d]; T = rptSum(T, v); h += '<tr><td style="white-space:nowrap">' + esc(d.split('-').reverse().join('.')) + '</td>' + rptIGc(v, tk, { day: d }) + '</tr>'; });
     h += '<tr class="t"><td>TOTAL</td>' + rptIGc(T, tk, {}) + '</tr></tbody></table>';
-    return rptCard('Indent vs Gate Pass vs Equipment No. - day-wise, ' + RPT.f + ' to ' + RPT.t + (RPT.st.area ? ' - ' + RPT.st.area.slice(2) : ''), h, note);
+    return rptCard('Indent vs Gate Pass vs Equipment No. - day-wise, ' + RPT.f + ' to ' + RPT.t + (RPT.st.area ? ' - ' + RPT.st.area.slice(2) : ''), h, note + rptUgNote([T]));
   }
   var wz = rptWz(D.ig.concat(S.ig), 0, 1, 2), it = {};
-  D.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: rptZero(10) }); o.v = rptSum(o.v, r.slice(2, 7).concat([0, 0, 0, 0, 0])); });
-  S.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: rptZero(10) }); o.v = rptSum(o.v, [0, 0, 0, 0, 0].concat(r.slice(2, 7))); });
+  D.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: rptZero(14) }); o.v = rptSum(o.v, r.slice(2, 9).concat(rptZero(7))); });
+  S.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: rptZero(14) }); o.v = rptSum(o.v, rptZero(7).concat(r.slice(2, 9))); });
   RPT.wz = wz;
-  var L = rptGroup(Object.keys(it).map(function (k) { return it[k]; }), by, wz, 10), cols = rptCols(by).length, T = rptZero(10);
+  var L = rptGroup(Object.keys(it).map(function (k) { return it[k]; }), by, wz, 14), cols = rptCols(by).length, T = rptZero(14);
   rptTop(L, by).forEach(function (o) { T = rptSum(T, o.v); });
-  var h = '<table class="mkt rptt"><thead><tr>' + rptHeadL(by, 2) + '<th colspan="9">' + esc(RPT.f) + ' TO ' + esc(RPT.t) + '</th><th colspan="9">SINCE ' + esc(since) + ' TO ' + esc(RPT.t) + '</th></tr><tr>' + RPT_IGH + RPT_IGH + '</tr></thead><tbody>';
+  var h = '<table class="mkt rptt"><thead><tr>' + rptHeadL(by, 2) + '<th colspan="10">' + esc(RPT.f) + ' TO ' + esc(RPT.t) + '</th><th colspan="10">SINCE ' + esc(since) + ' TO ' + esc(RPT.t) + '</th></tr><tr>' + RPT_IGH + RPT_IGH + '</tr></thead><tbody>';
   var nE = !!D.noEqb, nS = !!S.noEqb;
-  L.forEach(function (o) { h += '<tr class="' + rptCls(o.k) + '">' + rptLab(o, by) + rptIGc(o.v.slice(0, 5), o, {}, nE) + rptIGc(o.v.slice(5), o, { blk: 's' }, nS) + '</tr>'; });
-  h += '<tr class="t">' + rptTotLab(cols) + rptIGc(T.slice(0, 5), { k: 't' }, {}, nE) + rptIGc(T.slice(5), { k: 't' }, { blk: 's' }, nS) + '</tr></tbody></table>';
-  return rptCard('Indent vs Gate Pass vs Equipment No. (' + rptByName(by) + '-wise)' + (RPT.st.area ? ' - ' + RPT.st.area.slice(2) : ''), h, note);
+  L.forEach(function (o) { h += '<tr class="' + rptCls(o.k) + '">' + rptLab(o, by) + rptIGc(o.v.slice(0, 7), o, {}, nE) + rptIGc(o.v.slice(7), o, { blk: 's' }, nS) + '</tr>'; });
+  h += '<tr class="t">' + rptTotLab(cols) + rptIGc(T.slice(0, 7), { k: 't' }, {}, nE) + rptIGc(T.slice(7), { k: 't' }, { blk: 's' }, nS) + '</tr></tbody></table>';
+  return rptCard('Indent vs Gate Pass vs Equipment No. (' + rptByName(by) + '-wise)' + (RPT.st.area ? ' - ' + RPT.st.area.slice(2) : ''), h, note + rptUgNote([T.slice(0, 7), T.slice(7)]));
 }
 function rptByName(by) { return by === 'EWD' ? 'Workshop Division' : by === 'Division' ? 'Distribution Division' : by; }
 /* ---- 2. PTW ---- */
@@ -10972,7 +10982,7 @@ function rptFind(list) { return '<div class="apf"><b>Key points</b><ul>' + list.
 function rptTopN(units, val, n, fmtf, min) { return units.map(function (u) { return { u: u, v: val(u) }; }).filter(function (x) { return x.v != null && x.v > (min || 0); }).sort(function (a, b) { return b.v - a.v; }).slice(0, n).map(function (x) { return '<b class="r">' + esc(x.u.lab) + '</b> ' + fmtf(x.v); }).join(', '); }
 function rptBest(units, val, n, fmtf) { return units.map(function (u) { return { u: u, v: val(u) }; }).filter(function (x) { return x.v != null; }).sort(function (a, b) { return a.v - b.v; }).slice(0, n).map(function (x) { return '<b style="color:#15803d">' + esc(x.u.lab) + '</b> ' + fmtf(x.v); }).join(', '); }
 /* month-wise from the day rows (id): {yyyy-mm: [PRs, gate pass, equip, UGP, equip base]} ; months of this period with the same month of last year */
-function rptMon(D) { var m = {}; (D.id || []).forEach(function (r) { if (!rptAreaOk(r[1])) return; var k = String(r[0]).slice(0, 7); m[k] = rptSum(m[k] || [0, 0, 0, 0, 0], r.slice(2, 7)); }); return m; }
+function rptMon(D) { var m = {}; (D.id || []).forEach(function (r) { if (!rptAreaOk(r[1])) return; var k = String(r[0]).slice(0, 7); m[k] = rptSum(m[k] || rptZero(7), r.slice(2, 9)); }); return m; }
 function rptMonths() { var a = parseD(RPT.f), b = parseD(RPT.t), out = [], y = a.getFullYear(), m = a.getMonth(); while (y < b.getFullYear() || (y === b.getFullYear() && m <= b.getMonth())) { out.push({ k: y + '-' + p2(m + 1), ly: (y - 1) + '-' + p2(m + 1), lab: MONS[m] + ' ' + String(y).slice(2) }); m++; if (m > 11) { m = 0; y++; } } return out; }
 function rptMonChart(D, L, title) {
   var MA = rptMon(D), MB = rptMon(L), ms = rptMonths(); if (ms.length < 2) return '';
@@ -10987,29 +10997,29 @@ function rptAna(k, D, L) {
     noSap ? '<div class="rptnote" style="margin:0 0 8px">Last year\'s SAP values (gate pass, guarantee, category, reason, load) are mostly not uploaded, so those show "-" for last year.</div>' : '';
   return head + warn + (k === 'ig' ? rptOpIG(D, L, noSap) : k === 'ptw' ? rptOpPTW(D, L, noSap) : k === 'ld' ? rptOpLD(D, L, noSap) : rptOpR15(D, L));
 }
-function rptIgItems(D) { var it = {}; D.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: rptZero(5) }); o.v = rptSum(o.v, r.slice(2, 7)); }); return Object.keys(it).map(function (k) { return it[k]; }); }
+function rptIgItems(D) { var it = {}; D.ig.forEach(function (r) { var k = r[0] + '|' + r[1], o = it[k] || (it[k] = { ws: r[0], dv: r[1], v: rptZero(7) }); o.v = rptSum(o.v, r.slice(2, 9)); }); return Object.keys(it).map(function (k) { return it[k]; }); }
 function rptOpIG(D, L, noSap) {
-  var U = rptUnits(rptIgItems(D), rptIgItems(L), 5), TA = rptZero(5), TB = rptZero(5), nE = !!D.noEqb;
+  var U = rptUnits(rptIgItems(D), rptIgItems(L), 7), TA = rptZero(7), TB = rptZero(7), nE = !!D.noEqb;
   U.forEach(function (u) { TA = rptSum(TA, u.a); TB = rptSum(TB, u.b); });
-  var gp = function (v) { return rptPv(v[1], v[0]); }, ug = function (v) { return rptPv(v[3], v[0]); }, eq = function (v) { return nE ? null : rptPv(v[2], v[4]); };
-  var h = '<div class="apg">' + rptKpi('Indents (PRs)', TA[0], TB[0], rptN, true) + rptKpi('Gate pass', TA[1], noSap ? null : TB[1], rptN, false) + rptKpi('Gate pass %', gp(TA), noSap ? null : gp(TB), rptPctF, false, 'limit 90%') + rptKpi('Gate pass pending', TA[0] - TA[1], noSap ? null : TB[0] - TB[1], rptN, true) + rptKpi('Equipment no. %', eq(TA), null, rptPctF, false, 'from 01.09.2026') + rptKpi('UGP', TA[3], noSap ? null : TB[3], rptN, true) + rptKpi('UGP %', ug(TA), noSap ? null : ug(TB), rptPctF, true, 'limit 4%') + '</div>';
+  var gp = function (v) { return rptPv(v[1], v[0]); }, ug = function (v) { return rptPv(v[5], v[0]); }, eq = function (v) { return nE ? null : rptPv(v[2], v[4]); };
+  var h = '<div class="apg">' + rptKpi('Indents (PRs)', TA[0], TB[0], rptN, true) + rptKpi('Gate pass', TA[1], noSap ? null : TB[1], rptN, false) + rptKpi('Gate pass %', gp(TA), noSap ? null : gp(TB), rptPctF, false, 'limit 90%') + rptKpi('Gate pass pending', TA[0] - TA[1], noSap ? null : TB[0] - TB[1], rptN, true) + rptKpi('Equipment no. %', eq(TA), null, rptPctF, false, 'from 01.09.2026') + rptKpi('UGP repair', TA[5], noSap ? null : TB[5], rptN, true) + rptKpi('UGP new', TA[6], noSap ? null : TB[6], rptN, true) + rptKpi('UGP repair %', ug(TA), noSap ? null : ug(TB), rptPctF, true, 'limit 4%') + '</div>';
   var f = [], un = rptUnitName().toLowerCase();
-  f.push('Indents: <b>' + rptN(TA[0]) + '</b> against ' + rptN(TB[0]) + ' last year' + (TB[0] ? ' (' + rptChg(TA[0], TB[0], true) + ')' : '') + '. Gate pass <b>' + rptPctF(gp(TA)) + '</b>' + (noSap ? '' : ' (last year ' + rptPctF(gp(TB)) + ')') + ', UGP <b>' + rptPctF(ug(TA)) + '</b>' + (noSap ? '' : ' (last year ' + rptPctF(ug(TB)) + ')') + '.');
+  f.push('Indents: <b>' + rptN(TA[0]) + '</b> against ' + rptN(TB[0]) + ' last year' + (TB[0] ? ' (' + rptChg(TA[0], TB[0], true) + ')' : '') + '. Gate pass <b>' + rptPctF(gp(TA)) + '</b>' + (noSap ? '' : ' (last year ' + rptPctF(gp(TB)) + ')') + ', UGP repair <b>' + rptPctF(ug(TA)) + '</b>' + (noSap ? '' : ' (last year ' + rptPctF(ug(TB)) + ')') + '.');
   var bad = U.filter(function (u) { var v = gp(u.a); return v != null && v < 90; }).length; f.push('<b class="r">' + bad + '</b> of ' + U.length + ' ' + un + '(s) below 90% gate pass' + (bad ? ': ' + rptTopN(U, function (u) { var v = gp(u.a); return v == null ? null : 100 - v; }, 5, function (x) { return (100 - x).toFixed(1) + '%'; }, 10) : '') + '.');
   var t2 = rptTopN(U, function (u) { return u.a[0] - u.a[1]; }, 5, rptN); if (t2) f.push('Most gate pass pending: ' + t2 + '.');
-  var ub = U.filter(function (u) { var v = ug(u.a); return v != null && v > 4; }).length; f.push('<b class="r">' + ub + '</b> ' + un + '(s) with UGP above 4%' + (ub ? ': ' + rptTopN(U, function (u) { return ug(u.a); }, 5, rptPctF, 4) : '') + '.');
+  var ub = U.filter(function (u) { var v = ug(u.a); return v != null && v > 4; }).length; f.push('<b class="r">' + ub + '</b> ' + un + '(s) with UGP repair above 4%' + (ub ? ': ' + rptTopN(U, function (u) { return ug(u.a); }, 5, rptPctF, 4) : '') + '.');
   if (!nE) { var t4 = rptTopN(U, function (u) { return u.a[4] - u.a[2]; }, 5, rptN); if (t4) f.push('Most equipment no. pending: ' + t4 + '.'); }
   var bst = rptBest(U.filter(function (u) { return u.a[0] >= 20; }), function (u) { var v = gp(u.a); return v == null ? null : 100 - v; }, 3, function (x) { return (100 - x).toFixed(1) + '%'; }); if (bst) f.push('Best gate pass: ' + bst + '.');
   var MA = rptMon(D), MB = rptMon(L), ms = rptMonths();
-  h += '<div class="apgrid">' + rptFind(f) + '<div class="card">' + (ms.length > 1 ? rptMonChart(D, L, 'Indents month-wise') : rptCol('Gate pass % / UGP %', ['Gate pass %', 'Equip. no. %', 'UGP %'], [{ n: 'This year', c: RPT_C1, v: [gp(TA), eq(TA), ug(TA)] }, { n: 'Last year', c: RPT_C2, v: [noSap ? null : gp(TB), null, noSap ? null : ug(TB)] }], { pct: 1, lab: 1 })) + '</div></div>';
-  var rows = U.map(function (u) { var g = gp(u.a), e = eq(u.a), q = ug(u.a); return '<tr>' + rptUnitCells(u) + '<td>' + rptN(u.a[0]) + '</td><td>' + rptN(u.b[0]) + '</td><td>' + rptChg(u.a[0], u.b[0], true) + '</td><td>' + rptN(u.a[1]) + '</td><td' + rptBad(g, 90) + '>' + rptPctF(g) + '</td><td>' + (noSap ? '-' : rptPctF(gp(u.b))) + '</td><td>' + rptN(u.a[0] - u.a[1]) + '</td><td' + rptBad(e, 90) + '>' + rptPctF(e) + '</td><td>' + (nE ? '-' : rptN(Math.max(0, u.a[4] - u.a[2]))) + '</td><td>' + rptN(u.a[3]) + '</td><td' + rptBad(q, 4, true) + '>' + rptPctF(q) + '</td><td>' + (noSap ? '-' : rptPctF(ug(u.b))) + '</td></tr>'; });
-  var tot = rptOpTot('<td>' + rptN(TA[0]) + '</td><td>' + rptN(TB[0]) + '</td><td>' + rptChg(TA[0], TB[0], true) + '</td><td>' + rptN(TA[1]) + '</td><td>' + rptPctF(gp(TA)) + '</td><td>' + (noSap ? '-' : rptPctF(gp(TB))) + '</td><td>' + rptN(TA[0] - TA[1]) + '</td><td>' + rptPctF(eq(TA)) + '</td><td>' + (nE ? '-' : rptN(Math.max(0, TA[4] - TA[2]))) + '</td><td>' + rptN(TA[3]) + '</td><td>' + rptPctF(ug(TA)) + '</td><td>' + (noSap ? '-' : rptPctF(ug(TB))) + '</td>');
-  h += rptCard(rptByName(RPT.st.by) + '-wise: this period against last year', rptOpTable(['INDENT', 'INDENT LAST YEAR', 'CHANGE', 'GATE PASS', 'GATE PASS %', 'GATE PASS % LAST YEAR', 'GATE PASS PENDING', 'EQUIP. NO. %', 'EQUIP. NO. PENDING', 'UGP', 'UGP %', 'UGP % LAST YEAR'], rows, tot));
+  h += '<div class="apgrid">' + rptFind(f) + '<div class="card">' + (ms.length > 1 ? rptMonChart(D, L, 'Indents month-wise') : rptCol('Gate pass % / UGP repair %', ['Gate pass %', 'Equip. no. %', 'UGP repair %'], [{ n: 'This year', c: RPT_C1, v: [gp(TA), eq(TA), ug(TA)] }, { n: 'Last year', c: RPT_C2, v: [noSap ? null : gp(TB), null, noSap ? null : ug(TB)] }], { pct: 1, lab: 1 })) + '</div></div>';
+  var rows = U.map(function (u) { var g = gp(u.a), e = eq(u.a), q = ug(u.a); return '<tr>' + rptUnitCells(u) + '<td>' + rptN(u.a[0]) + '</td><td>' + rptN(u.b[0]) + '</td><td>' + rptChg(u.a[0], u.b[0], true) + '</td><td>' + rptN(u.a[1]) + '</td><td' + rptBad(g, 90) + '>' + rptPctF(g) + '</td><td>' + (noSap ? '-' : rptPctF(gp(u.b))) + '</td><td>' + rptN(u.a[0] - u.a[1]) + '</td><td' + rptBad(e, 90) + '>' + rptPctF(e) + '</td><td>' + (nE ? '-' : rptN(Math.max(0, u.a[4] - u.a[2]))) + '</td><td>' + rptN(u.a[5]) + '</td><td>' + rptN(u.a[6]) + '</td><td' + rptBad(q, 4, true) + '>' + rptPctF(q) + '</td><td>' + (noSap ? '-' : rptPctF(ug(u.b))) + '</td></tr>'; });
+  var tot = rptOpTot('<td>' + rptN(TA[0]) + '</td><td>' + rptN(TB[0]) + '</td><td>' + rptChg(TA[0], TB[0], true) + '</td><td>' + rptN(TA[1]) + '</td><td>' + rptPctF(gp(TA)) + '</td><td>' + (noSap ? '-' : rptPctF(gp(TB))) + '</td><td>' + rptN(TA[0] - TA[1]) + '</td><td>' + rptPctF(eq(TA)) + '</td><td>' + (nE ? '-' : rptN(Math.max(0, TA[4] - TA[2]))) + '</td><td>' + rptN(TA[5]) + '</td><td>' + rptN(TA[6]) + '</td><td>' + rptPctF(ug(TA)) + '</td><td>' + (noSap ? '-' : rptPctF(ug(TB))) + '</td>');
+  h += rptCard(rptByName(RPT.st.by) + '-wise: this period against last year', rptOpTable(['INDENT', 'INDENT LAST YEAR', 'CHANGE', 'GATE PASS', 'GATE PASS %', 'GATE PASS % LAST YEAR', 'GATE PASS PENDING', 'EQUIP. NO. %', 'EQUIP. NO. PENDING', 'UGP REPAIR', 'UGP NEW', 'UGP REPAIR %', 'UGP REPAIR % LAST YEAR'], rows, tot));
   var G1 = rptTopU(U, function (u) { return u.a[0]; }, 14);
-  h += '<div class="apgrid">' + '<div class="card">' + rptCol('Gate pass %' + (U.length > 14 ? ' (14 biggest)' : ''), G1.map(function (u) { return u.lab; }), [{ n: 'This year', c: RPT_C1, v: G1.map(function (u) { return gp(u.a); }) }, { n: 'Last year', c: RPT_C2, v: G1.map(function (u) { return noSap ? null : gp(u.b); }) }], { pct: 1, lim: 90 }) + '</div><div class="card">' + rptCol('UGP %' + (U.length > 14 ? ' (14 biggest)' : ''), G1.map(function (u) { return u.lab; }), [{ n: 'This year', c: RPT_C1, v: G1.map(function (u) { return ug(u.a); }) }, { n: 'Last year', c: RPT_C2, v: G1.map(function (u) { return noSap ? null : ug(u.b); }) }], { pct: 1, lim: 4, limAbove: 1 }) + '</div></div>';
+  h += '<div class="apgrid">' + '<div class="card">' + rptCol('Gate pass %' + (U.length > 14 ? ' (14 biggest)' : ''), G1.map(function (u) { return u.lab; }), [{ n: 'This year', c: RPT_C1, v: G1.map(function (u) { return gp(u.a); }) }, { n: 'Last year', c: RPT_C2, v: G1.map(function (u) { return noSap ? null : gp(u.b); }) }], { pct: 1, lim: 90 }) + '</div><div class="card">' + rptCol('UGP repair %' + (U.length > 14 ? ' (14 biggest)' : ''), G1.map(function (u) { return u.lab; }), [{ n: 'This year', c: RPT_C1, v: G1.map(function (u) { return ug(u.a); }) }, { n: 'Last year', c: RPT_C2, v: G1.map(function (u) { return noSap ? null : ug(u.b); }) }], { pct: 1, lim: 4, limAbove: 1 }) + '</div></div>';
   if (ms.length > 1) {
-    var mr = ms.map(function (m) { var a = MA[m.k] || [0, 0, 0, 0, 0], b = MB[m.ly] || [0, 0, 0, 0, 0], g = gp(a), q = ug(a); return '<tr><td class="l"><b>' + m.lab + '</b></td><td>' + rptN(a[0]) + '</td><td>' + rptN(b[0]) + '</td><td>' + rptChg(a[0], b[0], true) + '</td><td' + rptBad(g, 90) + '>' + rptPctF(g) + '</td><td>' + (noSap ? '-' : rptPctF(gp(b))) + '</td><td>' + rptN(a[0] - a[1]) + '</td><td' + rptBad(q, 4, true) + '>' + rptPctF(q) + '</td><td>' + (noSap ? '-' : rptPctF(ug(b))) + '</td></tr>'; });
-    h += rptCard('Month-wise', rptSmall(['MONTH', 'INDENT', 'LAST YEAR', 'CHANGE', 'GATE PASS %', 'LAST YEAR', 'GATE PASS PENDING', 'UGP %', 'LAST YEAR'], mr));
+    var mr = ms.map(function (m) { var a = MA[m.k] || rptZero(7), b = MB[m.ly] || rptZero(7), g = gp(a), q = ug(a); return '<tr><td class="l"><b>' + m.lab + '</b></td><td>' + rptN(a[0]) + '</td><td>' + rptN(b[0]) + '</td><td>' + rptChg(a[0], b[0], true) + '</td><td' + rptBad(g, 90) + '>' + rptPctF(g) + '</td><td>' + (noSap ? '-' : rptPctF(gp(b))) + '</td><td>' + rptN(a[0] - a[1]) + '</td><td' + rptBad(q, 4, true) + '>' + rptPctF(q) + '</td><td>' + (noSap ? '-' : rptPctF(ug(b))) + '</td></tr>'; });
+    h += rptCard('Month-wise', rptSmall(['MONTH', 'INDENT', 'LAST YEAR', 'CHANGE', 'GATE PASS %', 'LAST YEAR', 'GATE PASS PENDING', 'UGP REPAIR %', 'LAST YEAR'], mr));
   }
   return h;
 }
@@ -11091,7 +11101,7 @@ function rptIn(o, ws, dv, wz) {           // does a PR of workshop ws / division
   if (z !== o.z) return false; if (o.k === 'z') return true; if (o.k === 'c') return m.ci === o.ci;
   return o.by === 'Zone' ? true : o.by === 'Circle' ? m.ci === o.ci : o.by === 'Division' ? m.dv === o.dv : ws === o.ws;
 }
-var RPT_LT = { all: 'All PRs', gp: 'Gate pass made', gpn: 'Gate pass PENDING', eq: 'Equipment no. given', eqn: 'Equipment no. PENDING', ug: 'UGP (Guarantee Period YES)', ptw: 'PTW DTs damaged', band: 'DTs in loading interval', nold: 'DTs without load in SAP', a60: 'DTs above 60% load', a60p: 'PTW DTs above 60% load', tot: 'DTs damaged' };
+var RPT_LT = { all: 'All PRs', gp: 'Gate pass made', gpn: 'Gate pass PENDING', eq: 'Equipment no. given', eqn: 'Equipment no. PENDING', ug: 'UGP (Guarantee Period YES)', ugr: 'UGP REPAIR (guarantee YES, repaired DT)', ugn: 'UGP NEW (guarantee YES, new DT)', ugx: 'UGP - repaired / new not known', ptw: 'PTW DTs damaged', band: 'DTs in loading interval', nold: 'DTs without load in SAP', a60: 'DTs above 60% load', a60p: 'PTW DTs above 60% load', tot: 'DTs damaged' };
 var RPT_BL = ['0-20%', '21-40%', '41-60%', '61-80%', '81-100%', 'above 100%'];
 function rptListOpen(o) {
   var kind = o.kind, wz = RPT.wz || {}, title, head, rowsP, where = o.k === 't' ? (RPT.st.area ? RPT.st.area.slice(2) : 'all') : o.k === 'c' ? o.ci : (o.by === 'Zone' || o.k === 'z') ? o.z : o.by === 'Circle' ? o.ci : o.by === 'Division' ? o.dv : o.ws;
@@ -11105,19 +11115,19 @@ function rptListOpen(o) {
     var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), arg = { p_from: rptIso(f), p_to: rptIso(t), p_kind: kind }, jobs = [], all = [];
     if (o.rsn) arg.p_rsn = o.rsn; if (o.band != null) arg.p_band = +o.band; if (o.cat) arg.p_cat = o.cat; if (o.cap != null) arg.p_cap = +o.cap;
     if (o.k !== 't' || RPT.st.area) {             // only the workshops / divisions of the clicked row (less data)
-      var key = o.blk === 's' ? f + '|' + t : RPT.f + '|' + RPT.t, C0 = RPT.c[key] || RPT.c[RPT.f + '|' + RPT.t] || { ig: [], ld: [] }, src = ['all', 'gp', 'gpn', 'eq', 'eqn', 'ug'].indexOf(kind) >= 0 ? C0.ig : C0.ld, wsl = {}, dvl = {};
+      var key = o.blk === 's' ? f + '|' + t : RPT.f + '|' + RPT.t, C0 = RPT.c[key] || RPT.c[RPT.f + '|' + RPT.t] || { ig: [], ld: [] }, src = ['all', 'gp', 'gpn', 'eq', 'eqn', 'ug', 'ugr', 'ugn', 'ugx'].indexOf(kind) >= 0 ? C0.ig : C0.ld, wsl = {}, dvl = {};
       src.forEach(function (r) { if (rptIn(o, r[0], r[1], wz)) { wsl[r[0]] = 1; dvl[r[1]] = 1; } });
       arg.p_ws = Object.keys(wsl); if (o.k !== 't') arg.p_dv = Object.keys(dvl); if (!arg.p_ws.length) arg.p_ws = ['-'];
     }
     var catF = arg.p_cat || null, a147 = {}; for (var q in arg) if (q !== 'p_rsn' && q !== 'p_band' && q !== 'p_cat') a147[q] = arg[q];     // STEP 147 call: no reason / band / category (category filtered below)
-    var argFor = function (ewd) { var no = (RPT.no148 || {})[ewd]; return !no ? arg : RPT_OLDK[kind] ? a147 : null; };
+    var argFor = function (ewd) { if (RPT_UGK[kind] && (RPT.no149 || {})[ewd]) return null; var no = (RPT.no148 || {})[ewd]; return !no ? arg : RPT_OLDK[kind] ? a147 : null; };
     if (!isSe) { var ao = argFor(rptEwdName(ME.div || 'DIVISION')); if (ao) jobs.push(rpc('rpt_list', ao).then(function (a) { all = all.concat(a || []); })); }
     else Object.keys(SE.byId || {}).forEach(function (id) { var x = SE.byId[id], ao2 = x && argFor(rptEwdName(x.label || x.name || x.code)); if (ao2 && x.perms && (x.perms.sum || x.perms.data) && SE.cl[id]) jobs.push(seCall(id, 'rpt_list', ao2).then(function (a) { all = all.concat(a || []); }, function () { })); });
     title = (RPT_LT[kind] || 'PRs') + (o.rsn ? ' - ' + o.rsn : '') + (o.band != null ? ' ' + RPT_BL[+o.band] : '') + (o.cap != null ? ' - ' + o.cap + ' kVA' : '') + (o.cat ? (o.cat === 'P' ? ' (PTW)' : ' (general)') : '') + ' - ' + where + ' - ' + f + (f === t ? '' : ' to ' + t);
-    head = ['#', 'PR NO', 'PR DATE', 'WORKSHOP', 'DIVISION', 'SUBSTATION', 'PLACE OF DAMAGE', 'KVA', 'CURRENT LOAD', 'REASON', 'CATEGORY', 'GATE PASS NO', 'EQUIPMENT NO', 'GUARANTEE'];
+    head = ['#', 'PR NO', 'PR DATE', 'WORKSHOP', 'DIVISION', 'SUBSTATION', 'PLACE OF DAMAGE', 'KVA', 'CURRENT LOAD', 'REASON', 'CATEGORY', 'GATE PASS NO', 'EQUIPMENT NO', 'GUARANTEE', 'ISSUED DT'];
     rowsP = Promise.all(jobs).then(function () {
       return all.filter(function (r) { return rptIn(o, r[2], r[3], wz) && (!catF || (catF === 'P') === (String(r[9] || '').toUpperCase() === 'PTW')); }).sort(function (a, b) { return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0; })
-        .map(function (r, i) { return [i + 1, r[0], mrDmy(r[1]), r[2], rptM(r[3]).dv, r[4], r[5], r[6], r[7], r[8], r[9], r[10] || '', r[11] || '', r[12] || '']; });
+        .map(function (r, i) { return [i + 1, r[0], mrDmy(r[1]), r[2], rptM(r[3]).dv, r[4], r[5], r[6], r[7], r[8], r[9], r[10] || '', r[11] || '', r[12] || '', r[13] || '']; });
     });
   }
   var ov = $('rptlo'); if (!ov) { ov = document.createElement('div'); ov.id = 'rptlo'; ov.className = 'ov'; document.body.appendChild(ov); }
@@ -11255,7 +11265,7 @@ function uplRead() {
     rr[9] = normDate(dfix(src[head.idx[9]])); rr[8] = String(rr[8]).replace(/\.0+$/, '');
     if (!rr[8] || !validD(rr[9])) { bad++; return; }
     var x = head.x || {}, g = function (j) { return j >= 0 && j !== undefined ? uplTxt(src[j]) : ''; };
-    P[rr[8]] = { r: rr, x: { p: rr[8], w: rr[0], t: prxTime(g(x.t)) || '', g: g(x.g).toUpperCase(), f: g(x.f), e: g(x.e), gp: g(x.gp), gu: g(x.gu).toUpperCase(), c: g(x.c).toUpperCase(), r: g(x.r), l: g(x.l), dd: prxIso(dfix(g(x.dd))) } };
+    P[rr[8]] = { r: rr, x: { p: rr[8], w: rr[0], t: prxTime(g(x.t)) || '', g: g(x.g).toUpperCase(), f: g(x.f), e: g(x.e), gp: g(x.gp), gu: g(x.gu).toUpperCase(), c: g(x.c).toUpperCase(), m: prxMt(g(x.m)), r: g(x.r), l: g(x.l), dd: prxIso(dfix(g(x.dd))) } };
   };
   files.reduce(function (pr, f) {
     return pr.then(function () {
@@ -11393,7 +11403,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr250', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr251', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
@@ -13271,7 +13281,7 @@ function prxSave(XR) {                       // -> Promise {n, note}
   XR.forEach(function (x) {
     var id = 'own';
     if (isSe) { var mw = seWsMatch(x.w); id = mw === null ? null : SE.map[mw]; if (id == null || !SE.byId[id] || !SE.byId[id].perms || !SE.byId[id].perms.paste) { var sk = id == null || !SE.byId[id] ? 'workshop "' + String(x.w || '').trim() + '" not found' : (SE.byId[id].label || SE.byId[id].name) + ' - pasting not switched on'; skipped[sk] = (skipped[sk] || 0) + 1; return; } }
-    (groups[id] || (groups[id] = [])).push({ p: x.p, t: x.t, g: x.g, f: x.f, e: x.e, gp: x.gp || '', gu: x.gu || '', c: x.c || '', r: x.r || '', l: x.l || '', dd: x.dd || '' });
+    (groups[id] || (groups[id] = [])).push({ p: x.p, t: x.t, g: x.g, f: x.f, e: x.e, gp: x.gp || '', gu: x.gu || '', c: x.c || '', r: x.r || '', l: x.l || '', dd: x.dd || '', m: x.m || '' });
   });
   return Promise.all(Object.keys(groups).map(function (id) {
     var L = groups[id], parts = []; for (var i = 0; i < L.length; i += 2000) parts.push(L.slice(i, i + 2000));
