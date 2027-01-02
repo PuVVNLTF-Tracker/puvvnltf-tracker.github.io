@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr249</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr250</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -4770,9 +4770,17 @@ $('xgo').onclick = function () {
       xbgSet((tot.skipped ? '\u26A0 ' : '\u2714 ') + 'PR data saved: ' + tot.added + ' added, ' + tot.updated + ' updated' + (tot.skipped ? ', ' + tot.skipped + ' skipped - tap to see why' : '') + ' (' + el + ' s)', tot.skipped ? 'warn' : 'ok', tot.skipped ? 0 : 8000);
       msg('xmsg', '<b>Done.</b> ' + tot.added + ' added, ' + tot.updated + ' updated, ' + tot.same + ' unchanged, ' +  tot.skipped + ' skipped (' + el + ' s' + (TM.length ? ' &middot; server: ' + (TM.length > 6 ? TM.length + ' parts' : TM.map(esc).join(', ')) : '') + ').' + fixTxt + (tot.datefix ? '<br>' + tot.datefix + ' date(s) were not valid dates: left empty, and the text you wrote is kept in the Remark.' : '') + (notes.length ? '<br>' + notes.slice(0, 15).map(esc).join('<br>') : '') + (tot.skipped ? diag : ''), tot.skipped ? 'info' : 'ok');
       var ldP = loadData();
-      if (XR.length) {          // indent time / gate out / functional location / equipment no.: AFTER the save, in the background
-        var xm0 = $('xmsg'), ln0 = document.createElement('div'); ln0.className = 'muted'; ln0.style.marginTop = '4px'; ln0.textContent = 'Saving the SAP extra columns of ' + XR.length + ' PR(s)...'; xm0.appendChild(ln0);
-        Promise.resolve(ldP).catch(function () { }).then(function () { return prxSave(XR); }).then(function (r) { /* only after the PR save AND the sheet reload: the paste itself is not slowed */ ln0.textContent = 'SAP extra columns (indent time, gate out, functional location, equipment no., gate pass, guarantee, category, reason, load, date of damage): kept for ' + r.n + ' PR(s) (not shown in the sheet - they come in the Excel download).' + (r.note ? ' ' + r.note : ''); PRX.st = 0; PRX.idx = null; bpSheetPrep(); });
+      if (XR.length) {          // SAP values (gate pass, equipment no., category ...): saved straight after the PRs, together with the sheet reload
+        var xm0 = $('xmsg'), ln0 = document.createElement('div'); ln0.className = 'muted'; ln0.style.marginTop = '4px'; ln0.textContent = 'Saving the SAP values (gate pass, equipment no., guarantee, category, reason, load ...) of ' + XR.length + ' PR(s)...'; xm0.appendChild(ln0);
+        var okTxt = 'PR data saved: ' + tot.added + ' added, ' + tot.updated + ' updated' + (tot.skipped ? ', ' + tot.skipped + ' skipped' : '');
+        xbgSet('\u23F3 ' + okTxt + ' - now saving the SAP values (gate pass, equipment no. ...) of ' + XR.length + ' PR(s), keep the app open...', tot.skipped ? 'warn' : '', 0);
+        PRXBUSY++;
+        prxSave(XR).then(function (r) {
+          PRXBUSY--; RPT.c = {}; PRX.st = 0; PRX.idx = null;
+          ln0.textContent = 'SAP values (gate pass, equipment no., guarantee, category, reason, load, date of damage, indent time, gate out, functional location): saved for ' + XR.length + ' PR(s)' + (r.n < XR.length ? ' (' + r.n + ' changed, the rest were already the same)' : '') + '. Reports show them after Show.' + (r.note ? ' ' + r.note : '');
+          xbgSet((r.note || tot.skipped ? '\u26A0 ' : '\u2714 ') + okTxt + ' · SAP values saved for ' + XR.length + ' PR(s)' + (r.note ? ' - ' + r.note : ''), r.note || tot.skipped ? 'warn' : 'ok', r.note || tot.skipped ? 0 : 10000);
+          Promise.resolve(ldP).catch(function () { }).then(function () { bpSheetPrep(); });
+        }, function (e) { PRXBUSY--; ln0.textContent = 'SAP values NOT saved: ' + (e.message || e) + ' - choose the file again.'; xbgSet('\u2716 SAP values (gate pass, equipment no. ...) NOT saved - choose the file again', 'err', 0); });
       }
       if (JOBS.length) {        // JE mobile: AFTER the save, in the background (the paste is already finished)
         var xm = $('xmsg'), line = document.createElement('div'); line.className = 'muted'; line.style.marginTop = '4px'; line.textContent = 'Filling JE mobile from the 1912 data / earlier PRs... (you can close this window)'; xm.appendChild(line);
@@ -11385,7 +11393,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr249', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr250', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
@@ -11396,7 +11404,7 @@ document.addEventListener('click', function (e) {
     }).catch(function () { });
   }
   function busyNow() {
-    try { if (typeof dirtyN === 'function' && dirtyN() > 0) return 1; } catch (e) { }
+    try { if (typeof dirtyN === 'function' && dirtyN() > 0) return 1; if (typeof PRXBUSY !== 'undefined' && PRXBUSY > 0) return 1; if (typeof PASTING !== 'undefined' && PASTING) return 1; } catch (e) { }
     if (document.querySelector('.ov:not(.hide)')) return 1;
     var a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && document.hasFocus()) return 1;
     if (typeof ME === 'undefined' || !ME) return 0;          // on the login page: safe
@@ -13236,7 +13244,8 @@ function bpSheetPrep() {
 /* ---------- SAP extras of a PR (SQL STEP 143, table pr_x): indent time, gate out status, functional location, damaged equipment number.
    Not shown in the sheet. Same Functional Location / Damaged Equipment Number in two PRs since 01.04.2025 = CONFIRMED repeated damage:
    the FREQ DAMAGE CNT cell flashes red. Kept on this device (IndexedDB) and only the changes are fetched. PRX.m = {PR no: [time, gate, FL, equipment]} */
-var PRX = { st: 0, m: {}, at: 0, since: null, idx: null, p: null };
+var PRX = { st: 0, m: {}, at: 0, since: null, idx: null, p: null }, PRXBUSY = 0;
+addEventListener('beforeunload', function (e) { if (PRXBUSY > 0) { e.preventDefault(); e.returnValue = 'SAP values are still being saved.'; return e.returnValue; } });
 function prxKey() { return 'x1_' + (ME && (ME.id || ME.login) || '') + '_' + (ME && ME.role || ''); }
 function prxLoad() {
   if (PRX.st === 1 && PRX.p) return PRX.p;
@@ -13258,18 +13267,18 @@ function prxLoad() {
   return PRX.p;
 }
 function prxSave(XR) {                       // -> Promise {n, note}
-  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), groups = {}, note = '', n = 0;
+  var isSe = !!(ME && ME.role === 'se' && typeof SE !== 'undefined'), groups = {}, note = '', n = 0, skipped = {};
   XR.forEach(function (x) {
     var id = 'own';
-    if (isSe) { var mw = seWsMatch(x.w); id = mw === null ? null : SE.map[mw]; if (id == null || !SE.byId[id] || !SE.byId[id].perms || !SE.byId[id].perms.paste) return; }
+    if (isSe) { var mw = seWsMatch(x.w); id = mw === null ? null : SE.map[mw]; if (id == null || !SE.byId[id] || !SE.byId[id].perms || !SE.byId[id].perms.paste) { var sk = id == null || !SE.byId[id] ? 'workshop "' + String(x.w || '').trim() + '" not found' : (SE.byId[id].label || SE.byId[id].name) + ' - pasting not switched on'; skipped[sk] = (skipped[sk] || 0) + 1; return; } }
     (groups[id] || (groups[id] = [])).push({ p: x.p, t: x.t, g: x.g, f: x.f, e: x.e, gp: x.gp || '', gu: x.gu || '', c: x.c || '', r: x.r || '', l: x.l || '', dd: x.dd || '' });
   });
   return Promise.all(Object.keys(groups).map(function (id) {
     var L = groups[id], parts = []; for (var i = 0; i < L.length; i += 2000) parts.push(L.slice(i, i + 2000));
     return parts.reduce(function (pr, part) {
       return pr.then(function () { return id === 'own' ? rpc('prx_put', { p_rows: part }) : SE.cl[id].rpc('se_prx_put', { p_code: SE.byId[id].code, p_rows: part }).then(function (r) { if (r.error) throw new Error(friendly(r.error)); return r.data; }); }).then(function (k) { n += +k || 0; });
-    }, Promise.resolve()).catch(function (e) { note = /prx_put|schema cache|Could not find/i.test(e.message || '') ? 'This server needs SQL STEP 143 once - until then these 4 columns come only from the DT Complaint Report app.' : String(e.message || e); });
-  })).then(function () { return { n: n, note: note }; });
+    }, Promise.resolve()).catch(function (e) { var nm = id === 'own' ? '' : (SE.byId[id].label || SE.byId[id].name) + ': '; note += (note ? ' ' : '') + nm + (/prx_put|schema cache|Could not find/i.test(e.message || '') ? 'this server needs SQL STEP 143 once.' : String(e.message || e)); });
+  })).then(function () { var sk = Object.keys(skipped); if (sk.length) note += (note ? ' ' : '') + 'Not saved: ' + sk.map(function (k) { return k + ' (' + skipped[k] + ' PRs)'; }).join(', ') + '.'; return { n: n, note: note }; });
 }
 function prxFl(s) { s = String(s || '').toUpperCase().replace(/\s+/g, ''); return s.length >= 5 && /\d/.test(s) ? s : ''; }
 function prxEq(s) { s = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+/, ''); return s.length >= 4 ? s : ''; }
