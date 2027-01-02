@@ -3005,7 +3005,7 @@ select.psel{padding:3px 6px;border:1px solid #c9bba3;border-radius:6px;font:inhe
 
 <!-- PASTE FROM EXCEL -->
 <div id="xov" class="ov hide" style="z-index:70"><div class="md">
-  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr253</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
+  <div class="bar" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Paste from Excel <span class="muted" style="font-size:11px;font-weight:400">version tt-mr254</span></h2><button class="btn sec" id="xclose">Close &#10005;</button></div>
   <div class="muted" style="font-size:12px;margin:6px 0">Copy the rows in Excel <b>with the heading row</b> and paste them here. The columns can be in <b>any order</b>; they are found by the heading names: <b>Workshop Plant Name, Receiving Plant Name, Substation Name, Feeder Name, Place of Damaged Transformer, Repaired Mat. Desc., Complaint No, Indent No., Indent Created Date, Indent Creator Name</b>. If one of these columns is missing, nothing is pasted. <b>No heading row?</b> Then paste the data with exactly these 10 columns in this same order (the 9th column must be the PR date) and it is taken directly. <b>Old data?</b> If the heading row also has <b>JE Mobile, Issued to Firm, Issue Date, Driver Name, Driver Mobile, Replacement Date, Return Date, Remark</b>, these are saved too (a PR already in the sheet gets them filled). Otherwise they are typed by hand. Dates: DD.MM.YYYY.</div>
   <div class="bar" style="align-items:center;margin:4px 0 6px"><label class="btn sec sm" style="margin:0;cursor:pointer">&#128193; Choose Excel file<input type="file" id="xfile" accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden></label><span class="muted" id="xfn" style="font-size:12px">.xlsx or .csv &middot; or paste the rows below</span></div>
   <textarea id="xta" rows="12" style="width:100%;font:12px ui-monospace,Consolas,monospace" placeholder="Paste here (Ctrl+V)"></textarea>
@@ -11403,7 +11403,7 @@ document.addEventListener('click', function (e) {
    no unsaved row in the Data Sheet, no window/dialog open, nobody typing, and no click / key / touch for 3 minutes (time while the app is hidden
    counts).  The open tab is opened again after the reload.  If GitHub still sends the old page, it tries again after 30 minutes (never a loop). */
 (function () {
-  var MINE = 'tt-mr253', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
+  var MINE = 'tt-mr254', NEW = '', idle = Date.now(), TRY = 'tt_upd_try';
   ['click', 'keydown', 'touchstart', 'input', 'wheel'].forEach(function (ev) { addEventListener(ev, function () { idle = Date.now(); }, true); });
   function check() {
     if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
@@ -12700,7 +12700,7 @@ html body #dt tr.sel td.rn::after{content:none!important}
    without it the last 45 days of reports are read directly.  Works the same for an Admin, a JE and the SE Workshop (rows of all divisions). */
 var DTCAT = ['PR NOT RECEIVED', 'PR RECEIVED BUT DT YET TO BE ISSUED', 'DT ISSUED BUT YET TO BE INSTALLED', 'DT INSTALLED BUT COMPLAINT NOT CLOSED', 'DT NOT DAMAGE / REPAIRED AT SITE', 'REPEATED CASE'];
 var DTNOTDMG = /\b(NOT|NO|NAHI|NAHIN)\W*(BEEN\W*)?(DAMAG|BURN)|\bUN\W*DAMAG|(REPAIR|THEEK|SUDHAR)\w*\W*(AT|ON|IN|PAR|PE)?\W*(THE\W*)?SITE|\bSITE\W*(PAR|PE|ON|AT)?\W*(REPAIR|THEEK|SUDHAR)|ON\W*SITE\W*(REPAIR|FIX)/i;
-var DTR = { map: {}, tried: {}, ov: {}, inf: {}, at: 0, err: '', mode: '', full: null, ld: null };
+var DTR = { map: {}, tried: {}, ov: {}, hs: {}, inf: {}, at: 0, err: '', mode: '', full: null, ld: null };
 function dtrConf() { var u = String(window.DT_SB_URL || '').trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, ''), k = String(window.DT_SB_KEY || '').trim(); return /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u) && k.length > 20 && !/secret|service_role/i.test(k) ? { u: u, k: k } : null; }
 function dtrOn() { return !!dtrConf(); }
 function dtrKey(s) {           // the same key as the DT app (cands()[0]): PU taken off, O->0, I/L->1, 11 digits
@@ -12762,18 +12762,18 @@ function dtrLd() {
   return (DTR.ld = bpIdb('get', ik).then(function (o) {
     if (!o || o.v !== 1 || !o.tried) return;
     DTR.sver = o.ver || ''; if (o.stale) DTR.stale = Math.max(DTR.stale || 0, o.stale);
-    Object.keys(o.tried).forEach(function (k) { if (DTR.tried[k]) return; var t = o.tried[k], c = o.map[k]; if (Date.now() - t < (c && dtrIsCl(c) ? DTR_TTL_CL : o.ver ? DTR_TTL_CL : DTR_TTL)) { DTR.tried[k] = t; if (c) DTR.map[k] = c; if (o.ov && o.ov[k] != null) DTR.ov[k] = o.ov[k]; } });
+    Object.keys(o.tried).forEach(function (k) { if (DTR.tried[k]) return; var t = o.tried[k], c = o.map[k]; if (Date.now() - t < (c && dtrIsCl(c) ? DTR_TTL_CL : o.ver ? DTR_TTL_CL : DTR_TTL)) { DTR.tried[k] = t; if (c) { DTR.map[k] = c; if (o.hs && o.hs[k]) DTR.hs[k] = o.hs[k]; } if (o.ov && o.ov[k] != null) DTR.ov[k] = o.ov[k]; } });
     DTR.at = Date.now();
   }).catch(function () { }));
 }
 function dtrSave() {
   clearTimeout(dtrSave.t); dtrSave.t = setTimeout(function () {
     var ik = dtrIdbKey(); if (!ik || typeof bpIdb !== 'function') return;
-    var tr = {}, mp = {}, ov = {}; Object.keys(DTR.tried).forEach(function (k) { if (!dtrFresh(k)) return; tr[k] = DTR.tried[k]; if (DTR.map[k]) mp[k] = DTR.map[k]; if (DTR.ov[k] != null) ov[k] = DTR.ov[k]; });
-    bpIdb('put', ik, { v: 1, tried: tr, map: mp, ov: ov, ver: DTR.sver || '', stale: DTR.stale || 0 });
+    var tr = {}, mp = {}, ov = {}, hs = {}; Object.keys(DTR.tried).forEach(function (k) { if (!dtrFresh(k)) return; tr[k] = DTR.tried[k]; if (DTR.map[k]) { mp[k] = DTR.map[k]; if (DTR.hs[k]) hs[k] = DTR.hs[k]; } if (DTR.ov[k] != null) ov[k] = DTR.ov[k]; });
+    bpIdb('put', ik, { v: 1, tried: tr, map: mp, hs: hs, ov: ov, ver: DTR.sver || '', stale: DTR.stale || 0 });
   }, 3000);
 }
-function dtrClearSaved() { var ik = dtrIdbKey(); DTR.ld = null; DTR.ver = DTR.sver = ''; DTR.stale = 0; DTR.vchk = 0; if (ik && typeof bpIdb === 'function') bpIdb('put', ik, null); }
+function dtrClearSaved() { var ik = dtrIdbKey(); DTR.ld = null; DTR.hs = {}; DTR.ver = DTR.sver = ''; DTR.stale = 0; DTR.vchk = 0; if (ik && typeof bpIdb === 'function') bpIdb('put', ik, null); }
 var DSHOWN = null;
 function dtrAuto() {             // after the Data Sheet is drawn: ask for the shown rows that are not known yet, then draw again
   if (!dtrOn() || DTR.err || dtrAuto.b || document.hidden || !DSHOWN) return;
@@ -12789,14 +12789,23 @@ function dtrPrep2(only) {
   if (!list.length) return Promise.resolve();
   list.forEach(function (k) { DTR.inf[k] = 1; });
   var free = function () { list.forEach(function (k) { delete DTR.inf[k]; }); };
-  var done = function (keys, map, ov) { var now = Date.now(); keys.forEach(function (k) { DTR.tried[k] = now; delete DTR.ov[k]; if (map[k]) DTR.map[k] = map[k]; else delete DTR.map[k]; }); if (ov) Object.keys(ov).forEach(function (k) { if (need[k] || keys.indexOf(k) >= 0) DTR.ov[k] = ov[k]; }); DTR.at = now; DTR.err = ''; dtrSave(); };
-  var viaFn = function () {
-    var parts = []; for (var i = 0; i < list.length; i += 800) parts.push(list.slice(i, i + 800));
-    return Promise.all(parts.map(function (p) { return dtrFetch('rpc/dt_lookup', { p_keys: p }); })).then(function (a) {
-      var M = {}, ov = {}; a.forEach(function (x) { Object.assign(M, (x && x.rows) || {}); Object.assign(ov, (x && x.ov) || {}); });
-      DTR.mode = 'fn'; done(list, M, ov);
+  var done = function (keys, map, ov, keep, HS) { var now = Date.now(); keys.forEach(function (k) { DTR.tried[k] = now; delete DTR.ov[k]; if (map[k]) { DTR.map[k] = map[k]; if (HS && HS[k]) DTR.hs[k] = HS[k]; else delete DTR.hs[k]; } else if (keep && keep[k] && DTR.map[k]) { /* unchanged since the last time: keep the copy we already have */ } else { if (keep && keep[k]) delete DTR.tried[k]; delete DTR.map[k]; delete DTR.hs[k]; } }); if (ov) Object.keys(ov).forEach(function (k) { if (need[k] || keys.indexOf(k) >= 0) DTR.ov[k] = ov[k]; }); DTR.at = now; DTR.err = ''; dtrSave(); };
+  /* Only what changed: dt_lookup2 gets a short fingerprint (md5) of every complaint this device already has and sends back only the complaints whose
+     record is different (plus the ones that are gone). If dt_lookup2 is not installed in the DT report project, the old dt_lookup answers as before. */
+  var viaFn1 = function () {
+    var parts = [], sent = {}; for (var i = 0; i < list.length; i += 800) parts.push(list.slice(i, i + 800));
+    return Promise.all(parts.map(function (p) {
+      if (DTR.v2 === 0) return dtrFetch('rpc/dt_lookup', { p_keys: p });
+      var h = {}; p.forEach(function (k) { if (DTR.map[k] && DTR.hs[k]) { h[k] = DTR.hs[k]; sent[k] = 1; } });
+      return dtrFetch('rpc/dt_lookup2', { p_keys: p, p_h: h });
+    })).then(function (a) {
+      var M = {}, ov = {}, HS = {}, GONE = {}, keep = {};
+      a.forEach(function (x) { Object.assign(M, (x && x.rows) || {}); Object.assign(ov, (x && x.ov) || {}); Object.assign(HS, (x && x.hs) || {}); ((x && x.gone) || []).forEach(function (k) { GONE[k] = 1; }); });
+      Object.keys(sent).forEach(function (k) { if (!M[k] && !GONE[k]) keep[k] = 1; });
+      DTR.mode = 'fn'; done(list, M, ov, keep, HS);
     });
   };
+  var viaFn = function () { return viaFn1().catch(function (e) { if (DTR.v2 !== 0 && (e.status === 404 || /dt_lookup2|Could not find|schema cache|PGRST202/i.test(e.message + ' ' + (e.code || '')))) { DTR.v2 = 0; return viaFn1(); } throw e; }); };
   var viaFull = function () { return dtrFull().then(function (F) { DTR.mode = 'full'; done(list, F.map, F.ov); }); };
   return (DTR.mode === 'full' ? viaFull() : viaFn().catch(function (e) { if (e.status === 404 || /dt_lookup|Could not find|schema cache|PGRST202/i.test(e.message + ' ' + (e.code || ''))) return viaFull(); throw e; }))
     .then(free, function (e) { free(); DTR.err = e.message || 'failed'; if (only) return; try { dstat('Complaint status not loaded (DT report: ' + DTR.err + ')', 'bad'); } catch (x) { } });
